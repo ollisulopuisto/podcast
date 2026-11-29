@@ -157,6 +157,11 @@ list of wishes from `docs/PODCAST-MAGIC.md`, built as asked.
     that reports nothing until it is done). The bytes are the original file's even when the tool packs it as FLAC, so
     `done / total` is a progress bar. A separate event rather than another `state` of `stage`, so a reader that only knows
     `start` and `done` cannot take an update for the end of the stage.
+  - `heartbeat` (new): a sign of life while the long remote command (the transcribe and align run) is going, every 30 s
+    even when it prints nothing. `elapsed` (whole seconds since that command started) and, when a stage is open,
+    `stage`; for `transcribe` and `align` also `index`, `total` and `name` (in a transfer stage `total` is bytes, so it
+    is left out). A reader can show "alive, 12 min in" and call a run stuck only when the heartbeats stop too. Emitted
+    only with `--events`; no text line.
   - `progress`: `percent` (integer 0-100, never falls, never above 100) and `message`: what `--progress` prints as
     `PROGRESS <percent> <message>`. Emitted with `--events` whether or not `--progress` is given; the text lines still need
     `--progress`. **The Colab CLI's own update notices ("A new version of Colab CLI ...", "Run 'colab update' ...", "To

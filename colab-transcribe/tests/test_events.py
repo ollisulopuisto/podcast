@@ -679,3 +679,130 @@ def test_update_notices_are_quiet_by_default_but_still_one_warning(
     got = _events(out)
     warnings = [e for e in got if e["event"] == "warning"]
     assert [w["code"] for w in warnings] == ["colab_update"]
+
+
+# --- Elämänmerkki (heartbeat) ---------------------------------------------------------
+
+
+def test_a_heartbeat_says_where_the_run_is(capsys):
+    events.enable(True)
+    trail = events.StageTrail()
+    trail.enter("align", index=1, total=6, name="Take 1-Olli.wav")
+    trail.heartbeat(754.6)
+    trail.finish()
+    beats = [e for e in _events(capsys.readouterr().out) if e["event"] == "heartbeat"]
+    assert beats == [
+        {
+            "schema": 1,
+            "event": "heartbeat",
+            "elapsed": 754,
+            "stage": "align",
+            "index": 1,
+            "total": 6,
+            "name": "Take 1-Olli.wav",
+        }
+    ]
+
+
+def test_a_heartbeat_outside_a_stage_has_only_the_elapsed_time(capsys):
+    events.enable(True)
+    events.StageTrail().heartbeat(31)
+    beats = [e for e in _events(capsys.readouterr().out) if e["event"] == "heartbeat"]
+    assert beats == [{"schema": 1, "event": "heartbeat", "elapsed": 31}]
+
+
+def test_a_transfer_heartbeat_does_not_call_bytes_a_file_count(capsys):
+    events.enable(True)
+    trail = events.StageTrail()
+    trail.enter("upload", name="Take 1.wav", via="direct", size=5_000_000)
+    trail.heartbeat(40)
+    beats = [e for e in _events(capsys.readouterr().out) if e["event"] == "heartbeat"]
+    assert beats[0]["stage"] == "upload"
+    assert "total" not in beats[0]
+
+
+def test_a_silent_colab_exec_still_sends_heartbeats(monkeypatch):
+    """The aligner can be quiet for minutes: the host says it is alive anyway."""
+    import io
+    import subprocess
+    import time
+
+    class SilentProcess:
+        def __init__(self, cmd, stdin=None, **kwargs):
+            self.stdin = io.StringIO()
+
+            def lines():
+                time.sleep(0.45)  # no output at all for this long
+                yield "Valmis\n"
+
+            self.stdout = lines()
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", SilentProcess)
+    monkeypatch.setattr(driver, "HEARTBEAT_S", 0.1)
+    beats: list[float] = []
+    code = driver._execute_single(
+        ["colab", "exec", "-s", "sess", "python3 /content/pipeline.py"],
+        lambda _line: None,
+        on_heartbeat=beats.append,
+        verbose=False,
+    )
+    assert code == 0
+    assert len(beats) >= 3
+    assert beats == sorted(beats)
+    time.sleep(0.3)
+    assert len(beats) < 10, "the heartbeat stops when the command ends"
+    count = len(beats)
+    time.sleep(0.3)
+    assert len(beats) == count
+
+
+def test_a_failing_heartbeat_does_not_stop_the_run(monkeypatch):
+    import io
+    import subprocess
+    import time
+
+    class SilentProcess:
+        def __init__(self, cmd, stdin=None, **kwargs):
+            self.stdin = io.StringIO()
+
+            def lines():
+                time.sleep(0.3)
+                yield "ok\n"
+
+            self.stdout = lines()
+
+        def wait(self):
+            return 0
+
+    def broken(_elapsed):
+        raise RuntimeError("beat bug")
+
+    monkeypatch.setattr(subprocess, "Popen", SilentProcess)
+    monkeypatch.setattr(driver, "HEARTBEAT_S", 0.05)
+    code = driver._execute_single(
+        ["colab", "exec", "-s", "sess", "python3 /content/pipeline.py"],
+        lambda _line: None,
+        on_heartbeat=broken,
+        verbose=False,
+    )
+    assert code == 0
+
+
+def test_the_pipeline_command_gets_the_trail_heartbeat(monkeypatch, capsys):
+    events.enable(True)
+    seen = {}
+
+    def fake_execute(command, log, timeout=None, on_line=None, on_heartbeat=None, **_):
+        if "pipeline.py" in command[-1]:
+            on_line("[kohdistus (1/2)] /content/input/Take 1-Mic.wav")
+            seen["beat"] = on_heartbeat
+        return 0
+
+    monkeypatch.setattr(driver, "_execute_single", fake_execute)
+    plan = [["colab", "exec", "-s", "s", "python3 /content/pipeline.py --source audio"]]
+    trail = events.StageTrail()
+    assert driver.run(plan, lambda _: None, trail=trail) == 0
+    assert seen["beat"] == trail.heartbeat

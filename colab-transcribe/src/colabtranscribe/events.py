@@ -107,6 +107,19 @@ class StageTrail:
         self.current, self._key, self._fields = stage, key, fields
         self._sized = size is not None
 
+    def heartbeat(self, elapsed: float) -> None:
+        """``heartbeat``: elämänmerkki pitkän pilvikomennon aikana. ``elapsed`` on
+        sekunteja komennon alusta; vaihe, ``index``, ``total`` ja ``name`` kertovat
+        missä ollaan (``total`` vain tiedostovaiheessa: siirrossa se on tavuja)."""
+        fields: dict = {}
+        if self.current is not None:
+            fields["stage"] = self.current
+            if "index" in self._fields:
+                fields.update(
+                    {k: self._fields[k] for k in ("index", "total", "name") if k in self._fields}
+                )
+        emit("heartbeat", elapsed=int(elapsed), **fields)
+
     def finish(self) -> None:
         self._close()
 
