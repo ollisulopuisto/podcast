@@ -7,7 +7,7 @@
  * `busy`-muuttujaan, jolloin koko piirto keskeytyi ja "Lue uudestaan" jäi
  * ikuisesti kehräämään.
  *
- * Tämä lataa i18n.js:n ja app.js:n valeselaimeen ja ajaa jokaisen
+ * Tämä lataa i18n.js:n, sync_timeline.js:n ja app.js:n valeselaimeen ja ajaa jokaisen
  * piirtofunktion oikealla palvelimen tuottamalla tilarakenteella. Mikä tahansa
  * ajonaikainen virhe kaataa testin.
  *
@@ -57,6 +57,8 @@ function makeElement(tag) {
       toggle(n, on) { if (on === undefined ? !this._set.has(n) : on) this._set.add(n); else this._set.delete(n); },
       contains(n) { return this._set.has(n); },
     },
+    /* Esikatselun <video>: app.js kutsuu play()ta asetettuaan src:n. */
+    play() {},
     append(...nodes) {
       nodes.forEach((n) => { if (n && typeof n === 'object') n._parent = this;
                              this.children.push(n); });
@@ -100,6 +102,7 @@ function makeElement(tag) {
       return new Proxy({}, { get: () => () => {}, set: () => true });
     },
     focus() {},
+    click() { this.clicks = (this.clicks || 0) + 1; },
     /* Oikeassa <input>:issä on select(); ilman tätä kentän
        kohdistuskäsittelijä kaatuisi tyngässä eikä oikeassa selaimessa. */
     select() {},
@@ -219,6 +222,7 @@ const routes = {
   '/api/pick': () => ({ path: '/x/valittu.fcpxml' }),
   '/api/media/estimate': () => ({ accepted: true }),
   '/api/media/import': () => ({ path: '/x/autoraffkat-source.fcpxml' }),
+  '/api/media/preview': () => ({ url: '/api/media/preview/abc123.mp4', start: 8.0, duration: 10.0 }),
   '/api/state': () => ({ ...state, video: { progress: { running: false } }, media_sync: { running: false, ready: true, fraction: 1, current: '', error: '', result: { tracks: [{ path: '/x/mic.wav', name: 'Mic', shift_seconds: 0.25, correlation: 0.91 }] } } }),
   '/api/open': () => state,
   '/api/pan-auto': () => state,
@@ -236,12 +240,17 @@ const context = {
   window: {
     addEventListener(type, fn) { (windowHandlers[type] = windowHandlers[type] || []).push(fn); },
     devicePixelRatio: 2,
+    location: { href: '' },
   },
   getComputedStyle: () => ({ getPropertyValue: () => '#123456' }),
-  fetch: async (url) => {
-    const key = Object.keys(routes).find((r) => String(url).startsWith(r));
+  fetch: async (url, opts) => {
+    /* Pisin reitti voittaa: '/api/pick' on '/api/pick-media'n etuliite,
+       joten ensimmäinen osuma olisi väärä reitti. */
+    const key = Object.keys(routes).sort((a, b) => b.length - a.length)
+      .find((r) => String(url).startsWith(r));
     if (!key) throw new Error(`savutesti: tuntematon reitti ${url}`);
-    return { ok: true, json: async () => routes[key](), text: async () => '' };
+    const body = opts && opts.body ? JSON.parse(opts.body) : undefined;
+    return { ok: true, json: async () => routes[key](body), text: async () => '' };
   },
   setTimeout: () => 0,
   clearTimeout: () => {},
@@ -263,7 +272,7 @@ const context = {
 context.globalThis = context;
 vm.createContext(context);
 
-for (const name of ['i18n.js', 'app.js']) {
+for (const name of ['i18n.js', 'shortcuts.js', 'sync_timeline.js', 'native_menu.js', 'app.js']) {
   vm.runInContext(fs.readFileSync(path.join(staticDir, name), 'utf8'), context,
                   { filename: name });
 }
@@ -572,13 +581,166 @@ async function asyncPaths() {
     };`, context);
     context.renderMediaSync();
   });
+  /* Kamerat ja mikit eri hakemistoissa: ensimmäinen poiminta on vain
+     kameroita, ja paneelin pitää avautua silloinkin, jotta mikrofonit
+     voidaan lisätä toisesta hakemistosta. Arviointi on estetty kunnes
+     valinta on täysi. */
+  await step('openMedia (vajaa valinta)', async () => {
+    routes['/api/media/inspect'] = (body) => ({
+      sources: body.paths.map((p) => ({
+        path: p, name: p,
+        has_video: p.includes('camera'), has_audio: true,
+      })),
+      references: body.paths.filter((p) => p.includes('camera')),
+    });
+    await context.openMedia(['/x/camera.mp4', '/x/camera-b.mp4']);
+    if (registry.get('media-sync').classList.contains('hidden')) {
+      throw new Error('pelkkä kameravalinta ei avannut synkkauspaneelia');
+    }
+    /* Vale-DOM:in querySelectorAll palauttaa oletuksena tyhjän, joten
+       siirtojen talteenotto ja palautus eivät ajauduisi lainkaan (Devin-
+       huomio). Tälle listalle tehdään oikea toteutus, jotta säilyvyys
+       tulee aidosti testatuksi. */
+    const sourcesList = registry.get('media-sync-sources');
+    sourcesList.querySelectorAll = (selector) => {
+      const found = [];
+      const walk = (el) => (el.children || []).forEach((child) => {
+        if (selector === 'input[data-media-path]' && child.tagName === 'INPUT'
+            && child.dataset && child.dataset.mediaPath) {
+          found.push(child);
+        }
+        walk(child);
+      });
+      walk(sourcesList);
+      return found;
+    };
+    /* Käsin syötetty siirto: pitää säilyä lisäyksen yli. */
+    const offsetInput = sourcesList.querySelectorAll('input[data-media-path]')
+      .find((input) => input.dataset.mediaPath === '/x/camera-b.mp4');
+    if (!offsetInput) throw new Error('siirtokenttää ei löytynyt raidoilta');
+    offsetInput.value = '1.25';
+    if (!registry.get('media-sync-estimate').disabled) {
+      throw new Error('arvioinnin pitää olla estetty ilman mikrofonia');
+    }
+    if (!registry.get('media-sync-listen').disabled) {
+      throw new Error('kuuntelun pitää olla estetty vajaalla valinnalla');
+    }
+    const rowListen = registry.get('media-sync-sources').children
+      .flatMap((row) => row.children)
+      .find((el) => el.tagName === 'BUTTON');
+    if (!rowListen || !rowListen.disabled) {
+      throw new Error('raitakuuntelun pitää olla estetty vajaalla valinnalla');
+    }
+  });
+  await step('addMediaFiles', async () => {
+    let inspected = null;
+    const inspect = routes['/api/media/inspect'];
+    routes['/api/media/inspect'] = (body) => { inspected = body.paths; return inspect(body); };
+    routes['/api/pick-media'] = () => ({ paths: ['/y/camera2.mp4', '/x/mic.wav'] });
+    await context.addMediaFiles();
+    if (!inspected || inspected.length !== 4 || !inspected.includes('/y/camera2.mp4')) {
+      throw new Error(`lisäys ei vienyt yhdistettyjä polkuja inspectiin: ${JSON.stringify(inspected)}`);
+    }
+    const count = vm.runInContext('mediaImport.paths.length', context);
+    const reference = vm.runInContext('mediaImport.reference', context);
+    if (count !== 4) throw new Error(`mediaImport.paths ei päivittynyt: ${count}`);
+    if (reference !== '/x/camera.mp4') throw new Error(`viite vaihtui lisäyksessä: ${reference}`);
+    if (registry.get('media-sync-estimate').disabled) {
+      throw new Error('arvioinnin pitää olla sallittu täydellä valinnalla');
+    }
+    if (registry.get('media-sync-listen').disabled) {
+      throw new Error('kuuntelun pitää olla sallittu täydellä valinnalla');
+    }
+    const kept = registry.get('media-sync-sources')
+      .querySelectorAll('input[data-media-path]')
+      .find((input) => input.dataset.mediaPath === '/x/camera-b.mp4');
+    if (!kept || kept.value !== '1.25') {
+      throw new Error(`käsin syötetty siirto ei säilynyt lisäyksessä: ${kept && kept.value}`);
+    }
+  });
   await step('estimateMediaSync', async () => {
     const originalTimeout = context.setTimeout;
     context.setTimeout = (fn) => { fn(); return 0; };
     try { await context.estimateMediaSync(); }
     finally { context.setTimeout = originalTimeout; }
   });
+  /* Kuunteluesikatselu: yhteinen hetki ja yksi raita, samalla reitillä
+     kuin Kuuntele-napit. playSyncPreview nielaisee virheensä tilapalkkiin,
+     joten onnistuminen pitää väittää erikseen: soittimeen pitää tulla
+     palvelimen osoite eikä tilassa saa olla virhettä. */
+  await step('playSyncPreview (yhteinen)', async () => {
+    await context.playSyncPreview('all');
+    if (registry.get('media-sync-preview').src !== '/api/media/preview/abc123.mp4') {
+      throw new Error(`esikatselun osoite puuttuu soittimesta: ${registry.get('media-sync-progress').textContent}`);
+    }
+  });
+  await step('playSyncPreview (raita)', async () => {
+    await context.playSyncPreview('speaker', '/x/mic.wav');
+    if (registry.get('media-sync-preview').src !== '/api/media/preview/abc123.mp4') {
+      throw new Error(`raitakuuntelun osoite puuttuu: ${registry.get('media-sync-progress').textContent}`);
+    }
+  });
   await step('importSyncedMedia', () => context.importSyncedMedia());
+  /* Olli: «file import still bugs out. i have wav and mp4 files in diferet
+     directories so i gotta import them twice, and it looks like the second
+     import wipes the first one?» Kamerat ja mikit ovat eri hakemistoissa,
+     joten Tuo media -nappia painetaan kahdesti; toisen poiminnan pitää
+     YHDISTÄÄ auki olevaan synkkausvalintaan kuten Lisää tiedostoja -nappi,
+     ei aloittaa alusta. Painike testataan sen oikean klikkikäsittelijän
+     kautta, jotta myös kytkentä testaantuu eikä vain funktio. */
+  const fireClick = async (id) => {
+    const el = registry.get(id);
+    for (const fn of (el._handlers.click || [])) {
+      await fn.call(el, { target: el, preventDefault() {}, stopPropagation() {} });
+    }
+  };
+  await step('toinen Tuo media -poiminta yhdistää ensimmäiseen', async () => {
+    routes['/api/pick-media'] = () => ({ paths: ['/hakemisto-a/kamera.mp4'] });
+    await fireClick('open-media');
+    let paths = vm.runInContext('mediaImport.paths', context);
+    if (!paths || paths.length !== 1) {
+      throw new Error(`ensimmäinen poiminta ei avannut valintaa: ${JSON.stringify(paths)}`);
+    }
+    let inspected = null;
+    const inspect = routes['/api/media/inspect'];
+    routes['/api/media/inspect'] = (body) => { inspected = body.paths; return inspect(body); };
+    /* Toinen hakemisto: pelkkä mikrofoni. Aiemmat kamerat pitää säilyä. */
+    routes['/api/pick-media'] = () => ({ paths: ['/hakemisto-b/mikki.wav'] });
+    await fireClick('open-media');
+    paths = vm.runInContext('mediaImport.paths', context);
+    if (!paths || paths.length !== 2
+        || !paths.includes('/hakemisto-a/kamera.mp4')
+        || !paths.includes('/hakemisto-b/mikki.wav')) {
+      throw new Error(`toinen poiminta pyyhki ensimmäisen: ${JSON.stringify(paths)}`);
+    }
+    if (!inspected || inspected.length !== 2) {
+      throw new Error(`inspect ei saanut yhdistettyjä polkuja: ${JSON.stringify(inspected)}`);
+    }
+    /* Sama tiedosto uudestaan: ei kaksoiskappaletta eikä pyyhintää. */
+    routes['/api/pick-media'] = () => ({ paths: ['/hakemisto-b/mikki.wav'] });
+    await fireClick('open-media');
+    paths = vm.runInContext('mediaImport.paths', context);
+    if (!paths || paths.length !== 2) {
+      throw new Error(`saman tiedoston uusintapoiminta muutti valintaa: ${JSON.stringify(paths)}`);
+    }
+  });
+  await step('Sulje hylkää tuontivalinnan', async () => {
+    await fireClick('media-sync-close');
+    const session = vm.runInContext('mediaImport', context);
+    if (session !== null) {
+      throw new Error('Sulje-painike jätti tuontivalinnan jäljelle');
+    }
+    if (!registry.get('media-sync').classList.contains('hidden')) {
+      throw new Error('paneeli jäi näkyviin sulkemisen jälkeen');
+    }
+    /* Sulkemisen jälkeen Tuo media aloittaa puhtaalta pöydältä. */
+    routes['/api/pick-media'] = () => ({ paths: ['/c/uusi.mp4'] });
+    await fireClick('open-media');
+    const paths = vm.runInContext('mediaImport.paths', context);
+    if (!paths || paths.length !== 1 || paths[0] !== '/c/uusi.mp4') {
+      throw new Error(`sulkemisen jälkeinen poiminta ei aloittanut alusta: ${JSON.stringify(paths)}`);
+    }
+  });
   run('program range fields and marks', () => {
     vm.runInContext(`latest = { program: { start: 100, end: 120, duration: 20,
       range_start: 100, range_end: 120, range_marked: false }, preview: {} };
@@ -592,6 +754,20 @@ async function asyncPaths() {
   await step('runMix', () => context.runMix());
   await step('resetSection(globals)', () => context.resetSection('globals'));
   await step('resetSection(audio)', () => context.resetSection('audio'));
+  /* Peruutus palauttaa myös paketin: snapshot ja palautus ohjasivat
+     aiemmin vain raidat, yleiset ja äänen, joten korttien ja pohjien
+     muokkaukset jäivät historian ulkopuolelle. */
+  run('historia palauttaa paketin', () => {
+    vm.runInContext(`(() => {
+      const original = JSON.stringify(state.package);
+      state.package.intro.mode = 'file';
+      state.package.intro.path = '/x/alku.mov';
+      moveHistory('undo');
+      if (JSON.stringify(state.package) !== original) {
+        throw new Error('paketin muutos ei palautunut peruutuksessa');
+      }
+    })()`, context);
+  });
   /* Liitännäisen säätimet piirtyvät vasta kun palvelin on kertonut mitä
      liitännäisessä on, eli asynkronisen kierroksen jälkeen. Ilman tätä
      renderPluginParams ei ajaisi kuin lataushaaransa. */
@@ -658,6 +834,35 @@ async function asyncPaths() {
     press({ key: 'Escape' });
     if (context.shortcutsOpen()) throw new Error('Esc ei sulkenut ohjetta');
   });
+  /* Natiivivalikon sillat oikeilla napeilla ja tilalla (Devin-arvio 2026-11-18). */
+  step('natiivivalikko', () => {
+    const sent = [];
+    context.window.pywebview = { api: { set_native_menu: (spec) => { sent.push(spec); return true; } } };
+    const env = context.nativeEnv();
+    const spec = context.nativeMenuSpec(env);
+    const flat = (items) => items.flatMap((i) => (i.items ? flat(i.items) : [i]));
+    const items = spec.flatMap((m) => flat(m.items));
+    if (!items.some((i) => i.id === 'export-dest' && i.checked)) {
+      throw new Error('vientikohde ei näy valittuna');
+    }
+    for (const id of ['open', 'export', 'mix', 'render', 'trailer']) {
+      const item = items.find((i) => i.id === id);
+      if (!item) throw new Error(`valikosta puuttuu ${id}`);
+      if (item.enabled !== context.nativeUsable(id)) throw new Error(`${id}: tila ei vastaa nappia`);
+    }
+    context.pressNative('open');
+    if (!context.runNativeChoice({ id: 'export-dest', arg: 'resolve' }, context.nativeEnv())) {
+      throw new Error('vientikohteen valinta ei mennyt läpi');
+    }
+    context.nativeRun('trailer');
+    const last = sent[sent.length - 1];
+    /* Ikkunan AppKit-kohdat (window.*) eivät koskaan tarvitse sivun käsittelijää:
+       Pienennä/Sulje toimivat trailer-sivullakin. Muut kohdat eivät saa jäädä päälle. */
+    if (!last || !last.flatMap((m) => flat(m.items)).every((i) => i.kind !== 'item' || i.id.startsWith('window.') || !i.enabled)) {
+      throw new Error('trailer-siirtymä jätti valikon päälle');
+    }
+    context.nativeButton('mix');
+  });
   step('watchMix', () => context.watchMix());
   /* watchProgress haarautuu sen mukaan onko laskenta valmis. */
   for (const ready of [true, false]) {
@@ -665,6 +870,14 @@ async function asyncPaths() {
     vm.runInContext('state = __state;', context);
     step(`watchProgress(ready=${ready})`, () => context.watchProgress());
   }
+  /* Tekstityksen saatavuus tulee tilavastauksista: muutos piirtää paketin
+     uudelleen, sama arvo ja kentätön vastaus eivät. */
+  step('noteGeneratedAvailability', () => {
+    for (const value of [false, true, true]) {
+      context.noteGeneratedAvailability({ generated_available: value });
+    }
+    context.noteGeneratedAvailability({});
+  });
 }
 
 async function step(label, fn) {

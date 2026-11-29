@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -26,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 
 from speechmix import chain, editor
 from speechmix.chain import ChainError
+from speechmix.rms import envelope_for
 
 from .. import (
     i18n,
@@ -48,7 +50,7 @@ from ..analysis import (
     resolve_roles,
     singleton_shots,
 )
-from ..audio import mix, silence
+from ..audio import cache_dir, mix, silence
 from ..decide import WIDE_LABEL, decide
 from ..finalcut.read import ReadError, Timeline, read_fcpxml
 from ..finalcut.write import (
@@ -78,6 +80,7 @@ from ..model import (
 from ..paths import get_resource_path
 from ..preview import build as build_preview
 from ..video import speech as visual_speech
+from . import trailer_api
 
 STATIC_DIR = get_resource_path("server/static")
 
@@ -148,10 +151,22 @@ class AppState:
         default_factory=lambda: {"done": 0, "total": 0, "current": "", "ready": False}
     )
     load_error: str = ""
+    # Inspect-kutsussa tarkistetut mediatiedostot. Esikatselu rendaa ja
+    # tarjoilee tiedoston sisältöä, joten se rajoitetaan näihin polkuihin.
+    media_paths: set = field(default_factory=set)
+    # Nykyisellä mediavalinnalla rendatut esikatseluavaimet: valinnan
+    # vaihtuessa vanhat linkit lakkaavat toimimasta (404), vaikka tiedosto
+    # jäisi välimuistiin.
+    media_preview_keys: set = field(default_factory=set)
     media_sync: dict = field(default_factory=lambda: {
         "running": False, "fraction": 0.0, "current": "", "ready": False,
         "error": "", "result": None,
     })
+    # Käynnissä olevan arvion säie ja sen pyyntö (polut, kamera, ikkuna):
+    # "running" ei yksin riitä, koska kuollut säie jättäisi sen ikuisesti
+    # päälle ja jokainen uusi arvio saisi 409:n.
+    media_sync_thread: object = None
+    media_sync_request: object = None
     language: str = field(default_factory=i18n.detect)
     inherited_from: str = ""  # mistä roolit perittiin, "" jos ei mistään
     # Kuvan mittaukset media-avaimittain, ja mitä jäi mittaamatta. Erillään
@@ -163,7 +178,12 @@ class AppState:
     # Mitattujen reaktiohetkien välimuisti, ks. reaction_marks.
     _marks: object = None
     _marks_key: tuple | None = None
+    # Mitattujen liikehetkien välimuisti, ks. motion_marks.
+    _motion: object = None
+    _motion_key: tuple | None = None
     video_tables: dict = field(default_factory=dict)
+    # Liiketaulukot (``video/motion.py``) leikkausta liikkeeseen varten.
+    motion_tables: dict = field(default_factory=dict)
     # Laajojen ja ryhmäkuvien joukkotaulukot (kaikki kasvot), pystyvientiä
     # varten. Erillään, koska lähikuvan taulukko pitää vain suurimman.
     crowd_tables: dict = field(default_factory=dict)
@@ -244,8 +264,10 @@ class AppState:
         self.audio_preview_running = False
         self.video_tables = {}
         self.crowd_tables = {}
+        self.motion_tables = {}
         self.video_errors = {}
         self._marks_key = None
+        self._motion_key = None
         self.video_progress.update({"done": 0, "total": 0, "current": "",
                                     "fraction": 0.0, "running": False})
         self.progress = {"done": 0, "total": 0, "current": "", "ready": False}
@@ -558,7 +580,8 @@ class AppState:
         molemmat kutsuvat pitää ne samassa tahdissa, sen sijaan että
         kolmas ominaisuus unohtuisi samalla tavalla vielä kerran.
         """
-        return self.settings.globals.reactions or self.settings.globals.vertical
+        globals_ = self.settings.globals
+        return globals_.reactions or globals_.vertical or globals_.cut_on_movement
 
     def video_missing(self) -> bool:
         """Tarvitseeko jokin päällä oleva ominaisuus mittauksen jota ei ole.
@@ -570,6 +593,8 @@ class AppState:
         """
         if not self._wants_video_measurement():
             return False
+        if self.settings.globals.cut_on_movement and not self.motion_tables:
+            return True
         if not self.video_tables:
             return True
         if not self.settings.globals.vertical or self.crowd_tables:
@@ -605,6 +630,7 @@ class AppState:
         purku on minuutteja, ja useimmiten käyttäjä ei halua reaktiokuvia.
         """
         from ..video import analyse as video_analyse
+        from ..video import motion as video_motion
 
         assert self.timeline is not None and self.analysis is not None
         try:
@@ -613,7 +639,9 @@ class AppState:
             files = video_analyse.close_up_files(grid, roles, self.timeline)
             crowd_files = (video_analyse.crowd_files(roles, self.timeline)
                            if self.settings.globals.vertical else [])
-            whole = len(files) + len(crowd_files)
+            motion_files = (self._motion_files(grid)
+                            if self.settings.globals.cut_on_movement else [])
+            whole = len(files) + len(crowd_files) + len(motion_files)
             with self.lock:
                 self.video_progress.update({"total": whole, "done": 0,
                                             "fraction": 0.0, "running": True})
@@ -635,20 +663,34 @@ class AppState:
             return lambda fraction: report((offset + fraction * count) / max(1, whole))
 
         try:
+            # Liike ensin: se on pelkkä ffmpeg-ajo ja valmistuu minuuteissa
+            # kasvopurkuun verrattuna, joten pelkkää leikkausta liikkeeseen
+            # tarvitseva ei jää odottamaan Visionia.
+            motion_tables: dict = {}
+            if motion_files:
+                motion_tables, motion_errors = video_motion.tables(
+                    motion_files,
+                    progress=part(0, len(motion_files)))
+                errors0 = dict(motion_errors)
+            else:
+                errors0 = {}
             tables, errors = video_analyse.tables(
                 grid, roles, self.timeline, self.settings.globals,
-                progress=part(0, len(files)))
+                progress=part(len(motion_files), len(files)))
+            errors = {**errors0, **errors}
             crowd: dict = {}
             if crowd_files:
                 crowd, crowd_errors = video_analyse.crowd_tables(
                     roles, self.timeline, self.settings.globals,
-                    progress=part(len(files), len(crowd_files)))
+                    progress=part(len(motion_files) + len(files), len(crowd_files)))
                 errors = {**errors, **crowd_errors}
             with self.lock:
                 self.video_tables = tables
                 self.crowd_tables = crowd
+                self.motion_tables = motion_tables
                 self.video_errors = errors
                 self._marks_key = None
+                self._motion_key = None
         except Exception as exc:  # taustasäie ei saa kaatua hiljaa
             with self.lock:
                 self.video_errors = {"video": str(exc)}
@@ -741,6 +783,45 @@ class AppState:
         self._marks_key = key
         return self._marks
 
+    def _motion_angle_items(self, grid) -> dict:
+        """Kulma (raidan avain) -> sen media-alkiot liikemittausta varten."""
+        keys = {lane.close_key for lane in grid.speakers if lane.close_key}
+        if grid.wide_key:
+            keys.add(grid.wide_key)
+        keys.update(shot.key for shot in getattr(grid, "groups", ()) or ())
+        # Kaikki valittavat kuvat, ei vain puhujien ensisijaiset lähikuvat:
+        # päätös saa valita myös toisen lähikuvan samalle puhujalle, ja
+        # senkin liike pitää olla mitattuna tai sen leikkaukset jäävät
+        # napsauttamatta.
+        keys.update(shot.key for shot in getattr(grid, "shots", ()) or ())
+        return {key: list(self.timeline.track_media(key)) for key in sorted(keys)}
+
+    def _motion_files(self, grid) -> list:
+        """(media-avain, polku) kaikista kulmina käytetyistä videotiedostoista."""
+        seen: dict = {}
+        for items in self._motion_angle_items(grid).values():
+            for item in items:
+                if item.path and item.has_video and item.key not in seen:
+                    seen[item.key] = item.path
+        return list(seen.items())
+
+    def motion_marks(self, grid, program_start):
+        """Mitatut liikehetket taulukkona, välimuistitettuna kuten reaktiot."""
+        from ..video import motion as video_motion
+
+        globals_ = self.settings.globals
+        if not globals_.cut_on_movement or not self.motion_tables:
+            return None
+        key = (id(self.motion_tables), len(self.motion_tables),
+               float(program_start))
+        if self._motion_key == key:
+            return self._motion
+        self._motion = video_motion.marks(
+            self._motion_angle_items(grid), self.motion_tables, grid,
+            float(program_start))
+        self._motion_key = key
+        return self._motion
+
     def reaction_lane(self, grid, roles, program_start, decision=None) -> list:
         """``(alku, loppu, puhujan indeksi)`` esikatselupalkkia varten.
 
@@ -768,7 +849,8 @@ class AppState:
 
     def render_job(self, shots, mic_tracks, replacements, room, ducks,
                    program_start, program_end, movie: str,
-                   passthrough: list[str] | None = None) -> dict:
+                   passthrough: list[str] | None = None,
+                   package: tuple[list, list] | None = None) -> dict:
         """Renderöinnin syöte samoista päätöksistä joilla XML juuri kirjoitettiin.
 
         Kuvat tulevat kirjoittajalta (``shots``), ääni samoista käsitellyistä
@@ -804,6 +886,16 @@ class AppState:
         for key in passthrough or []:
             for item in self.timeline.track_media(key):
                 sources.append(render.AudioSource(item.path, placements(item), gain_db=gain))
+        # Paketin pohjat soivat omina stereokanavinaan samalla käyrällä kuin
+        # vientiin kirjoitetaan — Render ei päätä tasoja itse.
+        for clip in (package or ([], []))[1]:
+            sources.append(render.AudioSource(
+                clip.path,
+                [(float(clip.start), float(clip.end), 0.0)],
+                duck=list(clip.curve),
+                gain_db=clip.base_gain_db,
+                stereo=True,
+            ))
         if self.settings.globals.vertical:
             from .. import reframe
 
@@ -917,6 +1009,8 @@ class AppState:
                     (float(window[0]), float(window[1])) if window else None)
             except (TypeError, ValueError, IndexError):
                 self.preview_window = None
+        if payload.get("dialect") in ("fcp", "resolve"):
+            self.settings.export_dialect = payload["dialect"]
         if "program_range" in payload:
             marks = payload.get("program_range") or {}
             try:
@@ -1063,6 +1157,14 @@ class AppState:
             # rikkuneelta.
             if g.vertical and not was and self.video_missing():
                 self.start_measure_video()
+        if "cut_on_movement" in raw:
+            was = g.cut_on_movement
+            g.cut_on_movement = bool(raw["cut_on_movement"])
+            # Sama sääntö kuin muissakaan kytkimissä: päälle laittaminen
+            # käynnistää mittauksen, koska ilman sitä asetus vaikuttaisi
+            # hiljaa rikkoutuneelta.
+            if g.cut_on_movement and not was and self.video_missing():
+                self.start_measure_video()
         if "wide_reactions" in raw:
             g.wide_reactions = bool(raw["wide_reactions"])
         if raw.get("vertical_layout") in LAYOUTS:
@@ -1082,6 +1184,7 @@ class AppState:
             # lisäpainikkeen on kytkin joka näyttää rikkinäiseltä.
             if g.visual_speech and not was and self.analysis is not None:
                 self.start_measure_speech()
+        self._apply_package(payload.get("package") or {})
         self._apply_audio(payload.get("audio") or {})
         if (
             ("audio" in payload or "tracks" in payload)
@@ -1095,6 +1198,42 @@ class AppState:
         # koska ilman sitä päätös ei valmistu.
         if "tracks" in payload and self.analysis is not None:
             self.start_measure_speech()
+
+    def _apply_package(self, raw: dict) -> None:
+        """Jakson paketin asetukset. Vain tunnetut kentät, kuten äänessä."""
+        pk = self.settings.package
+        for card_name in ("intro", "outro"):
+            values = raw.get(card_name) or {}
+            card = getattr(pk, card_name)
+            if values.get("mode") in ("off", "file", "generated"):
+                card.mode = values["mode"]
+            if "path" in values:
+                card.path = str(values["path"])
+            if "text" in values:
+                card.text = str(values["text"])
+            if "duration" in values:
+                with contextlib.suppress(TypeError, ValueError):
+                    card.duration = max(0.5, float(values["duration"]))
+        credits = raw.get("credits") or {}
+        if credits.get("mode") in ("off", "file", "generated"):
+            pk.credits.mode = credits["mode"]
+        if credits.get("placement") in ("start", "end", "both"):
+            pk.credits.placement = credits["placement"]
+        if "path" in credits:
+            pk.credits.path = str(credits["path"])
+        if "text" in credits:
+            pk.credits.text = str(credits["text"])
+        if "duration" in credits:
+            with contextlib.suppress(TypeError, ValueError):
+                pk.credits.duration = max(0.5, float(credits["duration"]))
+        beds = raw.get("beds") or {}
+        if beds.get("mode") in ("off", "intro_outro", "throughout"):
+            pk.beds.mode = beds["mode"]
+        for name in ("intro_path", "outro_path", "throughout_path"):
+            if name in beds:
+                setattr(pk.beds, name, str(beds[name]))
+        if "keep_music_level" in beds:
+            pk.beds.keep_music_level = bool(beds["keep_music_level"])
 
     def _apply_audio(self, raw: dict) -> None:
         """Äänenkäsittelyn asetukset. Ei käynnistä käsittelyä — se on hidas."""
@@ -1365,7 +1504,9 @@ class AppState:
         # aikaa on kulunut, mittaus että jotain tapahtuu. Taulukkona, koska
         # päätöskerros ei lue tiedostoja.
         marks = self.reaction_marks(grid, roles, program_start)
-        decision = decide(grid, self.settings.globals, marks=marks)
+        motion = self.motion_marks(grid, program_start)
+        decision = decide(grid, self.settings.globals, marks=marks,
+                          motion=motion)
         lane = self.reaction_lane(grid, roles, program_start, decision)
         names = [speaker.name for speaker in grid.speakers]
         seats_view = self.seats_view(grid, roles)
@@ -1403,6 +1544,11 @@ class AppState:
             # on koko kysymys, eikä sitä näe erillisestä listasta.
             "preview": build_preview(
                 grid, decision, reactions=lane,
+                # Korttien sijoittelu ratkaistulle ohjelmarajalle kuten
+                # viennissä; palkin näkymä pitää koko ruudukon rajansa.
+                package_clips=_package_preview_spans(
+                    self, *self.resolve_program_range(program_start, program_end),
+                ),
                 window=self.preview_window,
                 silence_spans=(silence.dead_air_spans(
                     grid, self.settings.audio.silence_min_gap
@@ -1429,6 +1575,161 @@ class AppState:
             "ms": round(elapsed, 1),
             "_grid": (grid, program_start, program_end, decision),
         }
+
+
+def _package_preview_spans(state, start, end) -> list[tuple[str, float, float]]:
+    """Pakettipalkin spanit: sijoittelu ilman sivuvaikutuksia.
+
+    Kestot tulevat ffprobe-välimuistista kuten viennissä, mutta esikatselu
+    ei aja Tekstitystä eikä äänekkyysmittausta — generoiduilla korteilla on
+    asetusten kesto, joten ne näkyvät ilman renderöintiäkin.
+    """
+    from .. import probe
+    from ..package import active_bed_paths, audio_clips, video_clips
+
+    pk = state.settings.package
+    paths = [
+        c.path for c in (pk.intro, pk.outro, pk.credits)
+        if c.mode == "file" and c.path
+    ] + list(active_bed_paths(pk.beds))
+    durations = {}
+    for path in paths:
+        info = probe.info(path)
+        if info.get("duration"):
+            durations[path] = float(info["duration"])
+    if end <= start:
+        return []
+    spans = [
+        (clip.kind, float(clip.start), float(clip.end))
+        for clip in video_clips(pk, start, end, durations)
+    ]
+    spans += [
+        (clip.kind, float(clip.start), float(clip.end))
+        for clip in audio_clips(pk, start, end, [], durations)
+    ]
+    return spans
+
+
+def _package_work_dir(xml_path: str | None, out_path: str) -> str:
+    """Vientikohtainen työhakemisto generoiduille korteille.
+
+    Tulosteen nimi yksinään ei riitä avaimeksi: sama tiedostonimi toiseen
+    hakemistoon on eri vienti, ja yhteinen hakemisto korvaisi aiemman
+    viennin kortit alta. Siksi perään tiiviste koko polusta.
+    """
+    import hashlib
+
+    stem = os.path.splitext(os.path.basename(out_path))[0]
+    digest = hashlib.sha256(os.path.abspath(out_path).encode()).hexdigest()[:8]
+    return os.path.join(os.path.dirname(xml_path or "."),
+                        ".autoraffkat-paketti", f"{stem}-{digest}")
+
+
+def _package_plan(state, grid, program_start, program_end, warnings, work_dir):
+    """Paketin klippisuunnitelma vientiin, tai None kun paketti on pois.
+
+    Tiedostojen kestot ja mitat luetaan ffprobesta; äänekkyys vain kun
+    tasonsovitus on käytössä (keep-music-level ohittaa). Puuttuva tiedosto
+    on varoitus eikä hiljainen puute: «asetus päällä, tuloksessa ei mitään»
+    on tämän projektin toistuva vika.
+    """
+    from .. import probe
+    from ..package import active_bed_paths, audio_clips, speech_spans, video_clips
+
+    pk = state.settings.package
+    if (
+        pk.intro.mode == "off"
+        and pk.outro.mode == "off"
+        and pk.credits.mode == "off"
+        and pk.beds.mode == "off"
+    ):
+        return None
+
+    if any(c.mode == "generated" for c in (pk.intro, pk.outro, pk.credits)):
+        from ..package import generated_source_available, materialize_generated
+
+        if generated_source_available():
+            # Kortit renderöidään vientikohtaiseen työhakemistoon (kutsija
+            # johtaa sen tulostenimestä): aiempi vienti viittaa omiin
+            # tiedostoihinsa, eikä uudelleenvienti korvaa niitä alta.
+            pk, problems = materialize_generated(pk, work_dir)
+            for problem in problems:
+                warnings.append(t("export.package_generated_failed", error=problem))
+        else:
+            warnings.append(t("export.package_generated_unavailable"))
+
+    # Generoiduksi jäänyt kortti (Tekstitys puuttuu tai renderöinti
+    # epäonnistui) ei saa päätyä aikajanalle: sillä ei ole tiedostoa,
+    # ja tyhjä polku rikkoisi viennin. Käytetään aina kopiota, jotta
+    # tallennetut asetukset eivät muutu.
+    from ..package import PackageSettings
+
+    pk = PackageSettings.from_json(pk.to_json())
+    for card in (pk.intro, pk.outro, pk.credits):
+        if card.mode == "generated":
+            card.mode = "off"
+
+    paths = set()
+    for card in (pk.intro, pk.outro, pk.credits):
+        if card.mode == "file" and card.path:
+            paths.add(card.path)
+    for path in active_bed_paths(pk.beds):
+        paths.add(path)
+    infos = {path: probe.info(path) for path in sorted(paths)}
+    for path, info in infos.items():
+        if not info:
+            warnings.append(t("export.package_missing", name=os.path.basename(path)))
+    durations = {
+        path: float(info["duration"])
+        for path, info in infos.items()
+        if info.get("duration")
+    }
+
+    bed_loudness = {}
+    beds = pk.beds
+    if beds.mode != "off" and not beds.keep_music_level:
+        for path in active_bed_paths(beds):
+            if infos.get(path):
+                value = probe.loudness(path)
+                if value is not None:
+                    bed_loudness[path] = value
+                else:
+                    warnings.append(
+                        t("export.package_loudness", name=os.path.basename(path))
+                    )
+    speech_lufs = (
+        state.settings.audio.target_lufs if state.settings.audio.enabled else None
+    )
+    if active_bed_paths(beds) and not beds.keep_music_level and speech_lufs is None:
+        # Tasonsovitusta ei voi tehdä ilman puheen tasoa: älytään olla
+        # hiljaa, vaan kerrotaan että pohja soi alkuperäisellä voimakkuudella.
+        warnings.append(t("export.package_bed_unmatched"))
+    vclips = video_clips(pk, program_start, program_end, durations)
+    for clip in vclips:
+        info = infos.get(clip.path) or {}
+        video = info.get("video") or {}
+        if video.get("width"):
+            clip.width, clip.height = int(video["width"]), int(video["height"])
+        if video.get("fps"):
+            clip.fps = float(video["fps"])
+    aclips = audio_clips(
+        pk,
+        program_start,
+        program_end,
+        speech_spans(grid),
+        durations,
+        bed_loudness,
+        speech_lufs,
+    )
+    for clip in aclips:
+        audio = (infos.get(clip.path) or {}).get("audio") or {}
+        if audio.get("channels"):
+            clip.channels = int(audio["channels"])
+        if audio.get("rate"):
+            clip.rate = int(audio["rate"])
+    if not vclips and not aclips:
+        return None
+    return (vclips, aclips)
 
 
 def _passthrough_tracks(state: AppState, mic_tracks: list) -> list[str]:
@@ -1612,6 +1913,8 @@ def movement_styles() -> tuple[str, ...]:
 
 def _state_json(state: AppState) -> dict:
     """Koko tila käyttöliittymälle: raidat, roolit, säätimet ja edistyminen."""
+    from ..package import generated_source_available_cached
+
     timeline = state.timeline
     tracks = (
         [_track_json(state, t) for t in timeline.tracks] if timeline is not None else []
@@ -1638,6 +1941,11 @@ def _state_json(state: AppState) -> dict:
         "language": state.language,
         "languages": list(LANGUAGES),
         "audio": state.settings.audio.to_json(),
+        "package": state.settings.package.to_json(),
+        # Generoidut kortit tarvitsevat Tekstityksen: käyttöliittymä kertoo
+        # puutteesta heti eikä vasta vientivaroituksena.
+        "generated_available": generated_source_available_cached(),
+        "export_dialect": state.settings.export_dialect,
         # Mitatut oletukset käyttöliittymälle. Se merkitsee poikkeaman
         # suljetulle riville, ja poikkeaman on tultava samasta paikasta kuin
         # arvot itse — JavaScriptiin kirjoitettu kopio ajautuisi erilleen
@@ -1710,6 +2018,9 @@ def create_app(state: AppState) -> FastAPI:
         html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
         for name in (
             "app.js",
+            "sync_timeline.js",
+            "native_menu.js",
+            "shortcuts.js",
             "i18n.js",
             "style.css",
             "favicon.ico",
@@ -1853,9 +2164,15 @@ def create_app(state: AppState) -> FastAPI:
         if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
             raise HTTPException(400, "Choose media files first.")
         try:
-            sources = media_import.inspect_media(paths)
+            # Vajaa valinta kelpaa: paneeli aukeaa, jotta puuttuva laji
+            # voidaan lisätä toisesta hakemistosta. Arviointi ja tuonti
+            # vaativat täyden valinnan omassa tarkistuksessaan.
+            sources = media_import.inspect_media(paths, require_both=False)
         except media_import.MediaImportError as exc:
             raise HTTPException(400, str(exc)) from exc
+        with state.lock:
+            state.media_paths = {source.path for source in sources}
+            state.media_preview_keys = set()
         return {
             "sources": [
                 {
@@ -1877,8 +2194,16 @@ def create_app(state: AppState) -> FastAPI:
         body = payload or {}
         paths = body.get("paths")
         reference = body.get("reference")
+        window = body.get("window", "auto")
         if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
             raise HTTPException(400, "Choose media files first.")
+        if window != "auto" and window != "full":
+            try:
+                window = float(window)
+            except (TypeError, ValueError):
+                raise HTTPException(400, t("media.invalid_sync_window")) from None
+            if window <= 0:
+                raise HTTPException(400, t("media.invalid_sync_window"))
         try:
             sources = media_import.inspect_media(paths)
         except media_import.MediaImportError as exc:
@@ -1886,13 +2211,25 @@ def create_app(state: AppState) -> FastAPI:
         valid_references = {source.path for source in sources if source.has_video and source.has_audio}
         if reference not in valid_references:
             raise HTTPException(400, "Choose a camera with reference audio.")
+        request_key = (tuple(paths), reference, window)
         with state.lock:
             if state.media_sync["running"]:
-                raise HTTPException(409, "A sync estimate is already running.")
+                thread = state.media_sync_thread
+                # None = säiettä ollaan juuri käynnistämässä.
+                alive = thread is None or getattr(thread, "is_alive", lambda: True)()
+                if alive:
+                    if state.media_sync_request == request_key:
+                        # Sama arvio on jo käynnissä (esim. sivu ladattiin
+                        # uudelleen kesken ajon): liitytään siihen.
+                        return {"accepted": True, "attached": True}
+                    raise HTTPException(409, t("media.sync_busy"))
+                # Säie on kuollut jättämättä tilaa siivottuna: vapautetaan.
             state.media_sync = {
                 "running": True, "fraction": 0.0, "current": "", "ready": False,
                 "error": "", "result": None,
             }
+            state.media_sync_request = request_key
+            state.media_sync_thread = None
 
         def report(current, fraction):
             with state.lock:
@@ -1901,18 +2238,158 @@ def create_app(state: AppState) -> FastAPI:
         def work():
             try:
                 result = media_import.estimate_sync(
-                    paths, reference_path=reference, progress=report
+                    paths, reference_path=reference, progress=report, window=window
                 )
                 with state.lock:
                     state.media_sync.update(
                         running=False, fraction=1.0, current="", ready=True, result=result
                     )
-            except Exception as exc:
+            except BaseException as exc:
                 with state.lock:
-                    state.media_sync.update(running=False, error=str(exc), current="")
+                    state.media_sync.update(running=False, error=str(exc) or type(exc).__name__, current="")
 
-        threading.Thread(target=work, name="media-sync-estimate", daemon=True).start()
+        thread = threading.Thread(target=work, name="media-sync-estimate", daemon=True)
+        with state.lock:
+            # Käynnistys lukon alla: käynnistämättömän säikeen is_alive() on
+            # False, joten kilpaileva pyyntö luulisi sitä kuolleeksi ja
+            # käynnistäisi toisen arvion (Devin-arvio 2026-11-18).
+            state.media_sync_thread = thread
+            thread.start()
         return {"accepted": True}
+
+    @app.post("/api/media/preview")
+    def media_preview(payload: dict):
+        """Rendaa esikatselupätkän synkkausarvoilla kuunneltavaksi.
+
+        kind: "all" (kaikki puhuvat samaan aikaan) tai "speaker" (yksi raita,
+        target-polku). Pätkä valitaan aktiviteettimaskeista ja rendataan
+        välimuistiin; samanlainen pyyntö palauttaa saman tiedoston.
+        """
+        body = payload or {}
+        paths = body.get("paths")
+        reference = body.get("reference")
+        shifts = body.get("shifts")
+        kind = body.get("kind", "all")
+        target = body.get("target")
+        if not isinstance(paths, list) or not all(isinstance(path, str) for path in paths):
+            raise HTTPException(400, "Choose media files first.")
+        if not isinstance(shifts, dict):
+            raise HTTPException(400, t("media.needs_estimate"))
+        if kind not in ("all", "speaker"):
+            raise HTTPException(400, t("media.invalid_preview_kind"))
+        # Tyypit ennen normalisointia: JSON-kenttä voi olla muukin kuin
+        # merkkijono, eikä expanduser saa kaatua 500:ksi vaan vastata 400
+        # kuten ennenkin. «all»-esikatselussa targetia ei käytetä lainkaan.
+        if not isinstance(reference, str):
+            raise HTTPException(400, t("media.choose_reference"))
+        if kind == "speaker" and not isinstance(target, str):
+            raise HTTPException(400, t("media.choose_track"))
+        # Polut normalisoidaan kuten inspect_mediassa: selain voi pitää
+        # alkuperäiset (suhteelliset) polut, ja vertailun onnistuminen ei
+        # saa riippua siitä kumpaan muotoon ne kirjoitettiin.
+        paths = [os.path.abspath(os.path.expanduser(path)) for path in paths]
+        reference = os.path.abspath(os.path.expanduser(reference))
+        if kind == "speaker":
+            target = os.path.abspath(os.path.expanduser(target))
+        shifts = {os.path.abspath(os.path.expanduser(path)): value
+                  for path, value in shifts.items()}
+        if kind == "speaker" and target not in paths:
+            raise HTTPException(400, t("media.choose_track"))
+        with state.lock:
+            known_paths = set(state.media_paths)
+        if not set(paths) <= known_paths:
+            # Esikatselu palauttaa rendattua sisältöä ladattavaksi, joten
+            # mielivaltaisia polkuja ei hyväksytä: vain inspect-kutsussa
+            # tarkistetut tiedostot kelpaavat.
+            raise HTTPException(400, t("media.inspect_first"))
+        try:
+            sources = media_import.inspect_media(paths)
+        except media_import.MediaImportError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if reference not in {src.path for src in sources if src.has_video and src.has_audio}:
+            raise HTTPException(400, t("media.choose_reference"))
+        try:
+            envelopes = {
+                src.path: envelope_for(src.path, cache_dir=cache_dir())
+                for src in sources if src.has_audio
+            }
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+        tracks = [
+            {"path": src.path, "shift_seconds": float(shifts.get(src.path, 0.0))}
+            for src in sources if src.path != reference and src.has_audio
+        ]
+        spans = media_import.pick_preview_spans(envelopes, reference, tracks)
+        if kind == "all":
+            start = spans["all"]
+            duration = spans["all_seconds"]
+            target_key = ""
+        else:
+            start = spans["per_speaker"].get(target, 0.0)
+            duration = spans["speaker_seconds"]
+            target_key = target
+        shift_map = {src.path: float(shifts.get(src.path, 0.0)) for src in sources if src.has_audio}
+        ordered_paths = [
+            reference,
+            *[src.path for src in sources if src.path != reference and src.has_audio],
+        ]
+        # Aikaleimoja varten statataan vain inspect-vaiheessa tarkistetut
+        # polut, ja arvo haetaan palvelimen tallentamasta joukosta eikä
+        # pyynnön merkkijonoja käytetä polkuna sellaisenaan (CodeQL).
+        with state.lock:
+            checked_paths = {path: path for path in state.media_paths}
+        try:
+            stamps = {}
+            for path in ordered_paths:
+                checked = checked_paths.get(path)
+                if checked is None:
+                    raise HTTPException(400, t("media.inspect_first"))
+                info = os.stat(checked)
+                stamps[path] = [info.st_size, info.st_mtime_ns]
+        except OSError as exc:
+            raise HTTPException(400, t("media.not_readable", error=exc)) from exc
+        key = media_import.preview_cache_key(
+            ordered_paths, reference, shift_map, kind, target_key,
+            start, duration, stamps=stamps,
+        )
+        # Avain on sha1-tiiviste, mutta CodeQL:n polkuinjektiosuojaus
+        # kirjoitetaan suoraksi kuten #212:ssä: ei ylöspäin osoittavia osia.
+        if ".." in key.replace("\\", "/").split("/"):
+            raise HTTPException(500, t("media.invalid_preview_key"))
+        out_dir = os.path.join(cache_dir(), "esikatselu")
+        os.makedirs(out_dir, exist_ok=True)
+        out_path = os.path.join(out_dir, f"{key}.mp4")
+        if not os.path.exists(out_path):
+            try:
+                media_import.render_preview_clip(
+                    ordered_paths, reference, shift_map, start, duration, out_path,
+                )
+            except Exception as exc:
+                raise HTTPException(500, t("media.preview_failed", error=exc)) from exc
+        with state.lock:
+            state.media_preview_keys.add(key)
+        return {
+            "url": f"/api/media/preview/{key}.mp4",
+            "start": start,
+            "duration": duration,
+        }
+
+    @app.get("/api/media/preview/{name}")
+    def media_preview_file(name: str):
+        """Palauttaa rendatun esikatselun välimuistista."""
+        if not re.fullmatch(r"[0-9a-f]{40}\.mp4", name):
+            raise HTTPException(400, t("media.invalid_preview_name"))
+        with state.lock:
+            registered = {key: key for key in state.media_preview_keys}
+        key = registered.get(name[:-4])
+        if key is None:
+            raise HTTPException(404, t("media.preview_not_found"))
+        # Polku rakennetaan palvelimen rekisteröimästä avaimesta eikä
+        # pyynnön merkkijonosta käytetä polkuna sellaisenaan (CodeQL).
+        out_path = os.path.join(cache_dir(), "esikatselu", f"{key}.mp4")
+        if not os.path.exists(out_path):
+            raise HTTPException(404, t("media.preview_not_found"))
+        return FileResponse(out_path, media_type="video/mp4")
 
     @app.post("/api/media/import")
     def import_media(payload: dict):
@@ -1980,6 +2457,21 @@ def create_app(state: AppState) -> FastAPI:
         start = os.path.dirname(state.xml_path) if state.xml_path else ""
         return {"paths": pick.native_many(start, force=True)}
 
+    @app.post("/api/pick-file")
+    def pick_file(payload: dict | None = None):
+        """Yhden mediatiedoston valintaikkuna: paketin kortit ja pohjat.
+
+        Otsikko tulee asiakkaalta, joten se rajataan lyhyeksi tekstiksi eikä
+        mene sellaisenaan AppleScriptiin (lainausmerkit ja kenoviivat pois).
+        """
+        if not pick.has_native_picker():
+            return {"path": "", "unavailable": True}
+        raw = (payload or {}).get("title")
+        title = raw if isinstance(raw, str) else ""
+        title = "".join(ch for ch in title if ch.isprintable() and ch not in '"\\')[:80]
+        start = os.path.dirname(state.xml_path) if state.xml_path else ""
+        return {"path": pick.native_file(start, title or "Valitse tiedosto", force=True) or ""}
+
     @app.post("/api/pick-folder")
     def pick_folder():
         """Järjestelmän hakemistovalintaikkuna palvelimen puolelta."""
@@ -2046,12 +2538,23 @@ def create_app(state: AppState) -> FastAPI:
         sitä mitä ruudulla näkyy eikä edellistä tallennettua tilaa.
         """
         want_render = bool((payload or {}).get("render"))
+        # Vientikohde: «resolve» = littanaan FCPXML 1.9 (DaVinci Resolve).
+        requested = (payload or {}).get("dialect")
+        if requested is not None and requested not in ("fcp", "resolve"):
+            raise HTTPException(400, t("export.bad_dialect"))
         if want_render and state.render_progress.get("running"):
             raise HTTPException(409, t("render.busy"))
         shot_list: list | None = [] if want_render else None
         with state.lock:
             if payload:
                 state.apply(payload)
+            dialect = state.settings.export_dialect
+            if (dialect == "resolve" and state.timeline is not None
+                    and state.timeline.multicams):
+                # Monikameralähteen littanaus (raidat -> osien tiedostot,
+                # ääniautomaatio, läpimenevä ääni) puuttuu vielä; hiljainen
+                # virheellinen vienti olisi pahempi kuin selvä kieltäytyminen.
+                raise HTTPException(400, t("export.resolve_multicam"))
             result = state.compute()
             if not result.get("ok"):
                 return JSONResponse(
@@ -2146,6 +2649,13 @@ def create_app(state: AppState) -> FastAPI:
                                     if not state.video_tables
                                     else t("video.no_candidates"))
 
+                # Leikkaus liikkeeseen päällä mutta mittaamatta: vienti
+                # käyttää alkuperäisiä leikkauksia sanomatta mitään — sama
+                # vikaluokka kuin reaktioiden «päällä mutta tyhjä».
+                if (state.settings.globals.cut_on_movement
+                        and not state.motion_tables):
+                    warnings.append(t("export.motion_unmeasured"))
+
                 # Pystyviennin kehystys: sama kahden tyhjän tapauksen sääntö.
                 # Mittaamaton jakso saa letterboxin, mutta kokonaan hiljainen
                 # tulos olisi «toimiva vienti joka ei tehnyt mitään», ja se
@@ -2188,6 +2698,10 @@ def create_app(state: AppState) -> FastAPI:
                     from .. import movement as movement_mod
 
                     segments = movement_mod.punch_segments(segments, _grid)
+                package_plan = _package_plan(
+                    state, _grid, program_start, program_end, warnings,
+                    _package_work_dir(state.xml_path, out_path),
+                )
                 passthrough = _passthrough_tracks(state, mic_tracks)
                 if passthrough and state.timeline.multicams:
                     names = {t.key: t.name for t in state.timeline.tracks}
@@ -2214,13 +2728,17 @@ def create_app(state: AppState) -> FastAPI:
                         reframer=reframer,
                         shots=shot_list,
                         passthrough=passthrough,
+                        package=package_plan,
                     )
                 else:
                     # Hiljainen pudotus littanaan vientiin ei saa jäädä
                     # sanomatta: käyttäjä huomaa vasta Final Cutissa, ettei
                     # kuvakulmaa voi vaihtaa, ja syy (lähde on
                     # «Synkronoi klipit», ei monikameraklippi) ei näy siellä.
-                    warnings.append(t("export.flat_no_multicam"))
+                    # Resolve-viennissä littana on tarkoitus; neuvo luoda
+                    # monikameraklippi olisi ristiriidassa Resolve-vahdin kanssa.
+                    if dialect != "resolve":
+                        warnings.append(t("export.flat_no_multicam"))
                     xml = build_fcpxml(
                         {m.key: m for m in state.timeline.media},
                         segments,
@@ -2236,6 +2754,8 @@ def create_app(state: AppState) -> FastAPI:
                         reframer=reframer,
                         tc_start=state.timeline.tc_start,
                         shots=shot_list,
+                        package=package_plan,
+                        dialect=dialect,
                     )
                 write_fcpxml(out_path, xml)
                 state.remember(out_path)
@@ -2248,7 +2768,8 @@ def create_app(state: AppState) -> FastAPI:
                 state.remember(movie)
                 job = state.render_job(shot_list, mic_tracks, replacements, room,
                                        ducks, program_start, program_end, movie,
-                                       passthrough=passthrough)
+                                       passthrough=passthrough,
+                                       package=package_plan)
                 # Käynnissä heti eikä vasta säikeessä: muuten vastauksen jälkeen
                 # heti kysytty tila näyttäisi valmiilta, ja painike palaisi.
                 state.render_progress.update({"running": True, "fraction": 0.0,
@@ -2433,6 +2954,18 @@ def create_app(state: AppState) -> FastAPI:
             return exp_res
         except HTTPException as exc:
             return _v1_error(exc.status_code, "EXPORT_ERROR", exc.detail)
+
+    def _versioned(name: str) -> str:
+        html = (STATIC_DIR / name).read_text(encoding="utf-8")
+        for asset in ("trailer.js", "native_menu.js", "shortcuts.js", "i18n.js", "style.css",
+                      "favicon.png", "favicon.svg", "favicon.ico"):
+            static_file = STATIC_DIR / asset
+            if static_file.exists():
+                stamp = int(static_file.stat().st_mtime)
+                html = html.replace(f"/static/{asset}", f"/static/{asset}?v={stamp}")
+        return html
+
+    trailer_api.register(app, state, STATIC_DIR, _versioned)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app

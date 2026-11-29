@@ -46,6 +46,14 @@ STANDARD_HEIGHTS = {480, 540, 576, 720, 1080, 1440, 2160, 4320}
 RAW_TAG = "raw"
 
 
+# Vientimurteet. Final Cut saa uusimman FCPXML:n; Resolve-murre kirjoittaa
+# 1.9:n, jonka sekä Resolve 17 että uudemmat lukevat.
+DIALECT_FCP = "fcp"
+DIALECT_RESOLVE = "resolve"
+DIALECTS = (DIALECT_FCP, DIALECT_RESOLVE)
+RESOLVE_VERSION = "1.9"
+
+
 class WriteError(Exception):
     """Leikkausta ei voi kirjoittaa."""
 
@@ -114,7 +122,8 @@ class _Formats:
 
 
 def _asset_lines(
-    item: MediaItem, res_id: str, format_id: str | None, path: str = "", name: str = ""
+    item: MediaItem, res_id: str, format_id: str | None, path: str = "",
+    name: str = "", dialect: str = DIALECT_FCP,
 ) -> list[str]:
     """Yhden median ``<asset>``-resurssi ``<media-rep>``-lapsineen.
 
@@ -141,8 +150,14 @@ def _asset_lines(
         attrs += ['hasVideo="1"', f'videoSources="{max(1, item.video_sources)}"']
         if format_id:
             attrs.append(f'format="{format_id}"')
-    lines = ["    <asset " + " ".join(attrs) + ">"]
     src = file_url(path) if path else (item.src or file_url(item.path))
+    if dialect == DIALECT_RESOLVE:
+        # FCPXML 1.9: lähde on assetin oma ``src``, ``<media-rep>`` on
+        # vasta 1.10:ssä (Resolve 17 ei lue 1.10:tä lainkaan).
+        if src:
+            attrs.append(f"src={quoteattr(src)}")
+        return ["    <asset " + " ".join(attrs) + "/>"]
+    lines = ["    <asset " + " ".join(attrs) + ">"]
     if src:
         lines.append(f'      <media-rep kind="original-media" src={quoteattr(src)}/>')
     lines.append("    </asset>")
@@ -313,6 +328,11 @@ def _attach(body: list[str], index: int, lines: list[str]) -> list[str]:
     DTD vaatii sen järjestyksen — sama syy kuin puhujan avainsanalla, ks.
     ``build_multicam_fcpxml``. Väärässä järjestyksessä tiedosto näyttää
     oikealta ja Final Cut hylkää sen tuonnissa.
+
+    Vain pohjaklipin **suorat** lapset kelpaavat liitoskohdaksi: lanella
+    olevissa reaktio- ja pakettiklipeissä on omat avainsanansa, ja niiden
+    sisään liitetty kaista jää klipin paikalliseen aikaan — ohjelma ääni
+    alkoi vasta reaktion kohdalta (Devin Review #252, 2026-11-20).
     """
     out = list(body)
     line = out[index]
@@ -320,11 +340,48 @@ def _attach(body: list[str], index: int, lines: list[str]) -> list[str]:
         out[index] = line.rstrip()[:-2].rstrip() + ">"
         out[index + 1 : index + 1] = [*lines, "            </mc-clip>"]
         return out
-    close = next(i for i in range(index + 1, len(out))
-                 if out[i].strip() == "</mc-clip>")
-    at = next((i for i in range(index + 1, close)
-               if out[i].lstrip().startswith("<keyword ")), close)
+    depth = 0
+    at = None
+    close = None
+    for i in range(index, len(out)):
+        s = out[i].strip()
+        if s.startswith("</"):
+            depth -= 1
+            if depth == 0:
+                close = i
+                break
+        elif depth == 1 and s.startswith("<keyword "):
+            at = i
+            break
+        elif (s.startswith("<") and not s.startswith(("<!", "<?"))
+              and not s.endswith("/>")):
+            depth += 1
+    if at is None:
+        if close is None:
+            raise ValueError("mc-clipin lopputagia ei löytynyt")
+        at = close
     out[at:at] = lines
+    return out
+
+
+def _drop_clips(lines: list[str], refs: set[str]) -> list[str]:
+    """Poistaa annettuihin resursseihin viittaavat asset-klipit.
+
+    Pohjalla voi olla lapsia (keyframe-käyrä), joten poisto ulottuu
+    sulkevaan tagiin asti. Itsesulkeva klippi on yksi rivi.
+    """
+    out: list[str] = []
+    skip = False
+    for line in lines:
+        if skip:
+            if line.strip() == "</asset-clip>":
+                skip = False
+            continue
+        m = re.search(r'<asset-clip ref="([^"]+)"', line)
+        if m and m.group(1) in refs:
+            skip = not line.rstrip().endswith("/>")
+            continue
+        out.append(line)
     return out
 
 
@@ -335,6 +392,8 @@ def _compound_audio(
     frame_duration,
     project_name: str,
     master_db: float,
+    video_only: set[str] | None = None,
+    audio_only: set[str] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Ääni yhdistelmäklipiksi, kuva jää monikameraksi.
 
@@ -352,6 +411,13 @@ def _compound_audio(
     """
     audio_body = [_srcenable(line, "audio") for line in body]
     video_body = [_srcenable(line, "video") for line in body]
+    # Paketin klipit ovat liitettyjä, eivät isännän omaa ainetta, joten
+    # ``srcEnable`` ei ulotu niihin: ilman tätä pohja soisi kahdesti ja
+    # äänetön kortti seisoisi turhana yhdistelmän sekvenssissä.
+    if video_only:
+        audio_body = _drop_clips(audio_body, video_only)
+    if audio_only:
+        video_body = _drop_clips(video_body, audio_only)
 
     next_id = _free_id(resources)
     format_id, media_id = f"r{next_id}", f"r{next_id + 1}"
@@ -420,8 +486,17 @@ def build_fcpxml(
     reframer=None,
     tc_start: Fraction = ZERO,
     shots: list | None = None,
+    package: tuple[list, list] | None = None,
+    dialect: str = DIALECT_FCP,
 ) -> str:
     """Rakentaa FCPXML-merkkijonon.
+
+    ``dialect`` valitsee kohdeohjelman: ``resolve`` kirjoittaa FCPXML 1.9:n
+    (assetin ``src``, ei ``<media-rep>``) DaVinci Resolvea varten.
+
+    ``package`` on `package.py`:n suunnitelman pari (kuvaklipit, ääniklipit):
+    kortit lanen 3 ja pohjat käyröineen lanen -4 kirjoitetaan samoin kuin
+    monikameraviennissä.
 
     ``mic_tracks`` on lista pareja (median key, puhujan nimi) siinä
     järjestyksessä, jossa mikit halutaan laneille -1, -2, ...
@@ -437,6 +512,10 @@ def build_fcpxml(
     Spinen suorat lapset ovat sen aikapohjassa, joten se lisätään takaisin
     niiden ``offset``iin — sama sääntö kuin ``build_multicam_fcpxml``issa.
     """
+    if dialect not in DIALECTS:
+        raise WriteError(f"unknown export dialect: {dialect}")
+    if dialect == DIALECT_RESOLVE:
+        version = RESOLVE_VERSION
     replacements = replacements or {}
     room = room or []
     if not segments:
@@ -490,6 +569,10 @@ def build_fcpxml(
     res_ids: dict[str, str] = {}
     fmt_ids: dict[str, str | None] = {}
     asset_lines: list[str] = []
+
+    def asset_for(*args):
+        return _asset_lines(*args, dialect=dialect)
+
     mic_keys = {k for k, _ in mic_tracks}
     for key in needed:
         item = media_by_key.get(key)
@@ -506,7 +589,7 @@ def build_fcpxml(
         asset_item = (
             _video_only(item) if (key not in mic_keys and item.has_video) else item
         )
-        asset_lines += _asset_lines(
+        asset_lines += asset_for(
             asset_item, res_ids[key], fmt_id, replacements.get(key, "")
         )
 
@@ -524,7 +607,7 @@ def build_fcpxml(
         if item is None or key not in replacements:
             continue
         raw_ids[key] = next_id()
-        asset_lines += _asset_lines(
+        asset_lines += asset_for(
             item, raw_ids[key], fmt_ids.get(key), "", f"{item.name} {RAW_TAG}"
         )
 
@@ -536,9 +619,48 @@ def build_fcpxml(
         if item is None:
             continue
         room_ids[key] = next_id()
-        asset_lines += _asset_lines(
+        asset_lines += asset_for(
             _audio_only(item), room_ids[key], None, path, f"{item.name} tilaääni"
         )
+
+    # Paketin tiedostot ovat ulkoisia, eivät lähde-XML:n medioita: ne
+    # rakennetaan MediaItemeinä, jotta sama ``_asset_lines`` kirjoittaa ne
+    # kuin muutkin assetit. Kortti on pelkkää kuvaa, pohja pelkkää ääntä.
+    package_ids: dict[str, str] = {}
+    if package is not None:
+        for clip in package[0]:
+            # Kortin formaatti seuraa kortin omaa ruutunopeutta kuten
+            # monikameraviennissä: 30 fps kortti 25 fps projektissa ei saa
+            # periä projektin frameDurationia. Mittaamaton käyttää projektin.
+            own_fps = getattr(clip, "fps", 0.0)
+            step = (
+                Fraction(1, 1) / Fraction(own_fps).limit_denominator(100_000)
+                if own_fps > 0
+                else frame_duration
+            )
+            fmt_id = formats.get(
+                clip.width or seq_width, clip.height or seq_height,
+                step, next_id,
+            )
+            package_ids[clip.kind] = next_id()
+            item = MediaItem(
+                key=clip.kind, name=clip.name, path=clip.path, src="",
+                asset_duration=clip.duration, has_video=True,
+                width=clip.width, height=clip.height, video_sources=1,
+            )
+            asset_lines += asset_for(
+                item, package_ids[clip.kind], fmt_id, clip.path, clip.name
+            )
+        for clip in package[1]:
+            package_ids[clip.kind] = next_id()
+            item = MediaItem(
+                key=clip.kind, name=clip.name, path=clip.path, src="",
+                asset_duration=clip.duration, has_audio=True,
+                audio_channels=clip.channels, audio_rate=clip.rate,
+            )
+            asset_lines += asset_for(
+                item, package_ids[clip.kind], None, clip.path, clip.name
+            )
 
     # ---------------------------------------------------------- spine
     body: list[str] = []
@@ -589,7 +711,7 @@ def build_fcpxml(
             conform=settings is not None and settings.globals.vertical,
             origin=src_frames)
 
-        if index == 0 and (mic_tracks or room_ids):
+        if index == 0 and (mic_tracks or room_ids or package_ids):
             body.append(clip + ">")
             body += transform
             attached = [
@@ -614,6 +736,23 @@ def build_fcpxml(
                 program_end,
                 first_clip_start_frames,
             )
+            if package_ids:
+                body += _package_lines(
+                    package[0], package[1], package_ids,
+                    frame_duration, program_start, first_clip_start_frames,
+                )
+                if shots is not None:
+                    from ..render import Shot as _Shot
+
+                    for clip in package[0]:
+                        a2 = to_frames(clip.start - program_start, frame_duration)
+                        b2 = to_frames(clip.end - program_start, frame_duration)
+                        if b2 > a2:
+                            shots.append(_Shot(
+                                a2, b2, path=clip.path, file_start=0.0,
+                                width=clip.width, height=clip.height,
+                                scale0=1.0, scale1=1.0, lane=clip.lane,
+                            ))
             body.append(f"            </{tag}>")
         elif transform:
             body.append(clip + ">")
@@ -1514,7 +1653,8 @@ def _source_resources(
     frame_duration: Fraction | None = None,
     width: int = 1920,
     height: int = 1080,
-) -> tuple[str, str, str, dict[str, str], dict[str, str]]:
+    package: tuple[list, list] | None = None,
+) -> tuple[str, str, str, dict[str, str], dict[str, str], dict[str, str]]:
     """Lähde-XML:n ``<resources>``, versio, sekvenssin formaatti ja tilaääni-id:t.
 
     Multicam-määrittelyä ei rakenneta uudestaan vaan se kopioidaan: kulmien
@@ -1553,8 +1693,14 @@ def _source_resources(
         resources.append(_room_asset(source, res_id, target))
         room_ids[asset_id] = res_id
 
+    package_ids: dict[str, str] = {}
+    if package is not None:
+        package_ids = _package_assets(
+            package[0], package[1], resources, frame_duration or Fraction(1, 25)
+        )
+
     body = ET.tostring(resources, encoding="unicode")
-    return body, root.get("version", "1.10"), seq_format, room_ids, raw_angles
+    return body, root.get("version", "1.10"), seq_format, room_ids, raw_angles, package_ids
 
 
 def _room_lines(
@@ -1603,6 +1749,133 @@ def _room_lines(
     return lines
 
 
+def _package_asset(clip, res_id: str, fmt_id: str | None):
+    """Paketin ulkoisesta tiedostosta oma ``<asset>``-resurssi.
+
+    Toisin kuin tilaääni, paketin tiedostot eivät johdu lähteen assetista,
+    joten resurssi rakennetaan tyhjästä. Kortit ovat pelkkää kuvaa (alfa-
+    elokuvan mahdollinen ääni jätetään pois, ks. `_video_only`), pohjat
+    pelkkää ääntä.
+    """
+    from xml.etree import ElementTree as ET  # paikallinen: vain tämä tarvitsee
+
+    asset = ET.Element("asset")
+    asset.set("id", res_id)
+    asset.set("name", clip.name)
+    asset.set("start", "0s")
+    asset.set("duration", format_time(clip.duration))
+    if fmt_id is not None:
+        asset.set("hasVideo", "1")
+        asset.set("videoSources", "1")
+        asset.set("format", fmt_id)
+    else:
+        asset.set("hasAudio", "1")
+        asset.set("audioSources", "1")
+        asset.set("audioChannels", str(max(1, clip.channels)))
+        asset.set("audioRate", str(clip.rate))
+    ET.SubElement(asset, "media-rep", {"kind": "original-media", "src": file_url(clip.path)})
+    return asset
+
+
+def _package_assets(video, audio, resources, frame_duration) -> dict[str, str]:
+    """Paketin klippien resurssit kopioidun lohkon perään; palauttaa kind -> id."""
+    from xml.etree import ElementTree as ET  # paikallinen: vain tämä tarvitsee
+
+    ids: dict[str, str] = {}
+    for clip in video:
+        fmt = ET.SubElement(resources, "format")
+        fmt_id = _next_resource_id(resources)
+        fmt.set("id", fmt_id)
+        fmt.set("width", str(clip.width))
+        fmt.set("height", str(clip.height))
+        # Kortin formaatti seuraa kortin omaa ruutunopeutta: 30 fps kortti
+        # 25 fps projektissa saisi projektin frameDurationin, ja Final Cut
+        # venyttäisi kortin keston. Mittaamaton (0) käyttää projektin.
+        own_fps = getattr(clip, "fps", 0.0)
+        step = (
+            Fraction(1, 1) / Fraction(own_fps).limit_denominator(100_000)
+            if own_fps > 0
+            else frame_duration
+        )
+        fmt.set("frameDuration", frames_str(1, step))
+        res_id = _next_resource_id(resources)
+        resources.append(_package_asset(clip, res_id, fmt_id))
+        ids[clip.kind] = res_id
+    for clip in audio:
+        res_id = _next_resource_id(resources)
+        resources.append(_package_asset(clip, res_id, None))
+        ids[clip.kind] = res_id
+    return ids
+
+
+def _package_lines(
+    video,
+    audio,
+    res_ids: dict[str, str],
+    frame_duration,
+    program_start,
+    parent_start_frames: int,
+) -> list[str]:
+    """Paketin kortit ja pohjat liitettyinä klippeinä. Sama aikasääntö kuin
+    tilaäänellä: offset on isäntäklipin paikallisessa aikapohjassa, ja
+    pohjan ``adjust-volume``-keyframet klipin omassa aikapohjassa."""
+    lines: list[str] = []
+
+    def placement(clip):
+        off = to_frames(clip.start - program_start, frame_duration)
+        dur = to_frames(clip.duration, frame_duration)
+        return off, dur
+
+    for clip in video:
+        if clip.kind not in res_ids:
+            continue
+        off, dur = placement(clip)
+        if dur <= 0:
+            continue
+        lines.append(
+            f'              <asset-clip ref="{res_ids[clip.kind]}" lane="{clip.lane}" '
+            f'offset="{frames_str(parent_start_frames + off, frame_duration)}" '
+            f"name={quoteattr(clip.name)} "
+            f'start="{frames_str(0, frame_duration)}" '
+            f'duration="{frames_str(dur, frame_duration)}"/>'
+        )
+    for clip in audio:
+        if clip.kind not in res_ids:
+            continue
+        off, dur = placement(clip)
+        if dur <= 0:
+            continue
+        attrs = (
+            f'              <asset-clip ref="{res_ids[clip.kind]}" lane="{clip.lane}" '
+            f'offset="{frames_str(parent_start_frames + off, frame_duration)}" '
+            f"name={quoteattr(clip.name)} "
+            f'start="{frames_str(0, frame_duration)}" '
+            f'duration="{frames_str(dur, frame_duration)}" '
+            f"audioRole={quoteattr(clip.role)}"
+        )
+        if not clip.curve:
+            lines.append(attrs + "/>")
+            continue
+        indent = "              "
+        lines.append(attrs + ">")
+        lines.append(f"{indent}  <adjust-volume>")
+        lines.append(f'{indent}    <param name="amount">')
+        lines.append(f"{indent}      <keyframeAnimation>")
+        for when, db in clip.curve:
+            local = to_frames(
+                Fraction(when).limit_denominator(48000) - clip.start, frame_duration
+            )
+            lines.append(
+                f'{indent}        <keyframe time="{frames_str(local, frame_duration)}" '
+                f'value="{clip.base_gain_db + db:g}dB"/>'
+            )
+        lines.append(f"{indent}      </keyframeAnimation>")
+        lines.append(f"{indent}    </param>")
+        lines.append(f"{indent}  </adjust-volume>")
+        lines.append(f"{indent}</asset-clip>")
+    return lines
+
+
 # Reaktiokuvien lane. Mikit ja kaksoset ovat negatiivisilla, joten
 # positiivinen on vapaa — ja kuva peittää spinen vain ylempänä.
 REACTION_LANE = 1
@@ -1610,8 +1883,10 @@ REACTION_LANE = 1
 # Vara-neliö pinolle kun lähteen kokoa ei tiedetä (muuten pinon puolikas on
 # ``layout.stack_panel`` ja kehystetään kasvoihin): kaksi 1080 px neliötä
 # 1920 px korkean kuvan päällä. Lähde on 1920×1080, joten neliö jättää 420 px
-# = 21.875 % pois kummaltakin reunalta (crop-rect on prosentteja leveydestä,
-# oletettu, ei mitattu). Keskipisteet ovat ±540 px = ±28.125 % (1 % = 19.2 px).
+# = 21.875 % leveydestä (``Shot.crop``, renderöinti) pois kummaltakin reunalta.
+# Final Cutissa rajaus jätetään pois (``layout.fcp_panel``): paneeli näyttää
+# keskeltä 1080 px viipaleen. Keskipisteet ovat ±540 px = ±28.125 % (1 % =
+# 19.2 px).
 SQUARE_CROP = 21.875
 SQUARE_Y = 28.125
 
@@ -1681,31 +1956,30 @@ def _square_of(stacks, a: int, b: int) -> int:
 
 def _square_lines(sign: int, indent: str) -> list[str]:
     """Neliö yhdelle kuvalle pinossa: lähde natiivikokoisena (``none``, ei
-    täyttöä), reunat rajattu ja kuva ``sign`` × ``SQUARE_Y`` ylös tai alas."""
+    täyttöä eikä rajausta) ja kuva ``sign`` × ``SQUARE_Y`` ylös tai alas.
+
+    Neliö syntyy ilman rajausta: skaalaa ei ole (1), joten paneeli näyttää
+    lähteen keskeltä 1080 px leveän viipaleen — sama kuin aiempi
+    38,889 %:n rajaus, mutta ilman Final Cutin akselikohtaisen täytön
+    venytysriskia (ks. ``layout.fcp_panel``).
+    """
     return [
-        f'{indent}<adjust-crop mode="crop">',
-        f'{indent}  <crop-rect left="{_number(SQUARE_CROP)}" top="0" '
-        f'right="{_number(SQUARE_CROP)}" bottom="0"/>',
-        f'{indent}</adjust-crop>',
         f'{indent}<adjust-conform type="none"/>',
         f'{indent}<adjust-transform position="0 {_number(sign * SQUARE_Y)}"/>',
     ]
 
 
 def _panel_lines(fcp: "screen_layout.FcpPanel", indent: str) -> list[str]:
-    """Kuva paneeliin: rajaus, natiivikoko (``none``) ja siirto.
+    """Kuva paneeliin: natiivikoko (``none``), tasainen skaala ja siirto.
 
-    **Järjestys on DTD:n**: ``adjust-crop``, ``adjust-conform``,
-    ``adjust-transform``. Final Cut hylkää väärän järjestyksen koko tuonnin
-    kuten ``tcFormat``in. Luvut tulevat ``layout.fcp_panel``ista, joten
-    ne ovat samat jotka renderöinti piirtää; rajauksen yksikkö on oletus
-    eikä sitä ole tuotu Final Cutiin.
+    Ei ``adjust-crop``ia: Final Cut skaalaa rajatun alueen täyttämään
+    kehyksen, joten rajaus käyttäisi ikkunan kahteen kertaan. Ikkuna
+    välittyy pelkällä sijainnilla (``layout.fcp_panel``, malli varmistettu
+    Final Cutissa 2026-11-19). **Järjestys on DTD:n**: ``adjust-conform``
+    ennen ``adjust-transform``ia; Final Cut hylkää väärän järjestyksen
+    koko tuonnin kuten ``tcFormat``in.
     """
     return [
-        f'{indent}<adjust-crop mode="crop">',
-        f'{indent}  <crop-rect left="{_number(fcp.left)}" top="{_number(fcp.top)}" '
-        f'right="{_number(fcp.right)}" bottom="{_number(fcp.bottom)}"/>',
-        f'{indent}</adjust-crop>',
         f'{indent}<adjust-conform type="none"/>',
         f'{indent}<adjust-transform scale="{_number(fcp.scale)} {_number(fcp.scale)}" '
         f'position="{_number(fcp.pos_x)} {_number(fcp.pos_y)}"/>',
@@ -1720,7 +1994,48 @@ def _panel_of(item, shot, panel: "screen_layout.Panel"):
         item.width, item.height, panel.w, panel.h,
         shot.scale if shot else 1.0, shot.pos_x if shot else 0.0,
         shot.pos_y if shot else 0.0)
-    return screen_layout.fcp_panel(panel, window, item.width, item.height)
+    # Zoomi kuuluu myös skaalaan: ikkuna on jo zoomin pienentämä, joten
+    # pelkkä peittävä skaala näyttäisi liikaa (MP4-renderöinti zoomaa).
+    return screen_layout.fcp_panel(panel, window, item.width, item.height,
+                                   zoom=shot.scale if shot else 1.0)
+
+
+def _panel_inner_of(item, shot, panel: "screen_layout.Panel"):
+    """Kuvan Final Cut -muoto paneelin OMAAN kehykseen (yhdistelmän sisään).
+
+    Sama laskenta kuin ``_panel_of``, mutta projektina on itse paneeli:
+    yhdistelmäklipin sekvenssi on paneelinkokoinen, joten sijainnin
+    yksikkö on prosenttia paneelin korkeudesta."""
+    if item is None or not item.width or not item.height:
+        return None
+    window = screen_layout.window_of(
+        item.width, item.height, panel.w, panel.h,
+        shot.scale if shot else 1.0, shot.pos_x if shot else 0.0,
+        shot.pos_y if shot else 0.0)
+    return screen_layout.fcp_panel(
+        screen_layout.Panel(0, 0, panel.w, panel.h), window,
+        item.width, item.height, project_w=panel.w, project_h=panel.h,
+        zoom=shot.scale if shot else 1.0)
+
+
+def _panel_compound(media_id: str, name: str, format_id: str, span: str,
+                    inner: list[str]) -> list[str]:
+    """Paneelinkokoinen yhdistelmäklippi: sen oma kehys leikkaa kuvan.
+
+    Rakenne on Final Cutin oma (kuten ``_compound_audio``): ``<media>``,
+    jonka ``<sequence>`` on paneelinkokoinen, ja aikajanalla ``<ref-clip>``.
+    Ilman tätä vain projektin reunat leikkaavat, ja zoomattu tai pysty
+    kuva vuotaa naapuripaneeliin (Devin Review #252, 2026-11-20)."""
+    return [
+        f"    <media id={quoteattr(media_id)} name={quoteattr(name)}>",
+        f'      <sequence format="{format_id}" duration="{span}" '
+        'tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">',
+        "        <spine>",
+        *inner,
+        "        </spine>",
+        "      </sequence>",
+        "    </media>",
+    ]
 
 
 def _layout_plan(settings, roles, spans, frame_duration: Fraction):
@@ -1808,7 +2123,7 @@ def _wide_clip(mc, wide_angle: str, item, panels, source: int, dur: int,
 def _reaction_clips(
     reactions, roles, angles_of, mc, frame_duration, program_start, program_end,
     timeline=None, reframer=None, vertical: bool = False, settings=None, shots=None,
-    stacks=None, panels=None,
+    stacks=None, panels=None, next_id=None,
 ):
     """Reaktiokuvat sisäkkäisinä ``mc-clip``einä omalle lanelleen.
 
@@ -1843,6 +2158,8 @@ def _reaction_clips(
     rajataan kuuntelijaan, jonka takia se on reaktio.
     """
     lines: list[str] = []
+    resources: list[str] = []
+    formats = _Formats()
     own = set(mc.angle_ids)
     # ``panels`` on kiinteä asettelu tai funktio kehys → paneelit (``auto``).
     panels_for = panels if callable(panels) else (lambda _frame, p=panels: p)
@@ -1871,15 +2188,11 @@ def _reaction_clips(
         first = to_frames(start - program_start, frame_duration)
         here = panels_for(first)
         lane = LAYOUT_REACTION_LANE if here is not None else REACTION_LANE
-        lines.append(
-            f'              <mc-clip lane="{lane}" '
-            f"ref={quoteattr(mc.media_id)} "
-            f"name={quoteattr(f'{shown} reaktio {index + 1:02d}')} "
-            f'offset="{frames_str(source, frame_duration)}" '
-            f'start="{frames_str(source, frame_duration)}" '
-            f'duration="{frames_str(dur, frame_duration)}">'
-        )
+        name = f'{shown} reaktio {index + 1:02d}'
+        span = frames_str(dur, frame_duration)
+        start_str = frames_str(source, frame_duration)
         transform: list[str] = []
+        wrapped: tuple | None = None
         shot = None
         sign = stacks[index][2] if stacks and index in stacks else 0
         stack_panel = None
@@ -1894,10 +2207,10 @@ def _reaction_clips(
                 focus = reaction.speaker if key == roles.wide_key else ""
                 shot = reframer.from_item(part, float(start), float(end), focus=focus,
                                           frame=(stack.w, stack.h))
-            fcp = _panel_of(part, shot, stack)
+            fcp = _panel_inner_of(part, shot, stack)
             if fcp:
                 stack_panel = stack
-                transform = _panel_lines(fcp, "                  ")
+                wrapped = (stack, fcp)
             else:
                 transform = _square_lines(sign, "                  ")
         elif here is not None:
@@ -1907,8 +2220,9 @@ def _reaction_clips(
                 focus = reaction.speaker if key == roles.wide_key else ""
                 shot = reframer.from_item(part, float(start), float(end), focus=focus,
                                           frame=(here.close.w, here.close.h))
-            fcp = _panel_of(part, shot, here.close)
-            transform = _panel_lines(fcp, "                  ") if fcp else []
+            fcp = _panel_inner_of(part, shot, here.close)
+            if fcp:
+                wrapped = (here.close, fcp)
         elif vertical:
             part = next((i for i in (timeline.track_media(key) if timeline else [])
                          if i.placement_at(start)), None)
@@ -1929,6 +2243,63 @@ def _reaction_clips(
                         partner=(_wide_shot(timeline, roles, here, first,
                                             first + dur, start)
                                  if here is not None else None))
+        # Avainsana, jotta reaktiokuvat löytyvät Final Cutin hakemistosta.
+        # Nimi ei riitä: monikameraklipin nimenä selain näyttää median oman
+        # nimen, ja hakemiston Tags-välilehti oli tyhjä. Avainsana on se
+        # paikka jossa Final Cut oikeasti näyttää tämän.
+        keyword = (
+            f'                <keyword start="{start_str}" '
+            f'duration="{span}" '
+            f"value={quoteattr(f'Reaktio · {shown}')}/>"
+        )
+        if wrapped is not None:
+            # Paneeli on Final Cutissa vain laskennan suorakulmio: ilman
+            # yhdistelmää vain projektin reunat leikkaavat, ja zoomattu tai
+            # pysty kuva vuotaa naapuripaneeliin (Devin Review #252,
+            # 2026-11-20). Yhdistelmän oma paneelinkokoinen kehys leikkaa;
+            # ulkoinen sijainti asettaa paneelin paikalleen.
+            # Käärityn ``ref-clip``in aika on yhdistelmän paikallinen
+            # 0..kesto, joten sen avainsana alkaa 0s:stä — lähdeajalla
+            # kirjoitettu avainsana jäisi klipin ulkopuolelle eikä näkyisi
+            # aikajanalla (Devin Review #252, 2026-11-20).
+            keyword = (
+                f'                <keyword start="0s" '
+                f'duration="{span}" '
+                f"value={quoteattr(f'Reaktio · {shown}')}/>"
+            )
+            panel, fcp_inner = wrapped
+            media_id = next_id()
+            fmt_id = formats.get(panel.w, panel.h, frame_duration, next_id)
+            resources += _panel_compound(
+                media_id, name, fmt_id, span,
+                [f'          <mc-clip ref={quoteattr(mc.media_id)} '
+                 f"name={quoteattr(name)} "
+                 f'offset="0s" start="{start_str}" duration="{span}">',
+                 f'            <mc-source angleID={quoteattr(angle_id)} '
+                 'srcEnable="video">',
+                 *_panel_lines(fcp_inner, "              "),
+                 "            </mc-source>",
+                 "          </mc-clip>"])
+            ax, ay = screen_layout.panel_anchor(panel)
+            lines += [
+                f'              <ref-clip lane="{lane}" '
+                f"ref={quoteattr(media_id)} name={quoteattr(name)} "
+                f'offset="{start_str}" duration="{span}">',
+                '                <adjust-conform type="none"/>',
+                '                <adjust-transform '
+                f'position="{_number(ax)} {_number(ay)}"/>',
+                keyword,
+                "              </ref-clip>",
+            ]
+            continue
+        lines.append(
+            f'              <mc-clip lane="{lane}" '
+            f"ref={quoteattr(mc.media_id)} "
+            f"name={quoteattr(name)} "
+            f'offset="{start_str}" '
+            f'start="{start_str}" '
+            f'duration="{span}">'
+        )
         if transform:
             lines += [
                 f'                <mc-source angleID={quoteattr(angle_id)} '
@@ -1941,17 +2312,9 @@ def _reaction_clips(
                 f'                <mc-source angleID={quoteattr(angle_id)} '
                 f'srcEnable="video"/>'
             )
-        # Avainsana, jotta reaktiokuvat löytyvät Final Cutin hakemistosta.
-        # Nimi ei riitä: monikameraklipin nimenä selain näyttää median oman
-        # nimen, ja hakemiston Tags-välilehti oli tyhjä. Avainsana on se
-        # paikka jossa Final Cut oikeasti näyttää tämän.
-        lines.append(
-            f'                <keyword start="{frames_str(source, frame_duration)}" '
-            f'duration="{frames_str(dur, frame_duration)}" '
-            f"value={quoteattr(f'Reaktio · {shown}')}/>"
-        )
+        lines.append(keyword)
         lines.append("              </mc-clip>")
-    return lines
+    return lines, [*formats.lines, *resources]
 
 
 def build_multicam_fcpxml(
@@ -1972,8 +2335,14 @@ def build_multicam_fcpxml(
     reframer=None,
     shots: list | None = None,
     passthrough: list[str] | None = None,
+    package: tuple[list, list] | None = None,
 ) -> str:
     """Rakentaa monikameraleikkauksen: yksi ``<mc-clip>`` per kuva.
+
+    ``package`` on pari (kuvaklipit, ääniklipit) `package.py`:n suunnitel-
+    masta: tekstikortit kirjoitetaan reaktioiden yläpuolelle lanen 3 ja
+    musiikkipohjat vaimennuskäyröineen lanelle -4. Molemmat liitetään
+    ensimmäiseen kuvaklippiin, kuten tilaääni.
 
     ``passthrough``: raitojen avaimet joiden ääni soi lähteen tavoin vaikka
     niille ei ole mikkirooleja (``roles``-vapaa miksaus). Ilman tätä
@@ -2053,7 +2422,7 @@ def build_multicam_fcpxml(
     else:
         seq_width = reference.width if reference and reference.width else 1920
         seq_height = reference.height if reference and reference.height else 1080
-    resources, version, seq_format, room_ids, raw_angles = _source_resources(
+    resources, version, seq_format, room_ids, raw_angles, package_ids = _source_resources(
         timeline.source_path,
         redirects,
         room_jobs,
@@ -2061,11 +2430,21 @@ def build_multicam_fcpxml(
         frame_duration=frame_duration,
         width=seq_width,
         height=seq_height,
+        package=package,
     )
 
 
     body: list[str] = []
+    extra_resources: list[str] = []
+    next_free = [_free_id(resources)]
+
+    def next_id() -> str:
+        fid = f"r{next_free[0]}"
+        next_free[0] += 1
+        return fid
+
     attached_room = False
+    attached_package = False
     attached_reactions = False
     # Monikamerassa kulmien assetit ovat jo kopioidussa <resources>-lohkossa,
     # joten reaktioklippi viittaa niihin sellaisenaan eikä uutta resurssia
@@ -2232,13 +2611,15 @@ def build_multicam_fcpxml(
         # ajoista klippikohtaisia turhaan.
         if not attached_reactions and reactions and roles is not None:
             attached_reactions = True
-            sources = sources + _reaction_clips(
+            reaction_lines, reaction_resources = _reaction_clips(
                 reactions, roles, angles_of, mc,
                 frame_duration, program_start, program_end,
                 timeline=timeline, reframer=reframer,
                 vertical=vertical, settings=settings, shots=shots,
-                stacks=stacks, panels=panels_at,
+                stacks=stacks, panels=panels_at, next_id=next_id,
             )
+            sources = sources + reaction_lines
+            extra_resources += reaction_resources
         if not attached_room and room_ids:
             attached_room = True
             sources = sources + _room_lines(
@@ -2250,6 +2631,32 @@ def build_multicam_fcpxml(
                 program_end,
                 to_frames(mc.source_at(at), frame_duration),
             )
+        if not attached_package and package_ids:
+            attached_package = True
+            sources = sources + _package_lines(
+                package[0],
+                package[1],
+                package_ids,
+                frame_duration,
+                program_start,
+                to_frames(mc.source_at(at), frame_duration),
+            )
+            if shots is not None:
+                from ..render import Shot as _Shot
+
+                # Sama klippilista kuin XML:ssä: Render ei päätä mitään itse.
+                # HUOM: flatten korvaa kortin ajalta alla olevan kuvan, eli
+                # alfapinottu päällekkäiskuva (lower third) ei vielä toimi —
+                # koko ruudun kortit toimivat.
+                for clip in package[0]:
+                    a = to_frames(clip.start - program_start, frame_duration)
+                    b = to_frames(clip.end - program_start, frame_duration)
+                    if b > a:
+                        shots.append(_Shot(
+                            a, b, path=clip.path, file_start=0.0,
+                            width=clip.width, height=clip.height,
+                            scale0=1.0, scale1=1.0, lane=clip.lane,
+                        ))
         sources = sources + speaker_keyword
         if sources:
             body.append("            <mc-clip " + " ".join(attrs) + ">")
@@ -2264,12 +2671,24 @@ def build_multicam_fcpxml(
     # liitetään ensimmäiseen kuvaklippiin lanelle -1. `useAudioSubroles="1"`
     # tuo puhujien aliroolit näkyviin yhdistelmän ulkopuolelle, joten
     # yleissäädin ja puhujakohtainen säätö ovat samassa ikkunassa.
-    extra_resources: list[str] = []
     if settings is not None and settings.globals.compound_audio:
-        body, extra_resources = _compound_audio(
-            body, resources, program_frames, frame_duration, project_name,
+        video_only = audio_only = None
+        if package_ids and package is not None:
+            video_only = {package_ids[c.kind] for c in package[0]
+                          if c.kind in package_ids}
+            audio_only = {package_ids[c.kind] for c in package[1]
+                          if c.kind in package_ids}
+        # Vapaat id:t lasketaan laajennetusta lohkosta, jotta
+        # reaktiopaneelien yhdistelmien id:t eivät törmää äänen omaan.
+        body, more = _compound_audio(
+            body,
+            _with_resources(resources, extra_resources)
+            if extra_resources else resources,
+            program_frames, frame_duration, project_name,
             float(settings.globals.master_db),
+            video_only=video_only, audio_only=audio_only,
         )
+        extra_resources += more
 
     note, metadata = _sequence_extras(settings, source)
     out = [

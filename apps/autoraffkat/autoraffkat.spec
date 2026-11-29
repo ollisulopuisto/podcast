@@ -130,7 +130,7 @@ exe = EXE(
     argv_emulation=False,
     target_arch=None,
     codesign_identity=os.environ.get("APPLE_SIGNING_IDENTITY"),
-    entitlements_file=None,
+    entitlements_file=str(BASE_DIR / "autoraffkat.entitlements") if sys.platform == "darwin" else None,
     icon=icon_path,
 )
 
@@ -150,13 +150,15 @@ if sys.platform == "darwin":
     # `tests/test_workspace_agrees.py` vahtii että ne pysyvät samana. macOS päättää
     # `CFBundleVersion`ista tarjoaako se päivitystä, joten jälkeen jäänyt luku
     # ei kaada mitään — se vain jättää päivityksen tarjoamatta.
-    version = os.environ.get("AR_VERSION", "2026.11.10.1")
+    version = os.environ.get("AR_VERSION", "2026.11.28.1")
     bundle_icon_file = os.path.basename(darwin_icon) if darwin_icon else "autoraffkat.icns"
     app = BUNDLE(
         coll,
         name="autoraffkat.app",
         icon=darwin_icon,
         bundle_identifier="com.sulopuis.autoraffkat",
+        codesign_identity=os.environ.get("APPLE_SIGNING_IDENTITY"),
+        entitlements_file=str(BASE_DIR / "autoraffkat.entitlements"),
         info_plist={
             "CFBundleName": "autoraffkat",
             "CFBundleDisplayName": "autoraffkat",

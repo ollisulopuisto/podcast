@@ -476,6 +476,7 @@ function shotCoverage(media, speakers) {
   };
   addButton.addEventListener('click', add);
   addPerson.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') add();
   });
   addRow.append(addPerson, addButton);
@@ -697,6 +698,20 @@ function renderGlobals() {
     body: (body, mark) => { reactionsBody(body, mark, video, reacting); },
   }).row);
 
+  /* Leikkaus liikkeeseen: jo päätetty leikkaus siirretään lähimpään
+     mitattuun liikehetkeen, jolloin kuvan vaihto osuu liikkeen sisälle
+     eikä pysähdyksiin. Mittaus on osa videomittausta. */
+  rows.append(settingRow({
+    key: 'cut_on_movement',
+    label: T('cutmovement.title'),
+    hint: T('cutmovement.hint'),
+    value: state.globals.cut_on_movement ? T('panning.on') : T('audio.off'),
+    toggle: {
+      checked: state.globals.cut_on_movement,
+      onChange: (on) => { state.globals.cut_on_movement = on; renderGlobals(); schedule(0); },
+    },
+  }).row);
+
   /* Panorointi. Sama mittaus kuin reaktiokuvilla — istumajärjestys tulee
      kuvasta — mutta oma rivinsä, koska kyse on äänen paikasta eikä siitä
      mitä ruudulla näkyy. Tiedostoihin ei kosketa: tämä on Final Cutin oma
@@ -790,6 +805,7 @@ function renderGlobals() {
   }).row);
 
   renderAudio();
+  renderPackage();
 
   host.append(resetButton('globals', T('app.reset')));
 
@@ -940,6 +956,7 @@ function watchSpeech() {
   speechTimer = setTimeout(async () => {
     try {
       const data = await (await fetch('/api/state')).json();
+      noteGeneratedAvailability(data);
       const was = state.speech && state.speech.running;
       noteSpeech(data.speech);
       if (data.speech && data.speech.running) {
@@ -1125,6 +1142,7 @@ function watchVideo() {
   const tick = async () => {
     try {
       const data = await (await fetch('/api/state')).json();
+      noteGeneratedAvailability(data);
       state.video = data.video;      // samasta syystä: vain edistyminen
       renderGlobals();
       if (data.video && data.video.progress && data.video.progress.running) {
@@ -1398,9 +1416,179 @@ function rowReset(keys) {
     const base = state.audio_defaults || {};
     keys.forEach((k) => { if (k in base) state.audio[k] = base[k]; });
     renderAudio();
+  renderPackage();
     schedule(0);
   });
   return { button, refresh };
+}
+
+/* Tilavastaukset päivittävät vain omia kenttiään, joten Tekstityksen
+   saatavuus (generated_available) luetaan niistä erikseen: työkalun voi
+   asentaa kesken istunnon, ja paneelin varoituksen pitää väistyä ilman
+   sivun latausta (Devin-arvio 2026-11-18). */
+function noteGeneratedAvailability(data) {
+  if (!data || typeof data.generated_available !== 'boolean') return;
+  if (state.generated_available === data.generated_available) return;
+  state.generated_available = data.generated_available;
+  if ($('package-panel')) renderPackage();
+}
+
+function renderPackage() {
+  const host = $('package-panel');
+  if (!host) return;
+  host.textContent = '';
+  if (!state.package) {
+    state.package = {
+      intro: { mode: 'off', path: '', text: '', duration: 5 },
+      outro: { mode: 'off', path: '', text: '', duration: 5 },
+      credits: { mode: 'off', placement: 'end', path: '', text: '', duration: 8 },
+      beds: { mode: 'intro_outro', intro_path: '', outro_path: '',
+              throughout_path: '', keep_music_level: false },
+    };
+  }
+  const pk = state.package;
+
+  const select = (options, current, onChange) => {
+    const el = document.createElement('select');
+    options.forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value; option.textContent = label;
+      el.append(option);
+    });
+    el.value = current;
+    el.addEventListener('change', () => { onChange(el.value); renderPackage(); schedule(0); });
+    return el;
+  };
+  const textField = (value, placeholder, onChange) => {
+    const el = document.createElement('input');
+    el.type = 'text'; el.value = value || ''; el.placeholder = placeholder;
+    el.autocomplete = 'off';
+    el.addEventListener('change', () => { onChange(el.value); schedule(0); });
+    return el;
+  };
+  /* Tiedostopolku valitaan natiivilla valintaikkunalla, ei kirjoiteta:
+     kenttä näyttää valitun polun mutta ei ota tekstiä vastaan. Ikkunan avaa
+     palvelin (/api/pick-file), koska selaimen tiedostovalitsin ei anna polkua. */
+  const pathField = (value, title, onChange) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'path-field';
+    const shown = document.createElement('input');
+    shown.type = 'text'; shown.readOnly = true; shown.value = value || '';
+    shown.placeholder = T('package.notChosen');
+    shown.title = value || '';
+    const choose = document.createElement('button');
+    choose.type = 'button'; choose.className = 'ghost small';
+    choose.textContent = T('package.choose');
+    choose.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/pick-file', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title }),
+        });
+        const data = await res.json();
+        if (data.unavailable) { banner(T('app.noPicker'), true); return; }
+        if (!data.path) return;          // käyttäjä perui
+        onChange(data.path);
+        renderPackage();
+        schedule(0);
+      } catch (err) {
+        banner(T('app.readFailed', { error: err.message }), true);
+      }
+    });
+    wrap.append(shown, choose);
+    if (value) {
+      const clear = document.createElement('button');
+      clear.type = 'button'; clear.className = 'ghost small';
+      clear.textContent = T('package.clear');
+      clear.addEventListener('click', () => { onChange(''); renderPackage(); schedule(0); });
+      wrap.append(clear);
+    }
+    return wrap;
+  };
+  const numberField = (value, onChange) => {
+    const el = document.createElement('input');
+    el.type = 'number'; el.min = '1'; el.step = '0.5'; el.value = value;
+    el.addEventListener('change', () => { onChange(el.value); schedule(0); });
+    return el;
+  };
+  const field = (label, control) => {
+    const row = document.createElement('label');
+    row.className = 'field';
+    row.append(Object.assign(document.createElement('span'), { textContent: label }), control);
+    return row;
+  };
+
+  const cardBlock = (card, titleKey) => {
+    const box = document.createElement('div');
+    box.append(Object.assign(document.createElement('h3'),
+      { textContent: T(titleKey) }));
+    box.append(field(T('package.mode'), select([
+      ['off', T('package.modeOff')],
+      ['file', T('package.modeFile')],
+      ['generated', state.generated_available === false
+        ? `${T('package.modeGenerated')} (${T('package.unavailableTag')})`
+        : T('package.modeGenerated')],
+    ], card.mode, (v) => { card.mode = v; })));
+    if (card.mode === 'file') {
+      box.append(field(T('package.file'),
+        pathField(card.path, T('package.file'), (v) => { card.path = v; })));
+    } else if (card.mode === 'generated') {
+      box.append(field(T('package.text'),
+        textField(card.text, T('package.textHint'), (v) => { card.text = v; })));
+      box.append(field(T('package.duration'),
+        numberField(card.duration, (v) => { card.duration = parseFloat(v) || card.duration; })));
+      const note = document.createElement('p');
+      note.className = 'muted small';
+      note.textContent = state.generated_available === false
+        ? T('package.generatedMissing') : T('package.generatedNote');
+      if (state.generated_available === false) note.classList.add('warn');
+      box.append(note);
+    }
+    return box;
+  };
+
+  host.append(cardBlock(pk.intro, 'package.intro'));
+  host.append(cardBlock(pk.outro, 'package.outro'));
+
+  const creditsBox = cardBlock(pk.credits, 'package.credits');
+  if (pk.credits.mode !== 'off') {
+    creditsBox.append(field(T('package.placement'), select([
+      ['end', T('package.placementEnd')],
+      ['start', T('package.placementStart')],
+      ['both', T('package.placementBoth')],
+    ], pk.credits.placement, (v) => { pk.credits.placement = v; })));
+  }
+  host.append(creditsBox);
+
+  const bedsBox = document.createElement('div');
+  bedsBox.append(Object.assign(document.createElement('h3'),
+    { textContent: T('package.beds') }));
+  bedsBox.append(field(T('package.bedsMode'), select([
+    ['off', T('package.modeOff')],
+    ['intro_outro', T('package.bedsIntroOutro')],
+    ['throughout', T('package.bedsThroughout')],
+  ], pk.beds.mode, (v) => { pk.beds.mode = v; })));
+  if (pk.beds.mode === 'intro_outro') {
+    bedsBox.append(field(T('package.bedIntro'),
+      pathField(pk.beds.intro_path, T('package.bedIntro'), (v) => { pk.beds.intro_path = v; })));
+    bedsBox.append(field(T('package.bedOutro'),
+      pathField(pk.beds.outro_path, T('package.bedOutro'), (v) => { pk.beds.outro_path = v; })));
+  } else if (pk.beds.mode === 'throughout') {
+    bedsBox.append(field(T('package.bedThroughout'),
+      pathField(pk.beds.throughout_path, T('package.bedThroughout'), (v) => { pk.beds.throughout_path = v; })));
+  }
+  if (pk.beds.mode !== 'off') {
+    const toggle = document.createElement('label');
+    toggle.className = 'check';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !!pk.beds.keep_music_level;
+    box.addEventListener('change', () => { pk.beds.keep_music_level = box.checked; schedule(0); });
+    toggle.append(box, Object.assign(document.createElement('span'),
+      { textContent: T('package.keepLevel') }));
+    bedsBox.append(toggle);
+  }
+  host.append(bedsBox);
 }
 
 function renderAudio() {
@@ -1418,6 +1606,7 @@ function renderAudio() {
   box.addEventListener('change', () => {
     audio.enabled = box.checked;
     renderAudio();
+  renderPackage();
     schedule(0);
   });
   toggle.append(box, Object.assign(document.createElement('span'),
@@ -1475,6 +1664,7 @@ function renderAudio() {
            väärään säätimeen. Palvelin tekee saman tarkistuksen. */
         audio.plugin_params = {};
         renderAudio();
+  renderPackage();
         schedule(0);
       });
       plug.append(plugInput);
@@ -1617,6 +1807,7 @@ function renderAudio() {
           if (!select.value) return;      // «mukautettu» ei muuta mitään
           audio.target_lufs = Number(select.value);
           renderAudio();
+  renderPackage();
           schedule(0);
         });
         field.append(select);
@@ -1637,6 +1828,7 @@ function renderAudio() {
       programBox.addEventListener('change', () => {
         audio.program_target = programBox.checked;
         renderAudio();
+  renderPackage();
         schedule(0);
       });
       program.append(programBox, Object.assign(document.createElement('span'),
@@ -1681,6 +1873,7 @@ function renderAudio() {
       select.addEventListener('change', () => {
         audio.room_track = select.value;
         renderAudio();
+  renderPackage();
         schedule(0);
       });
       field.append(select);
@@ -1877,6 +2070,7 @@ async function resetSection(which) {
                    enabled: state.audio.enabled };
     state.audio = Object.assign(data.audio, keep);
     renderAudio();
+  renderPackage();
   }
   schedule(0);
 }
@@ -1931,6 +2125,7 @@ async function loadPluginParams(path) {
     pluginParams[path] = 'error';
   }
   renderAudio();
+  renderPackage();
 }
 
 /* Säätimet ruudulle. Arvo on liitännäisen omassa yksikössä — desibeliä,
@@ -1975,6 +2170,7 @@ function renderPluginParams(host, audio) {
       state = data;
       pluginParams = {};
       renderAudio();
+  renderPackage();
       return;
     } catch (err) {
       editor.textContent = (err && err.message) || T('audio.pluginEditorFailed');
@@ -2047,6 +2243,7 @@ function renderPluginParams(host, audio) {
   defaults.addEventListener('click', () => {
     audio.plugin_params = {};
     renderAudio();
+  renderPackage();
     schedule(0);
   });
   host.append(defaults);
@@ -2091,8 +2288,10 @@ function watchMix(announce) {
   clearInterval(mixTimer);
   mixTimer = setInterval(async () => {
     const data = await (await fetch('/api/state')).json();
+    noteGeneratedAvailability(data);
     state.mix = data.mix;
     renderAudio();
+  renderPackage();
     if (data.mix.progress.running) return;
     clearInterval(mixTimer);
     /* Ajo jolla ei ollut mitään tehtävää on ohi ennen ensimmäistä kyselyä:
@@ -2325,8 +2524,9 @@ function drawBar() {
      kasvoa joka mitattiin, joten «negatiivinen» ei enää tarkoita tyhjää. */
   const hasShots = shots.some((v) => v !== -1);
   const hasSilence = !!(preview && state.audio && state.audio.silence_pass);
+  const hasPackage = !!(preview && preview.package && preview.package.length);
   const rows = preview ? preview.speakers.length + 1 + (hasShots ? 1 : 0)
-    + (hasSilence ? 1 : 0) : 1;
+    + (hasSilence ? 1 : 0) + (hasPackage ? 1 : 0) : 1;
   const rowHeight = 22, gap = 4, shotHeight = 10;
   const height = (rows - (hasShots ? 1 : 0)) * rowHeight
     + (hasShots ? shotHeight : 0) + (rows - 1) * gap + 8;
@@ -2384,6 +2584,24 @@ function drawBar() {
       ctx.fillStyle = 'rgba(244, 174, 66, .82)';
       ctx.fillRect(left + Math.min(fadePx, right - left), lowerY,
         Math.max(0, right - left - 2 * fadePx), rowHeight);
+    });
+    lowerY += rowHeight + gap;
+  }
+
+  /* Paketin kortit ja pohjat omana rivinään, samassa aikapohjassa kuin
+     hiljaisuusjaksot: esikatselu näyttää sijoittelun ennen vientiä. */
+  if (hasPackage) {
+    ctx.fillStyle = '#191c22';
+    ctx.fillRect(0, lowerY, width, rowHeight);
+    const viewStart = preview.view_start;
+    const viewEnd = preview.view_end;
+    const viewDuration = Math.max(0.001, viewEnd - viewStart);
+    preview.package.forEach((span) => {
+      const left = Math.max(0, (span.start - viewStart) / viewDuration * width);
+      const right = Math.min(width, (span.end - viewStart) / viewDuration * width);
+      ctx.fillStyle = span.kind.startsWith('bed')
+        ? 'rgba(88, 166, 255, .55)' : 'rgba(163, 113, 247, .75)';
+      ctx.fillRect(left, lowerY, Math.max(1, right - left), rowHeight);
     });
     lowerY += rowHeight + gap;
   }
@@ -2585,6 +2803,8 @@ function payload() {
   const tracks = {};
   state.tracks.forEach((m) => { tracks[m.key] = m.config; });
   return { tracks, globals: state.globals, audio: state.audio,
+           package: state.package,
+           dialect: state.export_dialect || 'fcp',
            preview_window: previewWindow,
            program_range: { start: programRange[0], end: programRange[1] } };
 }
@@ -2626,8 +2846,8 @@ class SessionHistory {
 }
 const sessionHistories = new Map();
 function editSnapshot() {
-  const { tracks, globals, audio } = payload();
-  return { tracks, globals, audio };
+  const { tracks, globals, audio, package: pkg } = payload();
+  return { tracks, globals, audio, package: pkg };
 }
 function currentHistory() {
   const key = state.xml_path || '';
@@ -2658,7 +2878,8 @@ function moveHistory(action, id) {
   const restored = JSON.parse(h.nodes[h.head].value);
   state.tracks.forEach((track) => { if (restored.tracks[track.key]) track.config = restored.tracks[track.key]; });
   state.globals = restored.globals; state.audio = restored.audio;
-  renderHeader(); renderTracks(); renderGlobals();
+  if (restored.package) state.package = restored.package;
+  renderHeader(); renderTracks(); renderGlobals(); renderPackage();
   clearTimeout(pending); send();
 }
 
@@ -2774,7 +2995,7 @@ function banner(text, isError) {
    Finder — ja lauseen keskeltä sitä ei saa valituksi kaksoisklikkauksella.
    Kenttä valitsee sisältönsä kohdistuessa, ja Final Cut avataan suoraan
    napista, koska tuonti on viennin ainoa jatko. */
-function renderExported(path, said) {
+function renderExported(path, said, dialect) {
   const box = $('exported');
   box.textContent = '';
   box.classList.toggle('hidden', !path);
@@ -2828,7 +3049,9 @@ function renderExported(path, said) {
   show.style.margin = '0';
   show.textContent = T('export.reveal');
   show.addEventListener('click', () => sendPath('/api/reveal', path, show));
-  box.append(label, field, copyBtn, fcp, show);
+  /* Resolve ei avaudu Final Cutissa: vain tiedoston näyttö. */
+  if (dialect === 'resolve') box.append(label, field, copyBtn, show);
+  else box.append(label, field, copyBtn, fcp, show);
 }
 
 /* Yhteinen lähetys molemmille napeille: virhe kerrotaan, ei niellä.
@@ -2870,7 +3093,8 @@ async function exportXml() {
       const mixed = data.mixed ? T('app.exportedMix', { n: data.mixed }) : '';
       $('status').textContent = '';
       renderExported(data.path,
-                     T('app.exportedCuts', { cuts: data.cuts }) + mixed);
+                     T('app.exportedCuts', { cuts: data.cuts }) + mixed,
+                     state.export_dialect);
       /* Polkurivi näyttää mihin *seuraava* vienti menee: äsken kirjoitettua
          tiedostoa ei enää korvata. */
       if (data.next_path) { state.output_path = data.next_path; renderHeader(); }
@@ -2908,7 +3132,8 @@ async function renderVideo() {
       setBusy(button, false);
       return;
     }
-    renderExported(data.path, T('app.exportedCuts', { cuts: data.cuts }));
+    renderExported(data.path, T('app.exportedCuts', { cuts: data.cuts }),
+                   state.export_dialect);
     if (data.next_path) { state.output_path = data.next_path; renderHeader(); }
     banner((data.warnings || []).join('\n'));
     watchRender(button);
@@ -2958,6 +3183,7 @@ async function watchRender(button) {
 
 function renderHeader() {
   renderHistory();
+  renderExportDest();
   $('project-name').textContent = state.name || '—';
   const bits = [T(`kind.${state.kind}`), T('meta.fps', { fps: state.fps ?? '?' }),
                 T('meta.tracks', { n: state.tracks.length })];
@@ -2997,6 +3223,7 @@ function watchProgress() {
   }
   progressTimer = setInterval(async () => {
     const data = await (await fetch('/api/state')).json();
+    noteGeneratedAvailability(data);
     state.progress = data.progress;
     state.tracks.forEach((m) => {
       const fresh = data.tracks.find((x) => x.key === m.key);
@@ -3019,8 +3246,20 @@ function watchProgress() {
   }, 300);
 }
 
-/* Kielivalitsin otsikkoon. Kieli tallentuu asetuksiin ja periytyy jaksosta
-   toiseen, joten se valitaan kerran. */
+/* Kielen vaihto: otsikon nappi ja natiivivalikon Kieli-kohta kutsuvat tätä.
+   Kieli tallentuu asetuksiin ja periytyy jaksosta toiseen, joten se valitaan kerran. */
+async function setLanguage(code) {
+  const data = await (await fetch('/api/language', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language: code }),
+  })).json();
+  state.language = data.language;
+  setLang(state.language);
+  redrawAll();
+}
+
+/* Kielivalitsin otsikkoon. */
 function renderLanguage() {
   const host = $('language');
   host.textContent = '';
@@ -3030,16 +3269,7 @@ function renderLanguage() {
     button.type = 'button';
     button.textContent = code.toUpperCase();
     button.disabled = code === state.language;
-    button.addEventListener('click', async () => {
-      const data = await (await fetch('/api/language', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: code }),
-      })).json();
-      state.language = data.language;
-      setLang(state.language);
-      redrawAll();
-    });
+    button.addEventListener('click', () => setLanguage(code));
     host.append(button);
   });
 }
@@ -3060,6 +3290,7 @@ function renderStatic() {
   document.querySelectorAll('[data-t]').forEach((el) => {
     el.textContent = T(el.dataset.t);
   });
+  renderExportDest();
   $('document-controls').setAttribute('aria-label', T('toolbar.documents'));
   $('mark-in').textContent = T('range.markIn');
   $('mark-out').textContent = T('range.markOut');
@@ -3087,7 +3318,7 @@ function renderStatic() {
 
    Kentät:
    * `combos`: näppäinyhdistelmät. `mod` on ⌘ Macissa ja Ctrl muualla —
-     käsittelijä hyväksyy kumman tahansa kummassakin, kuten ennenkin.
+     Macissa Ctrl jää tekstikentälle, muualla molemmat toimivat.
    * `scope`: missä yhdistelmä toimii. `page` = sivu ilman avointa ohjetta,
      `sheet` = ohjeikkuna auki.
    * `control`: painike jonka kylkeen näppäin piirretään, ja `text` sen nimi.
@@ -3095,15 +3326,43 @@ function renderStatic() {
      esikatselun rulla ja veto kerrottiin vasta lähennetyn tilan rivillä,
      eli vasta kun ne oli jo löydetty. */
 const SHORTCUTS = [
-  { id: 'undo', group: 'history', label: 'history.undo', combos: [{ mod: true, key: 'z' }],
+  { id: 'undo', group: 'history', label: 'history.undo',
+    combos: [{ mod: true, shift: false, key: 'z' }],
     scope: ['page'], control: 'history-undo', text: 'history.undo', run: () => moveHistory('undo') },
   { id: 'redo', group: 'history', label: 'history.redo', combos: [{ mod: true, shift: true, key: 'z' }],
     scope: ['page'], control: 'history-redo', text: 'history.redo', run: () => moveHistory('redo') },
   { id: 'open', group: 'file', label: 'keys.open', combos: [{ mod: true, key: 'o' }],
     scope: ['page', 'sheet'], control: 'open', text: 'app.open', run: () => openXml() },
   { id: 'export', group: 'file', label: 'keys.export', combos: [{ mod: true, key: 'e' }],
-    scope: ['page', 'sheet'], control: 'export', text: 'app.export', run: () => exportXml() },
+    scope: ['page', 'sheet'], control: 'export', text: 'app.export',
+    run: () => exportXml() },
+  { id: 'openMedia', group: 'file', label: 'keys.openMedia',
+    combos: [{ mod: true, shift: true, key: 'i' }],
+    scope: ['page', 'sheet'], control: 'open-media', text: 'app.openMedia',
+    run: () => pressNative('open-media') },
+  { id: 'reload', group: 'file', label: 'keys.reload',
+    combos: [{ mod: true, shift: false, key: 'r' }],
+    scope: ['page', 'sheet'], control: 'reload', text: 'app.reload',
+    run: () => pressNative('reload') },
+  { id: 'trailer', group: 'file', label: 'keys.trailer',
+    combos: [{ mod: true, shift: true, key: 't' }],
+    scope: ['page', 'sheet'], run: () => pressNative('trailer') },
+  { id: 'mix', group: 'output', label: 'keys.mix', combos: [{ mod: true, key: 'Enter' }],
+    scope: ['page'], run: () => pressNative('mix') },
+  { id: 'render', group: 'output', label: 'keys.render',
+    combos: [{ mod: true, shift: true, key: 'r' }],
+    scope: ['page'], control: 'render', text: 'app.render', run: () => pressNative('render') },
+  { id: 'renderStop', group: 'output', label: 'keys.renderStop',
+    combos: [{ mod: true, key: '.' }],
+    scope: ['page'], run: () => pressNative('render-stop') },
   { id: 'zoom', group: 'preview', label: 'keys.zoom', pointer: 'keys.wheel', scope: [] },
+  /* Ikkunavalikon näppäimet hoitaa natiivi valikko (AppKit), joten sivun
+     käsittelijä ei saa koskea niihin: scope jää tyhjäksi. Rivit ovat
+     rekisterissä vain, jotta ohjeikkuna voi kertoa ne. */
+  { id: 'windowMinimize', group: 'window', label: 'menu.minimize',
+    combos: [{ mod: true, key: 'm' }], scope: [] },
+  { id: 'windowClose', group: 'window', label: 'menu.closeWindow',
+    combos: [{ mod: true, key: 'w' }], scope: [] },
   { id: 'pan', group: 'preview', label: 'keys.pan', pointer: 'keys.drag', scope: [] },
   { id: 'whole', group: 'preview', label: 'keys.whole', pointer: 'keys.dblclick', scope: [] },
   { id: 'help', group: 'help', label: 'keys.help', combos: [{ key: '?' }],
@@ -3114,86 +3373,21 @@ const SHORTCUTS = [
 ];
 
 /* Ryhmät tehtävän mukaan ja tässä järjestyksessä ohjeikkunaan. */
-const SHORTCUT_GROUPS = ['file', 'history', 'preview', 'help'];
+const SHORTCUT_GROUPS = ['file', 'history', 'output', 'preview', 'window', 'help'];
 
 let shortcutReturn = null;      // kohdistus ennen ohjeikkunan avausta
 
-/* Mac vai ei. Näkymä vain: käsittelijä hyväksyy ⌘:n ja Ctrl:n kummassakin.
-   iPad on Mac, koska sen näppäimistössä on ⌘. */
-function isMacLike(nav) {
-  if (!nav) return false;
-  const data = nav.userAgentData && nav.userAgentData.platform;
-  const said = data || nav.platform || nav.userAgent || '';
-  return /mac|iphone|ipad|ipod/i.test(said);
-}
-
-function onMac() {
-  return isMacLike(typeof navigator !== 'undefined' ? navigator : null);
-}
-
-/* Yksi yhdistelmä näytettävänä: «⌘E» Macissa, «Ctrl+E» muualla. */
-function comboText(combo, mac) {
-  let key = combo.key;
-  if (key === ' ') key = T('keys.space');
-  else if (key === 'Escape') key = 'Esc';
-  else if (key.length === 1) key = key.toUpperCase();
-  if (!combo.mod) return key;
-  return mac ? `⌘${key}` : `Ctrl+${key}`;
-}
-
-/* aria-keyshortcuts: molemmat muuntimet, koska molemmat toimivat. */
-function ariaKeys(entry) {
-  return (entry.combos || []).map((c) => {
-    const key = c.key === ' ' ? 'Space' : (c.key.length === 1 ? c.key.toUpperCase() : c.key);
-    return c.mod ? `Meta+${key} Control+${key}` : key;
-  }).join(' ');
-}
-
-/* Täsmääkö painallus yhdistelmään. Vaihto ei ratkaise: ? vaatii sen
-   useimmilla näppäimistöillä, ja vaihto+⌘E vei ennenkin. Ilman muunninta
-   olevaan yhdistelmään ei kelpaa ⌘, Ctrl eikä Alt — ne ovat selaimen. */
-function matchesCombo(combo, e) {
-  const mod = !!(e.metaKey || e.ctrlKey);
-  if (!!combo.mod !== mod) return false;
-  if (!combo.mod && e.altKey) return false;
-  return String(e.key || '').toLowerCase() === combo.key.toLowerCase();
-}
-
-/* Kirjoitetaanko kohteeseen. Siellä yksinäinen näppäin on tekstiä, ei
-   komento — ? kysymykseen ei saa avata ohjetta. Valintaruutu ja liukusäädin
-   eivät ota merkkejä. */
-function isTypingTarget(el) {
-  if (!el || !el.tagName) return false;
-  if (el.isContentEditable) return true;
-  const tag = el.tagName.toUpperCase();
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (tag !== 'INPUT') return false;
-  const type = String(el.type || (el.getAttribute && el.getAttribute('type')) || 'text')
-    .toLowerCase();
-  return !['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file']
-    .includes(type);
-}
-
-/* Rekisterin rivi tälle painallukselle tässä tilassa, tai null. */
-function findShortcut(e, scope) {
-  const typing = isTypingTarget(e.target);
-  return SHORTCUTS.find((s) => (s.scope || []).includes(scope)
-    && (s.combos || []).some((c) => matchesCombo(c, e) && (c.mod || !typing))) || null;
-}
+/* Koneisto (isMacLike, comboText, ariaKeys, matchesCombo, isTypingTarget,
+   findShortcutIn, shortcutKeyIn) on jaetussa shortcuts.js:ssä, jotta myös
+   trailer-sivu ajaa näppäimensä saman rekisterin kautta. Tämän sivun rivit
+   ovat yllä SHORTCUTS:ssa. */
 
 /* Kaikki näppäinkäsittely kulkee tästä. Palauttaa osuman, jotta kortin oma
-   käsittelijä voi tehdä oman toimintonsa samalla tarkistuksella. */
+   käsittelijä voi tehdä oman toimintonsa samalla tarkistuksella.
+   Ohjeesta suoraan toimintoon: ⌘E ohjeen ollessa auki sulkee sen ja vie,
+   eikä jätä modaalia sen päälle. */
 function shortcutKey(e, scope) {
-  const hit = findShortcut(e, scope);
-  if (!hit) return null;
-  if (e.preventDefault) e.preventDefault();
-  if (hit.run) {
-    /* Ohjeesta suoraan toimintoon: ⌘E ohjeen ollessa auki sulkee sen ja vie,
-       eikä jätä modaalia sen päälle. */
-    if (scope === 'sheet' && hit.id !== 'help' && hit.id !== 'close') closeShortcuts();
-    hit.run();
-  }
-  return hit;
+  return shortcutKeyIn(SHORTCUTS, e, scope, () => closeShortcuts());
 }
 
 /* Ikkunan käsittelijä: sivu tai avoin ohje. Avoimessa ohjeessa Tab kiertää
@@ -3240,6 +3434,103 @@ function restoreShortcutFocus() {
   if (back && back.focus) back.focus();
 }
 
+/* ---------------------------------------------------------- natiivi valikko */
+
+/* macOS-valikkorivi (native_menu.js): sama toiminto kuin napilla ja näppäimellä.
+   Komento on napin id, tai erikoiskomento (`mix`, `trailer`, `export-dest`,
+   `history-goto`, `shortcuts`). Käytettävyys luetaan napista itsestään, joten valikko ei
+   voi sallia mitä nappi ei salli. */
+function nativeButton(cmd) {
+  if (cmd === 'mix') {
+    const wrap = $('mix-run');
+    return wrap && wrap.querySelector ? wrap.querySelector('button') : null;
+  }
+  return $(cmd);
+}
+
+function nativeUsable(cmd, arg) {
+  if (cmd === 'trailer') return true;
+  if (cmd === 'lang') return !!state && (state.languages || ['fi']).includes(arg);
+  if (cmd === 'export-dest') return !!state && (arg === 'fcp' || arg === 'resolve');
+  if (cmd === 'history-goto') return !!state;
+  const el = nativeButton(cmd);
+  return !!el && !el.disabled && !(el.classList && el.classList.contains('hidden'));
+}
+
+/* Trailer-sivulla ei ole `__autoraffkatNativeRun`ia, mutta natiivi valikko säilyy
+   sivun vaihdossa. Ennen siirtymää valikon kohdat kytketään pois käytöstä, jotta ne
+   eivät jää päälle ilman käsittelijää; takaisin tullessa `startNativeMenu` piirtää ne. */
+function nativeDisable() {
+  const api = typeof window !== 'undefined' && window.pywebview ? window.pywebview.api : null;
+  if (!api || typeof api.set_native_menu !== 'function' || typeof nativeMenuSpec !== 'function') {
+    return;
+  }
+  Promise.resolve(api.set_native_menu(nativeMenuSpec({ ...nativeEnv(), usable: () => false })))
+    .catch(() => {});
+}
+
+function nativeRun(cmd, arg) {
+  if (cmd === 'trailer') { nativeDisable(); window.location.href = '/trailer'; }
+  else if (cmd === 'lang') setLanguage(arg);
+  else if (cmd === 'export-dest') setExportDest(arg);
+  else if (cmd === 'history-goto') moveHistory('goto', arg);
+  else nativeButton(cmd).click();
+}
+
+/* Pikanäppäinrivin `run` käyttää samaa polkua kuin valikko. */
+function pressNative(cmd) {
+  if (nativeUsable(cmd)) nativeRun(cmd);
+}
+
+function nativeEnv() {
+  return {
+    T,
+    keysText: (id) => {
+      const row = SHORTCUTS.find((s) => s.id === id);
+      return row && row.combos ? comboText(row.combos[0], onMac()) : '';
+    },
+    usable: nativeUsable,
+    checked: (cmd, arg) => cmd === 'export-dest'
+      && (state && state.export_dialect === 'resolve' ? 'resolve' : 'fcp') === arg,
+    languages: () => ((state && state.languages) || ['fi']).map((code) => ({
+      id: code, label: T(`lang.${code}`), current: !!state && code === state.language,
+    })),
+    history: () => {
+      const select = $('history-branches');
+      return select ? Array.from(select.options || []).map((option) => ({
+        id: option.value,
+        label: String(option.textContent).replace(/\s*✓$/, ''),
+        current: option.value === select.value,
+      })) : [];
+    },
+    sheetOpen: shortcutsOpen,
+    run: nativeRun,
+  };
+}
+
+/* Käynnistyksessä (boot): native_menu.js on ladattu vasta app.js:n kanssa, ja pienet
+   testimittarit lataavat pelkän app.js:n ja leikkaavat boot():n pois. */
+function startNativeMenu() {
+  if (typeof createNativeMenuSync !== 'function') return;
+  const nativeSync = createNativeMenuSync({
+    getSpec: () => nativeMenuSpec(nativeEnv()),
+    getApi: () => (typeof window !== 'undefined' && window.pywebview
+      ? window.pywebview.api : null),
+    hasFocus: () => typeof document.hasFocus !== 'function' || document.hasFocus(),
+    /* Piirretty valikko (macOS) supistaa työkalurivin; selainvälilehti jää entiselleen. */
+    onActive: () => document.body.classList.add('native-menus'),
+  });
+
+  /* Valikko tulee Pythonilta takaisin tänne (`gui.py`); ikkuna, joka sai valinnan, ajaa sen. */
+  window.__autoraffkatNativeRun = (choice) => runNativeChoice(choice, nativeEnv());
+
+  /* Pidetään valikko ajan tasalla kyselemällä: nappien tila muuttuu monessa paikassa
+     (työ alkaa, tiedostot puuttuvat, historia liikkuu), ja kysely lähettää vain muutoksen. */
+  setInterval(() => nativeSync.push(false), 750);
+  window.addEventListener('focus', () => nativeSync.push(true));
+  window.addEventListener('pywebviewready', () => nativeSync.push(true));
+}
+
 function toggleShortcuts() {
   if (shortcutsOpen()) closeShortcuts(); else openShortcuts();
 }
@@ -3266,6 +3557,41 @@ function trapFocus(e) {
 
 /* Näppäin näkyviin: <kbd>-vihje sen painikkeen kylkeen jonka se laukaisee,
    työkaluvihje («Vie XML (⌘E)») ja ruudunlukijalle aria-keyshortcuts. */
+/* Vientikohteen vaihto: radionappi ja natiivi valikko kutsuvat tätä. */
+function setExportDest(value) {
+  state.export_dialect = value;
+  renderExportDest();
+  paintShortcutControls();
+  /* Tallennetaan heti: valinta ei saa palata Final Cutiin latauksessa. */
+  send().catch((err) => banner(err.message, true));
+}
+
+/* Vientikohde: Final Cut (oletus) tai Resolve. Valinta lähtee mukana
+   vientipyynnössä ja palvelin muistaa sen projektille. */
+function renderExportDest() {
+  const host = $('export-dest');
+  if (!host) return;
+  host.textContent = '';
+  host.setAttribute('aria-label', T('export.dest.label'));
+  const current = state.export_dialect === 'resolve' ? 'resolve' : 'fcp';
+  ['fcp', 'resolve'].forEach((value) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(value === current));
+    b.textContent = T(`export.dest.${value}`);
+    b.addEventListener('click', () => setExportDest(value));
+    host.append(b);
+  });
+  if (current === 'resolve') {
+    const hint = document.createElement('span');
+    hint.className = 'export-dest-hint';
+    hint.textContent = T('export.dest.resolveHint');
+    host.append(hint);
+  }
+}
+
 function paintShortcutControls() {
   const mac = onMac();
   SHORTCUTS.filter((s) => s.control).forEach((s) => {
@@ -3275,7 +3601,9 @@ function paintShortcutControls() {
     /* Työn alla olevan painikkeen teksti on «Viedään…», eikä vihjettä
        piirretä sen päälle; setBusy kutsuu tätä kun työ on ohi. */
     if (!(el.classList && el.classList.contains('busy'))) {
-      el.textContent = T(s.text);
+      const textKey = (s.control === 'export' && state.export_dialect === 'resolve')
+        ? 'app.exportResolve' : s.text;
+      el.textContent = T(textKey);
       const kbd = document.createElement('kbd');
       kbd.textContent = keys;
       el.append(' ', kbd);
@@ -3415,8 +3743,11 @@ async function openXml(path) {
   if (state.progress && state.progress.ready) send();
 }
 
-async function openMedia(paths) {
-  if (!paths && window.pywebview && window.pywebview.api) {
+/* Median valitsin: natiivi-ikkunassa pywebview, selaimessa palvelimen
+   Finder-dialogi. Molemmat palauttavat polkuja tai tyhjän listan. */
+async function pickMediaPaths() {
+  let paths = null;
+  if (window.pywebview && window.pywebview.api) {
     try { paths = await window.pywebview.api.open_media_dialog(); }
     catch (err) { console.error(err); }
   }
@@ -3424,13 +3755,18 @@ async function openMedia(paths) {
     try {
       const response = await fetch('/api/pick-media', { method: 'POST' });
       const data = await response.json();
-      if (data.unavailable) { banner(T('sync.noPicker'), true); return; }
+      if (data.unavailable) { banner(T('sync.noPicker'), true); return []; }
       paths = data.paths || [];
     } catch (err) {
       banner(T('app.readFailed', { error: err.message }), true);
-      return;
+      return [];
     }
   }
+  return paths || [];
+}
+
+async function openMedia(paths) {
+  if (!paths) paths = await pickMediaPaths();
   if (!paths || paths.length === 0) return;
   try {
     const response = await fetch('/api/media/inspect', {
@@ -3440,13 +3776,121 @@ async function openMedia(paths) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Could not inspect media.');
     mediaImport = { paths, sources: data.sources, references: data.references,
-                    reference: data.references[0], result: null };
+                    reference: data.references[0] || null, result: null };
     $('media-sync').classList.remove('hidden');
     banner('');
     renderMediaSync();
   } catch (err) {
     banner(err.message || T('app.readFailed', { error: err.message }), true);
   }
+}
+
+/* Lisää tiedostoja nykyiseen valintaan: valitsin avautuu uudestaan, koska
+   yhdessä Finder-ikkunassa ei voi poimia tiedostoja useasta hakemistosta.
+   Käsin syötetyt siirrot säilyvät yli uudelleenpiirron. */
+async function addMediaFiles() {
+  if (!mediaImport) { await openMedia(); return; }
+  const added = await pickMediaPaths();
+  if (!added || added.length === 0) return;
+  const merged = [...new Set([...mediaImport.paths, ...added])];
+  if (merged.length === mediaImport.paths.length) return;
+  const manual = {};
+  $('media-sync-sources').querySelectorAll('input[data-media-path]').forEach((input) => {
+    manual[input.dataset.mediaPath] = input.value;
+  });
+  try {
+    const response = await fetch('/api/media/inspect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: merged }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Could not inspect media.');
+    mediaImport.paths = merged;
+    mediaImport.sources = data.sources;
+    mediaImport.references = data.references;
+    if (!data.references.includes(mediaImport.reference)) {
+      mediaImport.reference = data.references[0];
+    }
+    if (mediaImport.result && mediaImport.result.tracks) {
+      mediaImport.result.tracks = mediaImport.result.tracks.filter(
+        (item) => merged.includes(item.path));
+    }
+    renderMediaSync();
+    $('media-sync-sources').querySelectorAll('input[data-media-path]').forEach((input) => {
+      if (manual[input.dataset.mediaPath] !== undefined) {
+        input.value = manual[input.dataset.mediaPath];
+      }
+    });
+    renderSyncTimeline();
+  } catch (err) {
+    banner(err.message || T('app.readFailed', { error: err.message }), true);
+  }
+}
+
+function renderSyncTimeline() {
+  const box = $('media-sync-timeline');
+  if (!box || !mediaImport) return;
+  box.replaceChildren();
+  const list = $('media-sync-sources');
+  const inputs = list.querySelectorAll ? list.querySelectorAll('input[data-media-path]') : [];
+  const values = {};
+  inputs.forEach((input) => { values[input.dataset.mediaPath] = Number(input.value); });
+  const byPath = (path) => mediaImport.sources.find((item) => item.path === path);
+  const reference = byPath(mediaImport.reference);
+  if (!reference) return;
+  const ready = !!(mediaImport.result && mediaImport.result.tracks);
+  const rows = [{ path: reference.path, name: reference.name, duration: reference.duration,
+                  shift: 0, reference: true, status: '' }];
+  mediaImport.sources.filter((item) => item.has_audio && item.path !== reference.path)
+    .forEach((source) => {
+      const value = Number.isFinite(values[source.path]) ? values[source.path] : 0;
+      const estimate = ready && mediaImport.result.tracks.find((item) => item.path === source.path);
+      rows.push({ path: source.path, name: source.name, duration: source.duration,
+                  shift: value, reference: false,
+                  status: syncRowStatus(estimate, value, ready,
+                                        !!(mediaImport.edited && mediaImport.edited[source.path])) });
+    });
+  const layout = syncTimelineLayout(rows);
+  box.setAttribute('aria-label', T('sync.timelineAria', {
+    count: rows.length - 1, camera: reference.name,
+  }));
+  const title = document.createElement('h3');
+  title.textContent = T('sync.timelineTitle');
+  const help = document.createElement('p');
+  help.textContent = T('sync.timelineHelp');
+  box.append(title, help);
+  const scale = document.createElement('p');
+  scale.className = 'sync-tl-scale';
+  scale.textContent = T('sync.timelineScale', { span: layout.span.toFixed(1) });
+  layout.items.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'sync-tl-row';
+    const name = document.createElement('span');
+    name.className = 'sync-tl-name';
+    name.textContent = item.name;
+    if (item.reference) {
+      const tag = document.createElement('small');
+      tag.textContent = `· ${T('sync.clock')}`;
+      name.append(tag);
+    }
+    const track = document.createElement('div');
+    track.className = 'sync-tl-track';
+    const zero = document.createElement('div');
+    zero.className = 'sync-tl-zero';
+    zero.style.left = `${layout.zero}%`;
+    const bar = document.createElement('div');
+    bar.className = `sync-tl-bar ${item.reference ? 'tl-ref' : `tl-${item.status}`}`;
+    bar.style.left = `${item.left}%`;
+    bar.style.width = `${item.width}%`;
+    bar.textContent = syncOffsetLabel(item.shift);
+    track.append(zero, bar);
+    const status = document.createElement('span');
+    status.className = 'sync-tl-status';
+    status.textContent = item.reference ? '' : T(`sync.status.${item.status}`);
+    row.append(name, track, status);
+    box.append(row);
+  });
+  box.append(scale);
 }
 
 function renderMediaSync() {
@@ -3461,6 +3905,14 @@ function renderMediaSync() {
     option.selected = path === mediaImport.reference;
     reference.append(option);
   });
+  /* Vajaa valinta (vain kameroita tai vain mikrofoneja) avaa paneelin,
+     jotta puuttuva laji lisätään Lisää tiedostoja -napilla. Arviointi,
+     tuonti ja kuuntelu sallitaan vasta kun valinnassa on sekä viitekamera
+     että erillinen mikrofoni, kuten palvelimen tarkistus vaatii. */
+  const hasReference = mediaImport.references.length > 0;
+  const hasMicrophone = mediaImport.sources.some(
+    (source) => source.has_audio && !source.has_video);
+  const complete = hasReference && hasMicrophone;
   const list = $('media-sync-sources');
   list.replaceChildren();
   mediaImport.sources.filter((item) => item.path !== mediaImport.reference).forEach((source) => {
@@ -3473,14 +3925,20 @@ function renderMediaSync() {
     if (estimate && estimate.shift_seconds !== null) {
       const score = Number(estimate.correlation);
       hint.textContent = `r=${Number.isFinite(score) ? score.toFixed(2) : '—'}`;
+      if (estimate.window_expanded) hint.textContent += ` · ${T('sync.expanded')}`;
     } else {
-      hint.textContent = source.has_audio ? T('sync.noEstimate') : T('sync.noEstimate');
+      hint.textContent = mediaImport.result ? T('sync.noEstimate') : T('sync.notYet');
     }
     name.append(hint);
     const shiftLabel = document.createElement('label');
     shiftLabel.textContent = T('sync.offset');
     const input = document.createElement('input');
     input.type = 'number'; input.step = '0.01'; input.dataset.mediaPath = source.path;
+    input.addEventListener('input', () => {
+      if (!mediaImport.edited) mediaImport.edited = {};
+      mediaImport.edited[source.path] = true;
+      renderSyncTimeline();
+    });
     input.value = estimate && estimate.shift_seconds !== null
       ? Number(estimate.shift_seconds).toFixed(2) : '0';
     shiftLabel.append(input);
@@ -3488,27 +3946,71 @@ function renderMediaSync() {
     kind.className = 'muted';
     kind.textContent = source.has_video ? T('sync.camera') : source.name;
     row.append(name, shiftLabel, kind);
+    if (source.has_audio) {
+      const listen = document.createElement('button');
+      listen.type = 'button';
+      listen.className = 'ghost';
+      listen.textContent = T('sync.listen');
+      listen.disabled = !complete;
+      listen.addEventListener('click', () => playSyncPreview('speaker', source.path));
+      row.append(listen);
+    }
     list.append(row);
   });
-  $('media-sync-progress').textContent = '';
+  renderSyncTimeline();
+  $('media-sync-estimate').disabled = !complete;
+  $('media-sync-import').disabled = !complete;
+  $('media-sync-listen').disabled = !complete;
+  $('media-sync-progress').textContent = complete ? ''
+    : !hasReference && !hasMicrophone
+      ? `${T('sync.needCamera')} ${T('sync.needMic')}`
+      : !hasReference ? T('sync.needCamera') : T('sync.needMic');
 }
 
 async function estimateMediaSync() {
-  if (!mediaImport) return;
+  if (!mediaImport || !mediaImport.reference) return;
   const button = $('media-sync-estimate');
   setBusy(button, true, T('sync.estimating'));
   $('media-sync-reference').disabled = true;
+  $('media-sync-add').disabled = true;
+  /* Päänäkymän Tuo media -nappikin on lisäysnappi (ks. alhaalla), joten se
+     on pois käytöstä arvioinnin ajan samasta syystä: polut eivät saa
+     vaihtua kesken ajon. */
+  $('open-media').disabled = true;
   try {
     const response = await fetch('/api/media/estimate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: mediaImport.paths, reference: mediaImport.reference }),
+      body: JSON.stringify({
+        paths: mediaImport.paths,
+        reference: mediaImport.reference,
+        window: $('media-sync-window').value,
+      }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Estimate failed.');
+    let pollFailures = 0;
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 800));
-      const status = await (await fetch('/api/state')).json();
-      const job = status.media_sync;
+      /* Yksittäinen epäonnistunut kysely ei saa katkaista seurantaa: palvelimen
+         työ jatkuu, ja katkaisu jättäisi napin päälle (ja seuraava painallus
+         törmäisi käynnissä olevaan arvioon). */
+      let job;
+      try {
+        const pollResponse = await fetch('/api/state');
+        const pollData = await pollResponse.json();
+        /* HTTP- tai JSON-virhevastaus ilman media_sync-tilaa on yhtä lailla
+           epäonnistunut kysely: se kuuluu uudelleenyrityksen piiriin eikä saa
+           nollata laskuria (Devin-arvio 2026-11-18). */
+        if (!pollResponse.ok || !pollData || !pollData.media_sync) {
+          throw new Error(T('sync.pollFailed'));
+        }
+        job = pollData.media_sync;
+      } catch (pollErr) {
+        pollFailures += 1;
+        if (pollFailures >= 5) throw pollErr;
+        continue;
+      }
+      pollFailures = 0;
       if (job.current) {
         $('media-sync-progress').textContent = T('sync.progress', {
           name: job.current, percent: Math.round(job.fraction * 100),
@@ -3516,8 +4018,13 @@ async function estimateMediaSync() {
       }
       if (job.error) throw new Error(job.error);
       if (job.ready) {
-        mediaImport.result = job.result;
-        renderMediaSync();
+        /* Paneelin voi sulkea arvioinnin aikanakin: Sulje hylkää koko
+           valinnan, joten myöhästyvää tulosta ei enää liitetä mihinkään. */
+        if (mediaImport) {
+          mediaImport.result = job.result;
+          mediaImport.edited = {};
+          renderMediaSync();
+        }
         break;
       }
     }
@@ -3525,14 +4032,13 @@ async function estimateMediaSync() {
     $('media-sync-progress').textContent = T('sync.estimateFailed', { error: err.message });
   } finally {
     $('media-sync-reference').disabled = false;
+    $('media-sync-add').disabled = false;
+    $('open-media').disabled = false;
     setBusy(button, false);
   }
 }
 
-async function importSyncedMedia() {
-  if (!mediaImport) return;
-  const button = $('media-sync-import');
-  setBusy(button, true, T('sync.importing'));
+function collectSyncOffsets() {
   const shifts = {};
   let invalid = false;
   $('media-sync-sources').querySelectorAll('input[data-media-path]').forEach((input) => {
@@ -3540,7 +4046,46 @@ async function importSyncedMedia() {
     if (!Number.isFinite(value)) invalid = true;
     else shifts[input.dataset.mediaPath] = value;
   });
-  if (invalid) {
+  return invalid ? null : shifts;
+}
+
+async function playSyncPreview(kind, target) {
+  if (!mediaImport) return;
+  const shifts = collectSyncOffsets();
+  if (!shifts) {
+    $('media-sync-progress').textContent = T('sync.importFailed', { error: 'Offsets must be numbers.' });
+    return;
+  }
+  $('media-sync-progress').textContent = T('sync.previewRendering');
+  try {
+    const response = await fetch('/api/media/preview', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        paths: mediaImport.paths,
+        reference: mediaImport.reference,
+        shifts,
+        kind,
+        target,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Preview failed.');
+    const video = $('media-sync-preview');
+    video.src = data.url;
+    $('media-sync-preview-box').classList.remove('hidden');
+    video.play();
+    $('media-sync-progress').textContent = '';
+  } catch (err) {
+    $('media-sync-progress').textContent = T('sync.previewFailed', { error: err.message });
+  }
+}
+
+async function importSyncedMedia() {
+  if (!mediaImport || !mediaImport.reference) return;
+  const button = $('media-sync-import');
+  setBusy(button, true, T('sync.importing'));
+  const shifts = collectSyncOffsets();
+  if (!shifts) {
     $('media-sync-progress').textContent = T('sync.importFailed', { error: 'Offsets must be numbers.' });
     setBusy(button, false);
     return;
@@ -3621,6 +4166,7 @@ async function boot() {
   setLang(state.language || 'fi');
   renderStatic();
   renderLanguage();
+  startNativeMenu();
   if (state.error) { banner(state.error, true); return; }
   renderHeader();
   renderTracks();
@@ -3648,16 +4194,33 @@ $('bar').addEventListener('click', (event) => {
   setProgramMark(rangeMode, at);
 });
 $('open').addEventListener('click', () => openXml());
-$('open-media').addEventListener('click', () => openMedia());
-$('media-sync-close').addEventListener('click', () => $('media-sync').classList.add('hidden'));
+/* Päänäkymän Tuo media -nappi on sama toiminto kuin paneelin Lisää
+   tiedostoja -nappi: auki olevaan synkkausvalintaan se YHDISTÄÄ uudet
+   tiedostot, ei aloita alusta. Kamerat ja mikrofonit ovat usein eri
+   hakemistoissa, ja käyttäjä painelee luontevasti samaa nappia kahdesti —
+   jos toinen painallus aloittaisi alusta, ensimmäinen poiminta häviäisi
+   äänekkäästi. Aloitus alusta on paneelin Sulje-nappi. */
+$('open-media').addEventListener('click', () => addMediaFiles());
+$('media-sync-add').addEventListener('click', () => addMediaFiles());
+$('media-sync-close').addEventListener('click', () => {
+  /* Sulkeminen hylkää koko tuontivalinnan: Tuo media yhdistää auki olevaan
+     valintaan, joten aloitus alusta tapahtuu sulkemalla paneeli ensin. */
+  mediaImport = null;
+  $('media-sync').classList.add('hidden');
+});
 $('media-sync-reference').addEventListener('change', (event) => {
   if (mediaImport) {
     mediaImport.reference = event.target.value;
     mediaImport.result = null;
+    /* Siirrot ovat suhteessa vertailukameraan, ja renderMediaSync nollaa
+       kentät: käsin muokkauksen merkki ei saa jäädä vanhan kameran jäljiltä
+       (Devin-arvio 2026-11-18). */
+    mediaImport.edited = {};
     renderMediaSync();
   }
 });
 $('media-sync-estimate').addEventListener('click', estimateMediaSync);
+$('media-sync-listen').addEventListener('click', () => playSyncPreview('all'));
 $('media-sync-import').addEventListener('click', importSyncedMedia);
 $('export').addEventListener('click', exportXml);
 $('render').addEventListener('click', renderVideo);

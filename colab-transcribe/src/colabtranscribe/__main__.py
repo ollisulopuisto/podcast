@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import re
 import shlex
 import signal
@@ -16,7 +17,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from . import __version__, driver, events, orukeet, parakeet, session
+from . import __version__, driver, events, orukeet, parakeet, session, transcript
 from .onboarding import check_environment
 from .options import (
     BACKENDS,
@@ -52,6 +53,12 @@ def build_parser() -> argparse.ArgumentParser:
         "<nimi>.words.json (ei .nhsx:ää, aina suora siirto)",
     )
     parser.add_argument("--json", metavar="KANSIO", help="--audio-tilan tulostekansio")
+    parser.add_argument(
+        "--txt",
+        action="store_true",
+        help="--audio: kirjoita sanatiedoston viereen myös <nimi>.txt, jossa teksti on "
+        "kappaleina ([MM:SS] teksti; tauko 1,2 s tai 80 sanaa aloittaa uuden)",
+    )
     parser.add_argument("--allow-low-memory", action="store_true",
                         help="Accept risk of Mac freeze/restart for this local run; bypass provisional RAM policy")
     parser.add_argument(
@@ -176,6 +183,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="tulosta ajettavat komennot äläkä aja mitään",
     )
     parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="näytä jokainen komento ja Colab CLI:n mainosrivit (oletus: "
+        "vain edistyminen ja virheet)",
+    )
+    parser.add_argument(
         "--check",
         action="store_true",
         help="tarkista apuohjelmat ja ympäristömuuttujat",
@@ -250,6 +263,8 @@ def _audio_problem(args: argparse.Namespace) -> str | None:
             return "--align kuuluu --audio-tilaan: anna myös --audio ja --json."
         if args.events:
             return "--events kuuluu --audio-tilaan: anna myös --audio ja --json."
+        if args.txt:
+            return "--txt kuuluu --audio-tilaan: anna myös --audio ja --json."
         return None
     if not args.json:
         return "--audio vaatii tulostekansion: anna --json <kansio>."
@@ -276,11 +291,15 @@ def _audio_problem(args: argparse.Namespace) -> str | None:
     return None
 
 
-#: Colab CLI:n oma päivitysilmoitus. Se ei kuulu edistymiseen: kuulas näytti
-#: sen tilarivinä. Tekstirivinä se kulkee kuten ennen, ``--events``illa se on
-#: yksi ``warning`` (``code: colab_update``) eikä koskaan ``progress.message``.
+#: Colab CLI:n oma päivitysilmoitus (kaikki muodot: "A new version ...",
+#: "Run 'colab update'", "You can run 'colab update --install'", "Run 'pip
+#: install --upgrade google-colab-cli'", "To silence this check ..."). Se ei
+#: kuulu edistymiseen: kuulas näytti sen tilarivinä. ``--events``illa se on
+#: yksi ``warning`` (``code: colab_update``) eikä koskaan ``progress.message``;
+#: tekstirivinä se tulostuu vain ``--verbose``lla (omistaja 20.11).
 _COLAB_UPDATE = re.compile(
-    r"^\[colab\] (A new version of Colab CLI|Run 'colab update'|To silence this check)"
+    r"^\[colab\] .*(version of Colab CLI|colab update|google-colab-cli"
+    r"|silence this check)"
 )
 
 
@@ -310,7 +329,8 @@ def _progress_printer(lines: bool = True):
 #: tekstistä ja yrittää uudelleen tuoreella istunnolla; ``--events`` antaa sen
 #: tunnisteella (``warning``, ``code: session_lost``), ja työkalu korjaa sen
 #: itse: ks. ``run_audio_mode``.
-_SESSION_LOST = re.compile(r"Session '[^']*' appears to be lost")
+#: Jaettu ``session``-moduulin kanssa: yksi tunnistus, ei kahta kopiota.
+_SESSION_LOST = session.SESSION_GONE
 
 #: ``error.message`` on yksi lyhyt luettava rivi, ei koskaan loki.
 MESSAGE_LIMIT = 200
@@ -335,7 +355,56 @@ def _environment_message(report) -> str:
 
 
 def run_audio_mode(args: argparse.Namespace, dry_run: bool) -> int:
-    """Pelkkä ääni sisään, ``<nimi>.words.json`` ulos (``docs/KUULAS-COLAB.md``)."""
+    """Pelkkä ääni sisään, ``<nimi>.words.json`` ulos (``docs/KUULAS-COLAB.md``).
+
+    ``--txt``: poistaa vanhat tekstivastineet ennen ajoa ja kirjoittaa uudet vasta
+    onnistuneen ajon jälkeen. Valmis-tapahtuma tulee vasta molempien tiedostojen
+    valmistuttua, jotta kuulaksen lukija ei hyväksy vanhaa tai puuttuvaa tekstiä.
+    """
+    if args.txt and not dry_run:
+        out_dir = Path(args.json)
+        if out_dir.is_dir():
+            for name in args.audio:
+                txt_path = out_dir / f"{Path(name).stem}.txt"
+                try:
+                    if txt_path.is_file() or txt_path.is_symlink():
+                        txt_path.unlink(missing_ok=True)
+                except OSError as error:
+                    message = f"--txt: vanhaa {txt_path.name} ei voi poistaa: {error}"
+                    print(message, file=sys.stderr)
+                    events.enable(args.events)
+                    _failure("txt_failed", message, code=1, files=[str(txt_path)])
+                    return 1
+    code = _run_audio_mode(args, dry_run, defer_done=args.txt and not dry_run)
+    if code == 0 and args.txt and not dry_run:
+        out_dir = Path(args.json)
+        for name in args.audio:
+            words_path = out_dir / f"{Path(name).stem}.words.json"
+            txt_path = words_path.with_name(f"{Path(name).stem}.txt")
+            try:
+                doc = json.loads(words_path.read_text(encoding="utf-8"))
+                txt_path.write_text(transcript.paragraph_text(doc), encoding="utf-8")
+            except (OSError, ValueError) as error:
+                message = f"--txt: {txt_path.name} ei onnistu: {error}"
+                print(message, file=sys.stderr)
+                # Valmis-tapahtuma lähetetään vasta kaikkien tekstien kirjoituksen jälkeen.
+                _failure("txt_failed", message, code=1, files=[str(txt_path)])
+                return 1
+            print(f"Teksti luotu: {txt_path}")
+        if args.events:
+            events.emit(
+                "done",
+                files=[
+                    str(Path(args.json) / f"{Path(name).stem}.words.json")
+                    for name in args.audio
+                ],
+            )
+    return code
+
+
+def _run_audio_mode(
+    args: argparse.Namespace, dry_run: bool, defer_done: bool = False
+) -> int:
     events.enable(args.events)
     env_opts = RunOptions.from_env()
     audio = [str(Path(a).resolve()) for a in args.audio]
@@ -373,6 +442,7 @@ def run_audio_mode(args: argparse.Namespace, dry_run: bool) -> int:
             log=print,
             on_progress=printer,
             events_enabled=args.events,
+            emit_done=not defer_done,
         )
     reuse_session = False
     session_state = "new"
@@ -418,13 +488,16 @@ def run_audio_mode(args: argparse.Namespace, dry_run: bool) -> int:
     lost = {"seen": False, "update_told": False}
 
     def log(line: str) -> None:
+        if _COLAB_UPDATE.match(line):
+            if not lost["update_told"]:
+                lost["update_told"] = True
+                events.emit("warning", code="colab_update", message=line.strip())
+            if not args.verbose:
+                return
         print(line, flush=True)
         if _SESSION_LOST.search(line):
             lost["seen"] = True
             events.emit("warning", code="session_lost", message=line.strip())
-        elif _COLAB_UPDATE.match(line) and not lost["update_told"]:
-            lost["update_told"] = True
-            events.emit("warning", code="colab_update", message=line.strip())
 
     printer = _progress_printer(args.progress) if (args.progress or args.events) else None
 
@@ -432,7 +505,12 @@ def run_audio_mode(args: argparse.Namespace, dry_run: bool) -> int:
         extra = {"trail": trail} if trail is not None else {}
         with _sigterm_cancels():
             return driver.run(
-                plan, log, timeout=driver.COMMAND_TIMEOUT, on_progress=printer, **extra
+                plan,
+                log,
+                timeout=driver.COMMAND_TIMEOUT,
+                on_progress=printer,
+                verbose=args.verbose,
+                **extra,
             )
 
     trail = events.StageTrail() if args.events else None
@@ -481,11 +559,12 @@ def run_audio_mode(args: argparse.Namespace, dry_run: bool) -> int:
     print(f"\nValmiit sanatiedostot ({len(expected)}):")
     for path in expected:
         print(f"  {path}")
-    events.emit("done", files=[str(p) for p in expected])
+    if not defer_done:
+        events.emit("done", files=[str(p) for p in expected])
     return 0
 
 
-def run_headless(options: RunOptions, dry_run: bool) -> int:
+def run_headless(options: RunOptions, dry_run: bool, verbose: bool = False) -> int:
     """Skriptattava ajo: suunnitelma, joko tulosteena tai totuutena."""
     input_path = Path(options.input_dir)
     if not input_path.exists():
@@ -548,6 +627,8 @@ def run_headless(options: RunOptions, dry_run: bool) -> int:
 
     def log(line: str) -> None:
         lines.append(line)
+        if _COLAB_UPDATE.match(line) and not verbose:
+            return
         print(line)
 
     code = driver.run(
@@ -555,6 +636,7 @@ def run_headless(options: RunOptions, dry_run: bool) -> int:
         log,
         timeout=driver.COMMAND_TIMEOUT,
         on_drive_failure=lambda: driver.direct_tail(options, files, aliases),
+        verbose=verbose,
     )
     if code == 0:
         generated = driver.parse_generated("\n".join(lines))
@@ -624,7 +706,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        return run_headless(options_from_args(args), dry_run=args.dry_run)
+        return run_headless(
+            options_from_args(args), dry_run=args.dry_run, verbose=args.verbose
+        )
     except ValueError as error:
         print(str(error), file=sys.stderr)
         return 1

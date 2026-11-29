@@ -20,6 +20,7 @@ omasta pystypohjasta.
 
 from __future__ import annotations
 
+import itertools
 import subprocess
 from dataclasses import dataclass
 
@@ -230,24 +231,44 @@ def flatten(shots: list[Shot], frame_duration: Fraction) -> list[Shot]:
 
     out: list[Shot] = []
     for shot in base:
-        cursor = shot.start
-        for cover in over:
-            if cover.end <= cursor or cover.start >= shot.end:
+        covers = [c for c in over if c.end > shot.start and c.start < shot.end]
+        if not covers:
+            out.append(piece(shot, shot.start, shot.end))
+            continue
+        # Peitot ratkaistaan lane-prioriteetilla: suurempi lane näkyy
+        # päällimmäisenä kuten FCPXML:ssä (esim. tekstikortti lanella 3
+        # reaktiokuvan yläpuolella). Pilkonta jokaisen peiton rajalla,
+        # joten päällimmäinen on yksiselitteinen joka atomivälillä.
+        # Saman lanen peitoista aikaisemmin alkava voittaa, kuten ennenkin.
+        bounds = sorted(
+            {shot.start, shot.end}
+            | {max(c.start, shot.start) for c in covers}
+            | {min(c.end, shot.end) for c in covers}
+        )
+        atoms: list[list] = []
+        for a, b in itertools.pairwise(bounds):
+            best = None
+            for c in covers:
+                if (c.start < b and c.end > a
+                        and (best is None or c.lane > best.lane
+                             or (c.lane == best.lane and c.start < best.start))):
+                    best = c
+            if atoms and atoms[-1][2] is best and atoms[-1][1] == a:
+                atoms[-1][1] = b
+            else:
+                atoms.append([a, b, best])
+        for a, b, cover in atoms:
+            if cover is None:
+                out.append(piece(shot, a, b))
                 continue
-            if cover.start > cursor:
-                out.append(piece(shot, cursor, cover.start))
-            low, high = max(cover.start, cursor), min(cover.end, shot.end)
-            top = piece(cover, low, high)
+            top = piece(cover, a, b)
             # Pino: kumpikin puolikas on ruudulla. Samalla paneelilla
             # (asettelun alapaneeli) reaktio korvaa pohjan.
             stacked = (cover.panel is not None and shot.panel is not None
                        and cover.panel != shot.panel)
             if (cover.crop and shot.crop) or stacked:
-                top.partner = piece(shot, low, high)
+                top.partner = piece(shot, a, b)
             out.append(top)
-            cursor = high
-        if cursor < shot.end:
-            out.append(piece(shot, cursor, shot.end))
     return [s for s in out if s.end > s.start]
 
 
@@ -297,6 +318,27 @@ def encoder() -> tuple[str, list[str]]:
     return _ENCODER
 
 
+class ProcessError(subprocess.CalledProcessError):
+    """Komentoriviohjelman virhe, jonka viesti kertoo ohjelman oman selityksen.
+
+    Pelkkä «returned non-zero exit status 228» ei kerro mitä tehdä, mutta
+    ohjelma kirjoittaa syyn yleensä stderrään — «No space left on device»
+    kun levy täyttyy. Käyttöliittymä näyttää vain ``str(virhe)``, joten
+    stderr-teksti kuuluu viestiin itseensä.
+    """
+
+    def __init__(self, returncode, command, stderr=None):
+        super().__init__(returncode, command, stderr=stderr)
+        if isinstance(stderr, bytes):
+            self.detail = stderr.decode("utf-8", "replace").strip()
+        else:
+            self.detail = str(stderr or "").strip()
+
+    def __str__(self):
+        base = super().__str__()
+        return f"{base}: {self.detail}" if self.detail else base
+
+
 def _run(command: list[str], stop=None) -> None:
     """ffmpeg, joka lopetetaan heti kun ``stop`` asetetaan."""
     child = subprocess.Popen(command, stdin=subprocess.DEVNULL,
@@ -311,7 +353,55 @@ def _run(command: list[str], stop=None) -> None:
                 child.communicate()
                 raise Stopped() from None
     if child.returncode != 0:
-        raise subprocess.CalledProcessError(child.returncode, command, stderr=err)
+        raise ProcessError(child.returncode, command, stderr=err)
+
+
+#: Julkaisun todellisen huipun raja. 256k AAC nostaa masteroidun
+#: -1,5 dBTP:n yli (mitattu +0,3 dBTP RX:llä 2026-11), koska pakkausvirhe
+#: osuu näytteiden väliin. Koodauksen jälkeen huippu mitataan, ja liian
+#: kuuma raita koodataan uudestaan niin paljon hiljaisempaa että raja pitää.
+AAC_TRUE_PEAK_DB = -1.0
+AAC_PEAK_MARGIN_DB = 0.1
+
+
+def measure_true_peak(path: str) -> float | None:
+    """Tiedoston todellinen huippu dBTP:nä, ffmpeg:n ebur128-mittauksella.
+
+    ``None`` kun mittausta ei saada: ääntä ei jätetä tekemättä sen takia
+    että ylimääräinen mittaus epäonnistuu.
+    """
+    done = subprocess.run(
+        [_ffmpeg(), "-nostdin", "-v", "info", "-i", str(path),
+         "-af", "ebur128=peak=true", "-f", "null", "-"],
+        capture_output=True, stdin=subprocess.DEVNULL, check=False)
+    if done.returncode != 0:
+        return None
+    text = done.stderr.decode("utf-8", "replace").split("True peak:")[-1]
+    peaks = []
+    for line in text.splitlines():
+        if "Peak:" in line and "dBFS" in line:
+            try:
+                peaks.append(float(line.split("Peak:")[1].split("dBFS")[0]))
+            except ValueError:
+                return None
+    return max(peaks) if peaks else None
+
+
+def encode_audio(wav: str, aac: str, stop=None) -> float | None:
+    """Ääniraita AAC:ksi julkaisun huippurajan sisällä.
+
+    Palauttaa mitatun huipun, jotta kutsuja voi kirjata mahdollisen
+    pudotuksen. Koodaus tehdään aina lähteestä eikä edellisestä AAC:stä,
+    joten uudelleenkoodaus ei kasaa pakkausvirhettä.
+    """
+    command = [_ffmpeg(), "-nostdin", "-v", "error", "-y", "-i", wav,
+               "-c:a", "aac", "-b:a", "256k"]
+    _run([*command, aac], stop)
+    peak = measure_true_peak(aac)
+    if peak is not None and peak > AAC_TRUE_PEAK_DB:
+        trim = round(peak - AAC_TRUE_PEAK_DB + AAC_PEAK_MARGIN_DB, 2)
+        _run([*command, "-af", f"volume=-{trim}dB", aac], stop)
+    return peak
 
 
 def _tile_geometry(tile: Shot, pw: int, ph: int) -> tuple[int, int, int, int]:
@@ -572,8 +662,10 @@ def render_program(shots: list[Shot], sources: list[AudioSource], pw: int, ph: i
         try:
             mark = time.monotonic()
             render_audio(sources, program_start, seconds, wav, stop=_Either())
-            _run([_ffmpeg(), "-nostdin", "-v", "error", "-y", "-i", wav,
-                  "-c:a", "aac", "-b:a", "256k", aac], _Either())
+            peak = encode_audio(wav, aac, stop=_Either())
+            if peak is not None and peak > AAC_TRUE_PEAK_DB:
+                log(f"AAC-huippu {peak:+.2f} dBTP yli rajan "
+                    f"{AAC_TRUE_PEAK_DB}: koodattu uudestaan tasoa laskien")
             audio_time[0] = time.monotonic() - mark
         except BaseException as exc:  # välitetään pääsäikeeseen
             failures.append(exc)

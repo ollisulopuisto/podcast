@@ -447,6 +447,90 @@ def test_run_retries_on_connection_lost_and_succeeds(monkeypatch):
     assert any("yritetään uudelleen" in line for line in logs)
 
 
+def test_run_retries_on_reply_timeout_and_succeeds(monkeypatch):
+    """Ydinasiakkaan 10 sekunnin vastausodotus (käyttäjäraportti 2026-11-18):
+    yksi hidas vastaus Googlen päästä ei saa lopettaa ajoa - sama
+    uudelleenyritys kuin yhteyskatkolla."""
+    import io
+
+    attempts = 0
+
+    class SlowKernelProcess:
+        def __init__(self, cmd, **kwargs):
+            nonlocal attempts
+            attempts += 1
+            self.stdin = io.StringIO()
+            if attempts == 1:
+                self.stdout = ["TimeoutError: Timeout waiting for reply\n"]
+                self._code = 1
+            else:
+                self.stdout = ["Success\n"]
+                self._code = 0
+
+        def wait(self):
+            return self._code
+
+    monkeypatch.setattr(subprocess, "Popen", SlowKernelProcess)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    logs = []
+    code = driver.run(
+        [["colab", "exec", "-s", "whisper", "ls /content"]], logs.append
+    )
+    assert code == 0
+    assert attempts == 2
+    assert any("yritetään uudelleen" in line for line in logs)
+
+
+def test_only_exec_commands_get_the_raised_reply_timeout(monkeypatch):
+    """Korotettu REQUEST_TIMEOUT koskee vain vastauksia odottavia
+    exec-komentoja: istunnon hallinta ja muut komennot pitävät
+    ydinasiakkaan 10 sekunnin oletuksen, jotta jumiutunut käynnistys tai
+    HTTP-pyyntö ei odota kahta minuuttia (Devin-arvio 2026-11-18)."""
+    import io
+
+    envs = []
+
+    class OkProcess:
+        def __init__(self, cmd, **kwargs):
+            envs.append(kwargs["env"])
+            self.stdin = io.StringIO()
+            self.stdout = ["ok\n"]
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", OkProcess)
+    logs = []
+    driver.run(
+        [["colab", "exec", "-s", "whisper", "ls /content"], ["colab", "ls"]],
+        logs.append,
+    )
+    assert envs[0]["REQUEST_TIMEOUT"] == "120"
+    assert "REQUEST_TIMEOUT" not in envs[1]
+
+
+def test_run_reports_actionable_hint_on_persistent_reply_timeout(monkeypatch):
+    import io
+
+    class SlowKernelProcess:
+        def __init__(self, cmd, **kwargs):
+            self.stdin = io.StringIO()
+            self.stdout = ["TimeoutError: Timeout waiting for reply\n"]
+
+        def wait(self):
+            return 1
+
+    monkeypatch.setattr(subprocess, "Popen", SlowKernelProcess)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    logs = []
+    code = driver.run(
+        [["colab", "exec", "-s", "whisper", "ls /content"]], logs.append
+    )
+    assert code != 0
+    assert any("Timeout waiting for reply" in line for line in logs)
+    assert any("colab stop -s whisper" in line for line in logs)
+
+
 def test_run_reports_actionable_hint_on_persistent_connection_lost(monkeypatch):
     import io
 
@@ -952,7 +1036,7 @@ def test_a_large_compressed_flac_uses_chunked_upload(monkeypatch, tmp_path: Path
     chunked = []
     commands = []
 
-    def upload_in_chunks(session, source, remote, log, timeout=None, on_bytes=None):
+    def upload_in_chunks(session, source, remote, log, timeout=None, on_bytes=None, **_):
         chunked.append((session, Path(source).suffix, remote))
         return 0
 
@@ -1240,3 +1324,51 @@ def test_cache_identity_rehashes_each_rapid_rewrite(tmp_path):
         keys.append(driver.cache_path(source))
     assert len(set(keys[:3])) == 3
     assert keys[0] == keys[3]
+
+
+def test_run_omits_command_echoes_unless_verbose(monkeypatch):
+    """Hiljainen oletus: komentojen kaiut eivät kuulu tulosteeseen (omistaja
+    20.11), virheet ja ohjelman oma tuloste kuuluvat."""
+    import io
+
+    class FakeProcess:
+        def __init__(self, cmd, stdin=None, **kwargs):
+            self.stdin = io.StringIO()
+            self.stdout = ["Valmis\n"]
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    plan = [["colab", "exec", "-s", "sess", "mkdir -p /content/input"]]
+
+    quiet: list[str] = []
+    assert driver.run(plan, quiet.append, verbose=False) == 0
+    assert quiet == ["Valmis"]
+
+    loud: list[str] = []
+    assert driver.run(plan, loud.append) == 0
+    assert loud[0] == "colab exec -s sess 'mkdir -p /content/input'"
+
+
+def test_quiet_run_does_not_echo_the_cache_list_command(monkeypatch):
+    """Devin #259: myös uusittua istuntoa käyttävä ajo kunnioittaa hiljaista
+    oletusta: cache-list -kyselyn komentoechon tulee olla pois päältä."""
+    import io
+
+    class FakeProcess:
+        def __init__(self, cmd, stdin=None, **kwargs):
+            self.stdin = io.StringIO()
+            self.stdout = ["/content/cache/x.flac\n"]
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    quiet: list[str] = []
+    assert driver.run([["cache-list", "sess"]], quiet.append, verbose=False) == 0
+    assert quiet == ["/content/cache/x.flac"]
+
+    loud: list[str] = []
+    assert driver.run([["cache-list", "sess"]], loud.append, verbose=True) == 0
+    assert loud[0].startswith("colab exec -s sess ")

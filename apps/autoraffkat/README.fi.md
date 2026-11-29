@@ -10,6 +10,21 @@ FCPXML ulos, jossa kuva vaihtuu sen mukaan kuka puhuu. Tavallinen työnkulku
 kirjoittaa muokattavan Final Cut -aikajanan; **Renderöi video** tekee lisäksi
 MP4:n samasta leikkauksesta avaamatta Final Cutia.
 
+Final Cut on valinnainen myös ennen leikkausta: **Tuo media** synkkaa erilliset
+mikrofonitallenteet kameroihin äänen perusteella ja kirjoittaa
+lähdeprojektin itse, ja ohjelman alku- ja loppupisteet merkitään suoraan
+esikatselun aikajanalta. Kamerat ja mikit ovat usein eri hakemistoissa:
+**Tuo media** -napin uusi painallus lisää poimitut tiedostot auki olevaan
+valintaan eikä korvaa sitä, ja paneelin **Sulje** aloittaa alusta.
+Paketin alku, loppu, tekstit ja musiikkipohjat valitaan järjestelmän
+tiedostoikkunalla. **Generoitu teksti** -kortit renderöi Tekstitys
+(`render-alpha`): autoraffkat etsii sen PATHista, kansioista
+`/Applications/Tekstitys.app` ja `~/Applications` tai polusta
+`AUTORAFFKAT_TEKSTITYS`, ja paneeli kertoo jos sitä ei löydy. Muuttuja nimeää ohjelman, jonka autoraffkat ajaa, joten aseta se vain Tekstitys-CLI:hin, johon luotat.
+Synkkapaneeli piirtää aikajanan siitä, miten kukin äänitiedosto asettuu
+valittuun kameraan nähden, joten arvioidut siirrot ja tarkistusta kaipaavat
+tiedostot näkyvät ennen tuontia.
+
 ![Aiempi käyttöliittymänäkymä: vanha raitojen asettelutapa, esikatselupalkki ja leikkauslista.](screenshot.png)
 
 *Kuvassa on aiempi raitojen asetustapa. Nykyisessä näkymässä puhujat
@@ -30,6 +45,25 @@ kulmat, leikkaukset ja dialogiroolit ovat valmiina jatkoeditointia varten.*
   uudestaan ja piirtää esikatselun ilman että mitään kirjoitetaan levylle.
 * **Final Cut Prosta ulos ja takaisin.** Monikameralähteestä tulee
   monikameraleikkaus; kulmat, roolit ja synkka säilyvät.
+
+
+## Trailerin asettelut
+
+Traileritila vie yhden trailerin muokattavaksi 1080×1920-aikajanaksi Final Cutiin.
+**Laaja + oma kuva** tekee 1080×608-paneelin ylös tai alas ja jättää omalle
+videolle 1080×1312-tilan. **50 / 50** säilyttää nykyiset 1080×960-puolikkaat.
+Uusi vierailu alkaa laajasta; selain muistaa asetteluvalinnan.
+Koko ruudun trailer pysyy kahden valinnaisen, äänettömän paneelikaistan alla.
+**Vain koko ruutu** poistaa molemmat paneelit käytöstä. Lisää oma video,
+tekstitys ja äänen säädöt Final Cutissa. Traileritila ei tuo tai synkkaa
+kommentaaria eikä polta tekstitystä MP4-tiedostoon.
+
+Asettelun vaihtaminen säilyttää palat ja käsin tehdyt kehykset. Ylös/alas
+valitsee palan, vasen/oikea kehystää koko ruudun ja Option+vasen/oikea
+paneelin. M yhdistää edelliseen. Esikatselu ja FCPXML käyttävät samaa
+asettelua. Rajapintakutsu ilman `layout`-valintaa tuottaa edelleen puolikkaat;
+`layout: "wide"` valitsee uuden laajan paneelin.
+
 
 ## Käyttö
 

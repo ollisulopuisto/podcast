@@ -6,6 +6,20 @@ whoever is talking. The cut is decided from the microphone tracks. The normal
 workflow writes an editable Final Cut timeline; **Render video** also renders
 an MP4 of that edit without opening Final Cut Pro.
 
+Final Cut is optional for everything before the cut, too: **Import media**
+syncs separate microphone recordings to the cameras by their audio and writes
+the source project itself, and the programme's in and out points are set
+straight on the preview timeline. Cameras and microphones often sit in
+different folders: pressing **Import media** again adds the new picks to the
+open selection instead of replacing it, and the panel's **Close** starts
+over. The package panel's intro, outro, credits and music beds are picked with
+the system file dialog. **Generated text** cards are rendered by Tekstitys
+(`render-alpha`): autoraffkat finds it on `PATH`, in
+`/Applications/Tekstitys.app` or `~/Applications`, or at the path in
+`AUTORAFFKAT_TEKSTITYS`, and the panel says so when it is missing. The variable names a program that autoraffkat runs, so set it only to a Tekstitys CLI you trust. The sync panel draws a timeline of
+how each audio file lines up with the chosen camera, so the estimated offsets and any file that needs a second
+look are visible before you import.
+
 *[Suomenkielinen README](README.fi.md) · [Design notes](DESIGN.md) · [Roadmap](ROADMAP.md)*
 
 ![Earlier interface screenshot showing the previous track setup layout, with the preview bar and cut list below.](screenshot.png)
@@ -29,6 +43,25 @@ angles, cuts and dialogue roles in place.*
   episode and redraws the preview without writing a file.
 * **Final Cut Pro all the way out.** A multicam source produces a multicam
   timeline; angles, roles and sync survive the round trip.
+
+
+## Trailer layouts
+
+Trailer mode keeps a single trailer as an editable 1080×1920 Final Cut timeline.
+Choose **Wide + your video** for a 1080×608 strip above or below the space for
+your own video (1080×1312), or **50 / 50** for the existing 1080×960 halves.
+New visits start wide; the layout choice is remembered in this browser.
+The full-height trailer remains underneath both optional, video-only panel
+lanes. **Full frame only** disables both panel lanes. Add your own video,
+subtitles and audio adjustments in Final Cut; this mode does not import or
+sync commentary or burn subtitles into an MP4.
+
+Changing the layout does not discard the cuts or manual framing. Up/Down
+select a piece, Left/Right adjust the full-frame crop, Option+Left/Right
+adjust the panel crop, and M merges with the previous piece. The same layout
+is used in the preview and FCPXML export. API callers that omit `layout`
+still get the legacy halves; use `layout: "wide"` for the new strip.
+
 
 ## Usage
 

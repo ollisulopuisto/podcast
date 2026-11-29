@@ -66,9 +66,13 @@ caching. This happened once already.
 
 ## A shortcut is a row in `SHORTCUTS`, or it does not exist
 
-Every key the interface reacts to is one entry in `SHORTCUTS` in `app.js`:
+Every key the interface reacts to is one entry in `SHORTCUTS` in `app.js`
+(or `TRAILER_SHORTCUTS` in `trailer.js` on the trailer page):
 its combinations, where it works (`page`, `sheet`, `card`), the control it
-belongs to and its translated label. The window's key handler, the `<kbd>`
+belongs to and its translated label. The matching machinery (`matchesCombo`,
+`isTypingTarget`, `findShortcutIn`, `shortcutKeyIn`, `comboText`, `ariaKeys`)
+lives in `shortcuts.js`, shared by both pages. The window's key handler, the
+`<kbd>`
 hints and tooltips on the buttons, `aria-keyshortcuts` and the `?` cheat
 sheet are all generated from that list, so a key cannot ship undocumented and
 a documented key cannot quietly stop working. `test_shortcuts.py` presses
@@ -78,7 +82,8 @@ anything that reacts without a row; it also fails on a `keydown` listener
 that does not go through `shortcutKey`. Adding a shortcut is adding a row and
 two translations.
 
-`mod` is ⌘ on a Mac and Ctrl elsewhere, for display only: the handler accepts
-either on every platform, as it always did. A key without a modifier never
+`mod` requires Command on Mac; physical Control belongs to the focused field.
+Elsewhere the existing Control/Command compatibility stays. Undo/redo in text
+fields remains native, not project history. A key without a modifier never
 fires while the user types in a text field, a select or an editable element
 (`isTypingTarget`) — `?` in a speaker's name is a letter.

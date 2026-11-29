@@ -28,6 +28,61 @@ _current: ContextVar[str] = ContextVar("language", default=DEFAULT)
 
 # Avain -> kieli -> teksti. Nimeäminen: moduuli.asia.
 CATALOG: dict[str, dict[str, str]] = {
+    "export.package_bed_unmatched": {
+        "fi": "Musiikkipohjan tasoa ei soviteta puheeseen, koska "
+        "äänenkäsittely on pois päältä — pohja soi alkuperäisellä "
+        "voimakkuudella.",
+        "en": "The music bed level is not matched to speech because audio "
+        "processing is off - the bed plays at its original level.",
+    },
+    "media.inspect_first": {
+        "fi": "Tarkista mediatiedostot ensin.",
+        "en": "Inspect the media files first.",
+    },
+    "media.not_readable": {
+        "fi": "Mediatiedostoa ei voi lukea: {error}",
+        "en": "Media file not readable: {error}",
+    },
+    "media.needs_estimate": {
+        "fi": "Aja synkkausarvio ensin.",
+        "en": "Run the sync estimate first.",
+    },
+    "media.sync_busy": {
+        "fi": "Toinen synkka-arvio on vielä käynnissä. Odota sen valmistumista.",
+        "en": "A different sync estimate is still running. Wait for it to finish.",
+    },
+    "media.invalid_sync_window": {
+        "fi": "Virheellinen synkkausikkuna.",
+        "en": "Invalid sync window.",
+    },
+    "media.invalid_preview_kind": {
+        "fi": "Tuntematon esikatselun laji.",
+        "en": "Invalid preview kind.",
+    },
+    "media.choose_track": {
+        "fi": "Valitse esikatseltava raita.",
+        "en": "Choose which track to preview.",
+    },
+    "media.choose_reference": {
+        "fi": "Valitse kamera, jossa on viiteääni.",
+        "en": "Choose a camera with reference audio.",
+    },
+    "media.invalid_preview_key": {
+        "fi": "Virheellinen esikatseluavain.",
+        "en": "Invalid preview key.",
+    },
+    "media.preview_failed": {
+        "fi": "Esikatselun renderöinti epäonnistui: {error}",
+        "en": "Preview render failed: {error}",
+    },
+    "media.invalid_preview_name": {
+        "fi": "Virheellinen esikatselun nimi.",
+        "en": "Invalid preview name.",
+    },
+    "media.preview_not_found": {
+        "fi": "Esikatselua ei löydy.",
+        "en": "Preview not found.",
+    },
     "read.no_project": {
         "fi": "XML:stä ei löytynyt projektia eikä synkronoitua klippiä. "
         "Vie Final Cutista joko synkkaklippi tai projekti.",
@@ -124,6 +179,50 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "The wide shot and the microphones share no common time. "
         "Check the roles and the sync in the source XML.",
     },
+    "trailer.plan_failed": {
+        "fi": "Videon käsittely epäonnistui.",
+        "en": "Processing the video failed.",
+    },
+    "trailer.err.no_picture": {
+        "fi": "{name}: ei kuvaa tai kestoa.",
+        "en": "{name}: no picture or duration.",
+    },
+    "trailer.err.scenes": {
+        "fi": "{name}: kohtausmittaus epäonnistui.",
+        "en": "{name}: scene measurement failed.",
+    },
+    "trailer.err.scene_pairs": {
+        "fi": "{name}: {times} aikaleimaa, {scores} pistettä.",
+        "en": "{name}: {times} timestamps but {scores} scores.",
+    },
+    "trailer.err.decode": {
+        "fi": "{name}: ruutujen purku epäonnistui.",
+        "en": "{name}: frame extraction failed.",
+    },
+    "trailer.err.stamps": {
+        "fi": "{name}: {frames} ruutua, {stamps} aikaleimaa.",
+        "en": "{name}: {frames} frames but {stamps} timestamps.",
+    },
+    "trailer.err.dialect": {
+        "fi": "Tuntematon vientimuoto: {value}.",
+        "en": "Unknown export format: {value}.",
+    },
+    "trailer.err.lane": {
+        "fi": "Tuntematon kaista: {value}.",
+        "en": "Unknown lane: {value}.",
+    },
+    "trailer.err.pieces": {
+        "fi": "Palalista on tyhjä tai kohteen paikkoja on eri määrä kuin paloja.",
+        "en": "The piece list is empty or has a different count than the subject positions.",
+    },
+    "trailer.err.no_size": {
+        "fi": "{name}: kuvan kokoa ei tiedetä.",
+        "en": "{name}: the picture size is unknown.",
+    },
+    "trailer.err.no_cell": {
+        "fi": "Yksikään pala ei ole vähintään ruudun mittainen.",
+        "en": "No piece is at least one frame long.",
+    },
     "write.empty_cut": {
         "fi": "Leikkauslista on tyhjä.",
         "en": "The cut list is empty.",
@@ -177,6 +276,22 @@ CATALOG: dict[str, dict[str, str]] = {
         "vientiin ei kirjoitettu yhtään vaimennuskäyrää.",
         "en": "Ducking is on, but no microphone matched a mask: no ducking "
         "envelope was written into the export.",
+    },
+    "export.package_missing": {
+        "fi": "Paketin tiedostoa ei löydy: {name}. Korttia tai pohjaa ei kirjoitettu vientiin.",
+        "en": "The package file is missing: {name}. The card or bed was not written into the export.",
+    },
+    "export.package_generated_unavailable": {
+        "fi": "Generoidut tekstit vaativat Tekstityksen alfa-viennin, jota ei ole asennettu: kortit jätettiin pois.",
+        "en": "Generated titles need Tekstitys' alpha export, which is not installed: the cards were left out.",
+    },
+    "export.package_generated_failed": {
+        "fi": "Generoidun kortin ajo epäonnistui: {error}. Kortti jätettiin pois.",
+        "en": "Rendering the generated card failed: {error}. The card was left out.",
+    },
+    "export.package_loudness": {
+        "fi": "Pohjan äänekkyyttä ei saatu mitattua: {name}. Tasonsovitusta ei tehty.",
+        "en": "The bed's loudness could not be measured: {name}. No level fit was applied.",
     },
     "export.silence_none": {
         "fi": "Hiljaisuuspassi on päällä, mutta sisäisiä riittävän pitkiä taukoja ei löytynyt.",
@@ -239,6 +354,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "Vienti tehtiin ilman niitä — aja mittaus ja vie uudestaan.",
         "en": "Reaction shots are on but no close-up has been measured. The "
         "export was made without them — run the measurement and export again.",
+    },
+    "export.motion_unmeasured": {
+        "fi": "Leikkaus liikkeeseen on päällä mutta liikettä ei ole mitattu. "
+        "Vienti tehtiin alkuperäisillä leikkauksilla — aja mittaus ja vie "
+        "uudestaan.",
+        "en": "Cut on movement is on but no movement has been measured. The "
+        "export was made with the original cuts — run the measurement and "
+        "export again.",
     },
     "video.no_candidates": {
         "fi": "Reaktiokuvat ovat päällä ja lähikuvat mitattu, mutta yksikään "
@@ -403,6 +526,36 @@ CATALOG: dict[str, dict[str, str]] = {
               "In Final Cut: select the cameras and mics, «New Multicam "
               "Clip» — not «Synchronize Clips», which only makes attached "
               "lanes.",
+    },
+    "export.bad_dialect": {
+        "fi": "Tuntematon vientikohde. Sallitut: fcp, resolve.",
+        "en": "Unknown export destination. Allowed: fcp, resolve.",
+    },
+    "export.resolve_multicam": {
+        "fi": "Resolve-vienti ei vielä tue monikameralähdettä. Vie Final Cutille "
+              "tai käytä «Synkronoi klipit» -lähdettä.",
+        "en": "Resolve export does not support a multicam source yet. Export "
+              "for Final Cut, or use a «Synchronize Clips» source.",
+    },
+    "trailer.no_file": {
+        "fi": "Valitse videotiedosto.",
+        "en": "Choose a video file.",
+    },
+    "trailer.bad_number": {
+        "fi": "Arvo «{name}» ei kelpaa.",
+        "en": "The value “{name}” is not valid.",
+    },
+    "trailer.bad_choice": {
+        "fi": "Tuntematon kaista tai vientikohde.",
+        "en": "Unknown lane or export destination.",
+    },
+    "trailer.bad_pieces": {
+        "fi": "Palat eivät kelpaa: tyhjä lista, liian monta tai loppu ennen alkua.",
+        "en": "The pieces are not valid: empty, too many, or an end before its start.",
+    },
+    "trailer.too_many_exports": {
+        "fi": "Samalle trailerille on jo sata vientiä. Poista vanhoja.",
+        "en": "There are already a hundred exports for this trailer. Delete old ones.",
     },
     "audio.program_short": {
         "fi": "Masterointi jäi tavoitteesta: tavoite {target} LUFS, tulos {got}.",

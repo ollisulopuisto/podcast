@@ -99,6 +99,37 @@ def test_every_shortcut_appears_in_the_sheet_in_both_languages(run):
 
 
 @needs_node
+def test_window_shortcuts_are_documented_but_never_dispatched(run):
+    """⌘M pienentää ja ⌘W sulkee ikkunan — AppKit hoitaa, sivu ei.
+
+    Ikkunavalikon kiihdytysnäppäimet ovat natiivin valikon, joten sivun
+    näppäinkäsittelijä ei saa syödä niitä: scope jää tyhjäksi. Ne ovat
+    rekisterissä vain, jotta ohjeikkuna voi kertoa niistä.
+    """
+    rows = {s["id"]: s for s in run["registry"]}
+    assert {"windowMinimize", "windowClose"} <= set(rows), list(rows)
+    assert rows["windowMinimize"]["combos"] == [{"key": "m", "mod": True}]
+    assert rows["windowClose"]["combos"] == [{"key": "w", "mod": True}]
+    assert rows["windowMinimize"]["scope"] == []
+    assert rows["windowClose"]["scope"] == []
+
+
+@needs_node
+def test_window_shortcuts_match_the_appkit_bindings(run):
+    """Rekisterin rivit vastaavat OS_WINDOW_ACTIONS -sidoksia.
+
+    Muuten ohje kertoo näppäimestä joka ei tee mitään, tai AppKit
+    kaappaa näppäimen jota ohje ei tunne.
+    """
+    from autoraffkat.native_menu import OS_WINDOW_ACTIONS
+
+    rows = {s["id"]: s for s in run["registry"]}
+    native = {key for _, key in OS_WINDOW_ACTIONS.values()}
+    assert rows["windowMinimize"]["combos"][0]["key"] in native
+    assert rows["windowClose"]["combos"][0]["key"] in native
+
+
+@needs_node
 def test_every_shortcut_label_has_a_translation_in_both_languages(run):
     """(i) Uusi näppäin ilman käännöstä näkyisi ruudulla avaimena."""
     fi, en = set(run["strings"]["fi"]), set(run["strings"]["en"])
@@ -136,7 +167,8 @@ def test_the_handler_reacts_only_to_registered_keys(run):
         ]
         assert not stray, (where, stray)
     keys = {(r["key"], tuple(r["mods"])) for r in battery["page"]}
-    assert ("e", ("metaKey",)) in keys and ("o", ("ctrlKey",)) in keys
+    assert ("e", ("metaKey",)) in keys
+    assert (("o", ("ctrlKey",)) in keys) == (run["platform"] != "mac")
     assert ("?", ()) in keys and ("?", ("shiftKey",)) in keys
 
 
@@ -150,6 +182,19 @@ def test_every_keydown_listener_goes_through_the_registry():
     assert "window.addEventListener('keydown', (e) => onShortcutKey(e));" in app
     assert "card.addEventListener('keydown'" not in app
     assert "if (event.key === 'Enter') add();" in app
+    # Myös trailer-sivun näppäimet menevät jaetun rekisterin kautta.
+    trailer = (STATIC / "trailer.js").read_text(encoding="utf-8")
+    assert "shortcutKeyIn(TRAILER_SHORTCUTS" in trailer
+
+
+def test_the_shared_shortcut_machinery_loads_before_both_pages_and_is_versioned():
+    """shortcuts.js ennen app.js:ää ja trailer.js:ää, ja muokkausaikaversiona."""
+    index = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert index.index("/static/shortcuts.js") < index.index("/static/app.js")
+    trailer = (STATIC / "trailer.html").read_text(encoding="utf-8")
+    assert trailer.index("/static/shortcuts.js") < trailer.index("/static/trailer.js")
+    server = (STATIC.parent / "app.py").read_text(encoding="utf-8")
+    assert '"shortcuts.js"' in server
 
 
 @needs_node
@@ -244,8 +289,8 @@ def test_the_modifier_is_cmd_on_a_mac_and_ctrl_elsewhere(mac, other):
         assert "⌘E" in mac["sheet"][lang]["rows"]["export"]
         assert "Ctrl+E" in other["sheet"][lang]["rows"]["export"]
         assert "⌘" not in other["sheet"][lang]["text"]
-    # Ruudunlukijalle kumpikin, koska kumpikin toimii kummassakin.
-    assert mac["hints"]["en"]["export"]["aria"] == "Meta+E Control+E"
+    # Macissa ruudunlukijalle vain Command.
+    assert mac["hints"]["en"]["export"]["aria"] == "Meta+E"
     assert other["hints"]["en"]["export"]["aria"] == "Meta+E Control+E"
 
 
@@ -254,6 +299,27 @@ def test_the_old_shortcuts_still_work(run):
     """⌘E ja Ctrl+O tekevät saman kuin ennen, myös tekstikentästä."""
     sc = run["scenarios"]
     assert sc["cmdE"] == {"exports": 1, "prevented": True}
-    assert sc["ctrlShiftE"] == 2, "vaihto+Ctrl+E vei ennenkin"
-    assert sc["ctrlOFromField"] == {"opens": 1, "prevented": True}
+    mac = run["platform"] == "mac"
+    assert sc["ctrlShiftE"] == (1 if mac else 2)
+    assert sc["ctrlOFromField"] == {"opens": 0 if mac else 1, "prevented": not mac}
     assert sc["cmdEFromSheet"] == {"exports": 1, "closed": True}
+
+
+@needs_node
+def test_shift_tells_apart_the_command_pairs(run):
+    """⌘R lataa uudestaan ja ⇧⌘R renderöi; ⌘Z kumoaa ja ⇧⌘Z tekee uudelleen."""
+    pairs = run["scenarios"]["shiftPairs"]
+    assert pairs["cmdR"] == ["reload"]
+    assert pairs["cmdShiftR"] == ["render"]
+    assert pairs["cmdZ"] == ["undo"]
+    assert pairs["cmdShiftZ"] == ["redo"]
+
+
+@needs_node
+def test_mac_control_and_focused_text_history():
+    """Macissa Control ja tekstin kumoaminen eivät aja projektikomentoja."""
+    done = subprocess.run(
+        ["node", str(HARNESS.with_name("ui_mac_shortcut_ownership.js"))],
+        capture_output=True, text=True, encoding="utf-8", timeout=20,
+    )
+    assert done.returncode == 0, done.stderr or done.stdout

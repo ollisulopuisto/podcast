@@ -117,14 +117,19 @@ def window_of(src_w: int, src_h: int, frame_w: int, frame_h: int,
     return x / k, y / k, frame_w / k, frame_h / k
 
 
+def panel_anchor(panel: Panel, project_w: int = PROJECT_W,
+                 project_h: int = PROJECT_H) -> tuple[float, float]:
+    """Paneelin keskipiste ``adjust-transform``-sijaintina (% projektin
+    korkeudesta, y ylöspäin) — yhdistelmäklipin ulkoinen paikka."""
+    unit = project_h / 100.0
+    cx, cy = panel.centre
+    return (cx - project_w / 2) / unit, (project_h / 2 - cy) / unit
+
+
 @dataclass(frozen=True)
 class FcpPanel:
-    """Paneelin Final Cut -muoto: rajaus prosentteina, skaala ja sijainti."""
+    """Paneelin Final Cut -muoto: tasainen skaala ja sijainti, ei rajausta."""
 
-    left: float
-    right: float
-    top: float
-    bottom: float
     scale: float
     pos_x: float
     pos_y: float
@@ -132,35 +137,30 @@ class FcpPanel:
 
 def fcp_panel(panel: Panel, window: tuple[float, float, float, float],
               src_w: int, src_h: int, project_w: int = PROJECT_W,
-              project_h: int = PROJECT_H) -> FcpPanel:
-    """Ikkuna → ``adjust-crop`` + ``adjust-transform`` (konformi ``none``).
+              project_h: int = PROJECT_H, zoom: float = 1.0) -> FcpPanel:
+    """Ikkuna → ``adjust-transform`` (konformi ``none``), EI ``adjust-crop``ia.
 
-    Lähde on natiivikokoinen, joten skaala on paneelin leveys jaettuna
-    ikkunan leveydellä. Final Cut skaalaa klipin keskipisteen ympäri ja
-    rajaus jättää jäljelle olevan osan paikalleen, joten ikkunan keskipiste
-    päätyy keskipisteestä ``skaala × (ikkunan keskipiste − lähteen keskipiste)``
-    päähän; sijainti on paneelin keskipisteen ja sen erotus. Prosentit ovat
-    projektin korkeudesta kuten Final Cutin oma sijainti.
+    Final Cut skaalaa rajatun alueen akselikohtaisesti TÄYTTÄMÄÄN
+    muunnetun kehyksen (varmistettu 2026-11-19 diagnostiikkaprojektilla),
+    joten ``adjust-crop`` ei käy ikkunointiin: ikkuna tulisi käytetyksi
+    kahdesti. Ilman rajausta alue on koko lähde, skaala pysyy tasaiseksi
+    ja sijainti keskittää ikkunan paneeliin. Kehys on lähde × skaala,
+    asetettuna projektin keskelle + sijainti; projektin reunoilla
+    yli menevä osa leikkautuu pois. Tämän varmisti myös käyttäjän
+    manuaalinen korjaus (2026-11-19: 37 klippiä, rajaus poistettu,
+    tasainen skaala, sijainti 0/±25).
 
-    **Oletus, ei vielä tuotu Final Cutiin:** rajauksen yksikkö (prosentti
-    leveydestä vasemmalle ja oikealle, korkeudesta ylös ja alas) ja se, että
-    skaalaus pyörii rajaamattoman klipin keskipisteen ympäri. Symmetrinen
-    rajaus keskellä ei riipu jälkimmäisestä.
+    Skaala on paneelin peittävä tasainen skaala ``max(w/src_w, h/src_h)``
+    kerrottuna ``zoom``illa. ``zoom`` > 1 kiristää näkyvää ikkunaa.
+
+    **Sijainnin yksikkö** on prosenttia projektin korkeudesta, y ylöspäin.
     """
     wx, wy, ww, wh = window
-    scale = panel.w / ww
-    off_x = wx + ww / 2 - src_w / 2
-    off_y = wy + wh / 2 - src_h / 2
+    s = max(panel.w / src_w, panel.h / src_h) * zoom
     cx, cy = panel.centre
-    dest_x = cx - project_w / 2
-    dest_y = project_h / 2 - cy
     unit = project_h / 100.0
     return FcpPanel(
-        left=wx / src_w * 100,
-        right=(src_w - wx - ww) / src_w * 100,
-        top=wy / src_h * 100,
-        bottom=(src_h - wy - wh) / src_h * 100,
-        scale=scale,
-        pos_x=(dest_x - scale * off_x) / unit,
-        pos_y=(dest_y + scale * off_y) / unit,
+        scale=s,
+        pos_x=(cx - project_w / 2 - (wx + ww / 2 - src_w / 2) * s) / unit,
+        pos_y=(project_h / 2 - cy + (wy + wh / 2 - src_h / 2) * s) / unit,
     )

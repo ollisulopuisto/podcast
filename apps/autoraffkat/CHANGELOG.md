@@ -7,6 +7,91 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.11.28.1] - 2026-11-28
+
+### Fixed
+- Release version includes the shared DMG detach-device fix (#277). No additional runtime changes in this version bump.
+- Julkaisuversio sisältää yhteisen DMG-levykuvan irrotuskorjauksen (#277). Versionosto ei muuta sovelluksen toimintaa.
+
+## [2026.11.27.1] - 2026-11-27
+
+### Changed
+- Release version for the already merged large-timeline FCPXML reader speedup (#268). No additional behavior changes in this version bump.
+- Julkaisuversio jo yhdistetylle suurten FCPXML-aikajanojen lukunopeuden parannukselle (#268). Versionosto ei muuta toimintaa.
+
+## [2026.11.25.1] - 2026-11-25
+
+### Fixed
+- Mac commands require Command, leaving physical Control-E/O to text editing.
+  Command-Z and Shift-Command-Z use text history while typing and project
+  history elsewhere. Existing Command actions stay assigned.
+- Macin komennot vaativat Commandin, joten Control-E/O jäävät tekstikentälle.
+  Command-Z ja Shift-Command-Z käyttävät kirjoitettaessa tekstihistoriaa,
+  muualla projektihistoriaa. Nykyiset Command-komennot säilyvät.
+
+## [2026.11.20.2] - 2026-11-20
+
+### Added
+- Trailer layout: a 1080×608 wide strip above or below a 1080×1312 area for
+  your own video, alongside unchanged 50/50. Layout selection, preview and
+  FCPXML agree; the browser remembers the choice. Commentary, subtitles and
+  audio adjustments remain Final Cut work.
+- Trailerin asettelu: 1080×608-laajapaneeli ylös tai alas ja 1080×1312-tila
+  omalle videolle, nykyisen 50/50-jaon rinnalle. Selain muistaa valinnan;
+  esikatselu ja FCPXML vastaavat sitä. Oma video, tekstitys ja äänen säädöt
+  tehdään edelleen Final Cutissa.
+
+
+### Added
+- Package panel: intro, outro and credits files and the music beds are
+  chosen with the system file dialog instead of typed paths. The field shows
+  the chosen path and cannot be typed into; Choose and Clear sit beside it.
+- Package panel: *Generated text* now tells you when Tekstitys is missing
+  (a note under the card and a tag on the option) instead of dropping the
+  card silently at export.
+- Sync panel timeline: the media sync panel draws every audio file as a bar
+  against the chosen camera, so the estimated offsets (right = later, left =
+  earlier) can be read at a glance, with a status label per file (good,
+  check, not estimated, not found, manual) and a scale. Bars follow manual
+  offset edits.
+- Export for DaVinci Resolve: the export request accepts `dialect: "resolve"`
+  and writes a flattened FCPXML 1.9 (assets use `src`, no `media-rep`), which
+  Resolve 17 can import. The toolbar has a Final Cut Pro / DaVinci Resolve
+  choice, remembered per project. Not verified against a real Resolve.
+- Cut on movement: an optional setting that snaps each cut to the nearest
+  measured moment of movement in the outgoing angle, so the picture change
+  lands inside motion instead of a freeze. Off by default; measured from
+  keyframes, cached on disk like the face measurement.
+- Media sync search window: automatic mode (starts at ±5 min, expands to
+  the full recording when the match is weak) plus manual presets of
+  ±5 min, ±30 min, ±2 h and full range.
+- Listen-before-import: render a short preview clip from the sync review -
+  a 10 s moment where everyone is talking, or a 5 s clip per microphone -
+  adjust the offset, listen again, and import when it sounds right.
+
+### Fixed
+- Generated text found no Tekstitys on a normal install: the installed app
+  only ships `Tekstitys.app/Contents/MacOS/TekstitysCLI`, which is not on
+  `PATH`. autoraffkat now looks at `AUTORAFFKAT_TEKSTITYS`, `PATH`, then
+  `/Applications` and `~/Applications` (needs a Tekstitys with `render-alpha`).
+
+### Performance
+- Sync offset estimation is much faster: scoring is vectorized, so a
+  full-range search over two-hour recordings takes about a tenth of a
+  second instead of several seconds.
+
+## [2026.11.12.1] - 2026-11-12
+
+### Added
+- Job results get a copy-path button for the exported file, with a live-region status for screen readers and a clear message if copying fails.
+- Tabs support roving tabindex and arrow-key navigation.
+
+### Packaging
+- New DMG welcome window (direction A).
+
+### Performance
+- Vectorized run filtering in the shared speechmix masks and reuse of precomputed gates in `duck_envelopes`.
+
 ## [2026.11.10.1] - 2026-11-10
 
 ### Added
