@@ -40,6 +40,20 @@ def main():
 
     class Delegate(NSObject):
         def applicationDidFinishLaunching_(self, _notification):
+            # AppKit swallows exceptions raised here, which looks like a silent hang.
+            try:
+                self.launch()
+            except Exception:
+                import traceback
+                traceback.print_exc()
+                sys.stderr.flush()
+                if '--smoke' in sys.argv:
+                    import os
+                    os._exit(3)
+                raise
+
+        @objc.python_method
+        def launch(self):
             self.language = 'fi' if str(A.NSLocale.preferredLanguages()[0]).startswith('fi') else 'en'
             self.pending_paths = getattr(self, 'pending_paths', [])
             self.watcher = None
@@ -48,6 +62,7 @@ def main():
             self.state_dir = Path.home() / 'Library' / 'Application Support' / APP_NAME
             self.controller = Controller(self.state_dir, on_event=self.event)
             self.log_shown = False
+            self.buttons = {}
             self.window = A.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
                 A.NSMakeRect(0, 0, 920, 620),
                 A.NSWindowStyleMaskTitled | A.NSWindowStyleMaskClosable | A.NSWindowStyleMaskMiniaturizable,
@@ -102,7 +117,6 @@ def main():
             self.status.setLineBreakMode_(A.NSLineBreakByTruncatingTail)
             self.status.setFrame_(A.NSMakeRect(90, 154, 690, 20))
             view.addSubview_(self.status)
-            self.buttons = {}
             for ident, symbol, x, y, w in [('add', 'plus', 46, 206, 40), ('cancel', 'xmark', 808, 176, 40),
                                             ('start', 'play.fill', 760, 36, 114)]:
                 button = A.NSButton.buttonWithTitle_target_action_(
