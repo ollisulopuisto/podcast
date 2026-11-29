@@ -260,7 +260,7 @@ wheels = [
 
 [[package]]
 name = "automixer"
-version = "2026.11.27.10"
+version = "2026.11.29.1"
 source = { editable = "apps/automixer" }
 dependencies = [
     { name = "mlx", marker = "sys_platform == 'darwin'" },
