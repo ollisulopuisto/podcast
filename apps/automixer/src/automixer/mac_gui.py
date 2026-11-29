@@ -63,6 +63,10 @@ def main():
             self.controller = Controller(self.state_dir, on_event=self.event)
             self.log_shown = False
             self.buttons = {}
+            if '--smoke-dark' in sys.argv:
+                # CI runners stay in light mode; force the same dark appearance the
+                # system would give, to check every dynamic colour resolves.
+                A.NSApp.setAppearance_(A.NSAppearance.appearanceNamed_(A.NSAppearanceNameDarkAqua))
             self.window = A.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
                 A.NSMakeRect(0, 0, 920, 620),
                 A.NSWindowStyleMaskTitled | A.NSWindowStyleMaskClosable | A.NSWindowStyleMaskMiniaturizable,

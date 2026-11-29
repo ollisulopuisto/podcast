@@ -60,7 +60,7 @@ def test_native_failure_opens_log_with_copy(tmp_path):
 def test_native_window_renders_in_system_dark_mode(tmp_path):
     if sys.platform != 'darwin':
         pytest.skip('native AppKit requires macOS')
-    result, screenshot = run_smoke(tmp_path, ['-AppleInterfaceStyle', 'Dark'], '-dark')
+    result, screenshot = run_smoke(tmp_path, ['--smoke-dark'], '-dark')
     assert result.returncode == 0, result.stdout + result.stderr
     assert screenshot.read_bytes().startswith(b'\x89PNG')
 
