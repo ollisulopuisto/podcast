@@ -156,3 +156,120 @@ def test_changing_watched_folder_requires_explicit_new_start(tmp_path):
     c.scan(now=3)
     c.scan(now=5)
     assert [p for p, _ in c.queue.added] == [source]
+
+
+def failing_controller(tmp_path):
+    source = tmp_path / 'one.wav'
+    source.touch()
+    c = desktop_controller.Controller(tmp_path / 'state', queue_factory=Queue)
+    c.add_paths([source])
+    c.start()
+    return c, source
+
+
+def test_failure_log_keeps_progress_lines_and_the_error(tmp_path):
+    c, source = failing_controller(tmp_path)
+    ev = c.queue.event
+    ev({'source': str(source), 'state': 'running', 'target': 'x'})
+    ev({'source': str(source), 'state': 'progress', 'line': '  cleanup (10%)'})
+    ev({'source': str(source), 'state': 'failed', 'error': 'Processing failed (exit 1)'})
+    assert c.last_failure == str(source)
+    text = c.log_text()
+    assert text.splitlines() == ['  cleanup (10%)', 'Failed: Processing failed (exit 1)']
+    report = c.failure_report('1.2')
+    assert report.startswith('Automixer 1.2\nFile: ' + str(source))
+    assert 'Error: Processing failed (exit 1)' in report
+    assert report.endswith(text)
+
+
+def test_new_attempt_clears_the_old_log_and_failure(tmp_path):
+    c, source = failing_controller(tmp_path)
+    ev = c.queue.event
+    ev({'source': str(source), 'state': 'progress', 'line': 'old'})
+    ev({'source': str(source), 'state': 'failed', 'error': 'boom'})
+    ev({'source': str(source), 'state': 'running'})
+    assert c.last_failure is None
+    assert c.log_text(str(source)) == ''
+    assert c.failure_report() == ''
+
+
+def test_log_is_capped(tmp_path):
+    c, source = failing_controller(tmp_path)
+    for i in range(desktop_controller.LOG_LIMIT + 50):
+        c.queue.event({'source': str(source), 'state': 'progress', 'line': str(i)})
+    lines = c.log_text(str(source)).splitlines()
+    assert len(lines) == desktop_controller.LOG_LIMIT
+    assert lines[-1] == str(desktop_controller.LOG_LIMIT + 49)
+
+
+def test_retry_resubmits_only_the_failed_file(tmp_path):
+    c, source = failing_controller(tmp_path)
+    assert c.retry_failed() is None
+    c.queue.event({'source': str(source), 'state': 'failed', 'error': 'boom'})
+    assert c.retry_failed() == 'files'
+    assert [p for p, _ in c.queue.added] == [source, source]
+    assert c.last_failure is None
+    assert c.retry_failed() is None
+
+
+def test_retry_in_folder_mode_rearms_and_asks_for_a_rescan(tmp_path):
+    source = tmp_path / 'one.wav'
+    source.touch()
+    c = desktop_controller.Controller(tmp_path / 'state', queue_factory=Queue)
+    c.add_paths([tmp_path])
+    c.start(mode='folder')
+    c.scan(now=0)
+    c.scan(now=2)
+    c.queue.event({'source': str(source), 'state': 'failed', 'error': 'boom'})
+    assert c.retry_failed() == 'folder'
+    c.scan(now=4)
+    assert [p for p, _ in c.queue.added] == [source, source]
+
+
+def test_log_commands_are_in_the_shared_registry():
+    ids = {c.id: c for c in desktop_controller.COMMANDS}
+    assert {'retry', 'log', 'copylog', 'quit'} <= set(ids)
+    keys = [(c.key) for c in desktop_controller.COMMANDS if c.key]
+    assert len(keys) == len(set(keys))
+    assert ids['quit'].key == 'q'
+
+
+def test_termination_replies_once_after_close():
+    import threading
+    order = []
+    done_evt = threading.Event()
+    def close():
+        order.append('close')
+    def done():
+        order.append('done')
+        done_evt.set()
+    desktop_controller.begin_termination(close, done, grace=5)
+    assert done_evt.wait(2)
+    import time
+    time.sleep(.1)
+    assert order == ['close', 'done']
+
+
+def test_termination_replies_even_if_close_raises():
+    import threading
+    done_evt = threading.Event()
+    def close():
+        raise RuntimeError('boom')
+    desktop_controller.begin_termination(close, done_evt.set, grace=5)
+    assert done_evt.wait(2)
+
+
+def test_termination_replies_after_grace_when_close_hangs():
+    import threading
+    release = threading.Event()
+    calls = []
+    done_evt = threading.Event()
+    def done():
+        calls.append(1)
+        done_evt.set()
+    desktop_controller.begin_termination(lambda: release.wait(10), done, grace=.2)
+    assert done_evt.wait(2)
+    release.set()
+    import time
+    time.sleep(.2)
+    assert calls == [1]

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import threading
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +27,9 @@ COMMANDS = (
     Command('start', 'Process', 'Start', 'Aloita', '\r'),
     Command('cancel', 'Process', 'Cancel', 'Peru', '.'),
     Command('reveal', 'File', 'Reveal Output', 'Näytä tulos Finderissa', 'r'),
+    Command('retry', 'Process', 'Retry', 'Yritä uudelleen', 'R'),
+    Command('log', 'Process', 'Show Log', 'Näytä loki', 'l'),
+    Command('copylog', 'Process', 'Copy Log', 'Kopioi loki', 'C'),
     Command('changes', 'Help', "What's New", 'Uutta tässä versiossa'),
     Command('shortcuts', 'Help', 'Keyboard Shortcuts', 'Pikanäppäimet'),
     Command('quit', 'Automixer', 'Quit Automixer', 'Lopeta Automixer', 'q'),
@@ -54,6 +58,48 @@ def progress_percent(line):
     return None
 
 
+LOG_LIMIT = 2000
+TERMINATE_GRACE = 8.0
+
+
+def begin_termination(close, done, *, grace=TERMINATE_GRACE, spawn=threading.Thread):
+    """Run ``close`` off the UI thread, then call ``done`` exactly once.
+
+    AppKit is waiting for ``done`` (terminate-later). If ``close`` raises or
+    hangs past ``grace`` seconds, ``done`` still runs so Cmd-Q never sticks.
+    """
+    finished = threading.Event()
+    gate = threading.Lock()
+    state = {'called': False}
+
+    def once():
+        with gate:
+            if state['called']:
+                return
+            state['called'] = True
+        done()
+
+    def work():
+        try:
+            close()
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception('Shutdown cleanup failed')
+        finally:
+            finished.set()
+            once()
+
+    def watchdog():
+        if not finished.wait(grace):
+            once()
+
+    worker = spawn(target=work, daemon=True)
+    guard = spawn(target=watchdog, daemon=True)
+    worker.start()
+    guard.start()
+    return worker, guard
+
+
 class Controller:
     """Owns referenced paths; native shell dispatches callbacks to the main thread.
 
@@ -72,6 +118,9 @@ class Controller:
         self._watch = FolderState(Path(state_dir) / 'folder-history.json')
         self._watched_pending = set()
         self._submitted = set()
+        self.logs = {}
+        self.last_failure = None
+        self.last_error = ''
         self.queue = queue_factory(on_event=self._event)
         self._tools_path = Path(state_dir) / 'media-tools-dir'
         try:
@@ -135,9 +184,54 @@ class Controller:
                     raise
             return self._watch.unsettled()
 
+    def _record(self, source, state, event):
+        lines = self.logs.setdefault(source, deque(maxlen=LOG_LIMIT))
+        if state == 'running':
+            lines.clear()
+            if self.last_failure == source:
+                self.last_failure = None
+        elif state == 'progress':
+            lines.append(str(event.get('line', '')))
+        elif state == 'failed':
+            error = str(event.get('error', '')) or 'Processing failed'
+            lines.append('Failed: ' + error)
+            self.last_failure = source
+            self.last_error = error
+        elif state == 'cancelled':
+            lines.append('Cancelled')
+
+    def log_text(self, source=None):
+        with self._lock:
+            source = source or self.last_failure
+            return '\n'.join(self.logs.get(source, ()))
+
+    def failure_report(self, version='unknown'):
+        """Text for the Copy button: enough to file a bug without a screenshot."""
+        with self._lock:
+            if self.last_failure is None:
+                return ''
+            head = [f'Automixer {version}', f'File: {self.last_failure}']
+            if self.last_error:
+                head.append(f'Error: {self.last_error}')
+            return '\n'.join(head) + '\n\n' + self.log_text(self.last_failure)
+
+    def retry_failed(self):
+        """Re-arm the last failed file. Returns 'files', 'folder' or None."""
+        with self._lock:
+            source = self.last_failure
+            if source is None:
+                return None
+            self.last_failure = None
+            self.retry_source(source)
+            if self.watching:
+                return 'folder'
+            self.start(mode='files')
+            return 'files'
+
     def _event(self, event):
         with self._lock:
             source, state = event['source'], event['state']
+            self._record(source, state, event)
             if state == 'done':
                 self.outputs[source] = event['target']
             elif state in {'failed', 'cancelled'}:

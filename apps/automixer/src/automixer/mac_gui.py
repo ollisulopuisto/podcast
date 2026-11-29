@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import json
 import sys
-import threading
 from pathlib import Path
 
+from automixer.appearance import LOG_HEIGHT, bar_rects, resize_for_log
 from automixer.desktop_controller import (
     COMMANDS,
     Controller,
+    begin_termination,
     command_id,
     progress_percent,
     shortcut_text,
@@ -39,12 +40,33 @@ def main():
 
     class Delegate(NSObject):
         def applicationDidFinishLaunching_(self, _notification):
+            # AppKit swallows exceptions raised here, which looks like a silent hang.
+            try:
+                self.launch()
+            except Exception:
+                import traceback
+                traceback.print_exc()
+                sys.stderr.flush()
+                if '--smoke' in sys.argv:
+                    import os
+                    os._exit(3)
+                raise
+
+        @objc.python_method
+        def launch(self):
             self.language = 'fi' if str(A.NSLocale.preferredLanguages()[0]).startswith('fi') else 'en'
             self.pending_paths = getattr(self, 'pending_paths', [])
             self.watcher = None
             self.tool_retries = set()
+            self.currentSource = None
             self.state_dir = Path.home() / 'Library' / 'Application Support' / APP_NAME
             self.controller = Controller(self.state_dir, on_event=self.event)
+            self.log_shown = False
+            self.buttons = {}
+            if '--smoke-dark' in sys.argv:
+                # CI runners stay in light mode; force the same dark appearance the
+                # system would give, to check every dynamic colour resolves.
+                A.NSApp.setAppearance_(A.NSAppearance.appearanceNamed_(A.NSAppearanceNameDarkAqua))
             self.window = A.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
                 A.NSMakeRect(0, 0, 920, 620),
                 A.NSWindowStyleMaskTitled | A.NSWindowStyleMaskClosable | A.NSWindowStyleMaskMiniaturizable,
@@ -53,8 +75,16 @@ def main():
             self.window.setTitle_(APP_NAME)
             self.window.setDelegate_(self)
             self.window.center()
-            view = self.window.contentView()
+            A.NSApp.setApplicationIconImage_(make_icon())
+            root = self.window.contentView()
+            # Controls live in `view`, pinned to the top; the log strip below it
+            # is revealed by growing the window, so nothing moves.
+            view = A.NSView.alloc().initWithFrame_(A.NSMakeRect(0, 0, 920, 620))
+            view.setAutoresizingMask_(A.NSViewMinYMargin)
+            root.addSubview_(view)
+            self.buildLog(root)
             self.tabs = A.NSSegmentedControl.alloc().initWithFrame_(A.NSMakeRect(310, 554, 300, 30))
+            self.tabs.setSegmentStyle_(A.NSSegmentStyleRounded)
             self.tabs.setSegmentCount_(2)
             self.tabs.setLabel_forSegment_(self.text('Files', 'Tiedostot'), 0)
             self.tabs.setLabel_forSegment_(self.text('Folder', 'Kansio'), 1)
@@ -64,6 +94,7 @@ def main():
             view.addSubview_(self.tabs)
             self.drop = DropView.alloc().initWithFrame_(A.NSMakeRect(46, 278, 828, 248))
             self.drop.owner = self
+            self.drop.caption = self.text('Drop audio or video here', 'Pudota ääni tai video tähän')
             self.drop.registerForDraggedTypes_([A.NSPasteboardTypeFileURL])
             view.addSubview_(self.drop)
             self.level = A.NSPopUpButton.alloc().initWithFrame_pullsDown_(A.NSMakeRect(385, 314, 150, 28), False)
@@ -72,6 +103,9 @@ def main():
             self.level.setAction_('levelChanged:')
             view.addSubview_(self.level)
             self.name = A.NSTextField.labelWithString_('')
+            self.name.setFont_(A.NSFont.systemFontOfSize_weight_(15, A.NSFontWeightSemibold))
+            self.name.setTextColor_(A.NSColor.labelColor())
+            self.name.setLineBreakMode_(A.NSLineBreakByTruncatingMiddle)
             self.name.setFrame_(A.NSMakeRect(90, 210, 690, 24))
             view.addSubview_(self.name)
             self.progress = A.NSProgressIndicator.alloc().initWithFrame_(A.NSMakeRect(90, 187, 690, 8))
@@ -82,14 +116,25 @@ def main():
             self.progress.setMaxValue_(100)
             view.addSubview_(self.progress)
             self.status = A.NSTextField.labelWithString_('')
+            self.status.setFont_(A.NSFont.systemFontOfSize_(12))
+            self.status.setTextColor_(A.NSColor.secondaryLabelColor())
+            self.status.setLineBreakMode_(A.NSLineBreakByTruncatingTail)
             self.status.setFrame_(A.NSMakeRect(90, 154, 690, 20))
             view.addSubview_(self.status)
-            self.buttons = {}
-            for ident, title, x, y in [('add', '+', 46, 208), ('cancel', '■', 808, 178), ('start', '▶', 798, 36)]:
-                button = A.NSButton.buttonWithTitle_target_action_(title, self, 'command:')
+            for ident, symbol, x, y, w in [('add', 'plus', 46, 206, 40), ('cancel', 'xmark', 808, 176, 40),
+                                            ('start', 'play.fill', 760, 36, 114)]:
+                button = A.NSButton.buttonWithTitle_target_action_(
+                    self.title(next(c for c in COMMANDS if c.id == ident)) if ident == 'start' else '', self, 'command:')
                 button.setIdentifier_(ident)
-                button.setToolTip_(next(self.title(c) for c in COMMANDS if c.id == ident))
-                button.setFrame_(A.NSMakeRect(x, y, 76 if ident == 'start' else 40, 32))
+                button.setBezelStyle_(A.NSBezelStyleRounded)
+                self.setSymbol(button, symbol, self.title(next(c for c in COMMANDS if c.id == ident)))
+                button.setToolTip_(self.title(next(c for c in COMMANDS if c.id == ident)))
+                button.setFrame_(A.NSMakeRect(x, y, w, 32))
+                if ident == 'start':
+                    # The one prominent action: accent-filled, Return triggers it.
+                    button.setBezelColor_(A.NSColor.controlAccentColor())
+                    button.setKeyEquivalent_('\r')
+                    button.setImagePosition_(A.NSImageLeft)
                 view.addSubview_(button)
                 self.buttons[ident] = button
             self.installMenu()
@@ -111,6 +156,68 @@ def main():
         @objc.python_method
         def title(self, command):
             return command.title_fi if self.language == 'fi' else command.title_en
+
+        @objc.python_method
+        def setSymbol(self, button, symbol, description):
+            image = A.NSImage.imageWithSystemSymbolName_accessibilityDescription_(symbol, description)
+            if image is not None:
+                button.setImage_(image)
+            elif not button.title():
+                button.setTitle_(description)
+
+        @objc.python_method
+        def buildLog(self, root):
+            strip = A.NSView.alloc().initWithFrame_(A.NSMakeRect(0, 0, 920, LOG_HEIGHT))
+            strip.setAutoresizingMask_(A.NSViewMaxYMargin)
+            strip.setHidden_(True)
+            self.logstrip = strip
+            line = A.NSBox.alloc().initWithFrame_(A.NSMakeRect(0, LOG_HEIGHT - 1, 920, 1))
+            line.setBoxType_(A.NSBoxSeparator)
+            strip.addSubview_(line)
+            heading = A.NSTextField.labelWithString_(self.text('Log', 'Loki'))
+            heading.setFont_(A.NSFont.systemFontOfSize_weight_(13, A.NSFontWeightSemibold))
+            heading.setFrame_(A.NSMakeRect(46, LOG_HEIGHT - 32, 200, 18))
+            strip.addSubview_(heading)
+            scroll = A.NSScrollView.alloc().initWithFrame_(A.NSMakeRect(46, 14, 828, LOG_HEIGHT - 56))
+            scroll.setHasVerticalScroller_(True)
+            scroll.setBorderType_(A.NSBezelBorder)
+            self.logview = A.NSTextView.alloc().initWithFrame_(A.NSMakeRect(0, 0, 810, LOG_HEIGHT - 56))
+            self.logview.setEditable_(False)
+            self.logview.setSelectable_(True)
+            self.logview.setFont_(A.NSFont.monospacedSystemFontOfSize_weight_(11, A.NSFontWeightRegular))
+            self.logview.setTextColor_(A.NSColor.labelColor())
+            self.logview.setBackgroundColor_(A.NSColor.textBackgroundColor())
+            self.logview.setAutoresizingMask_(A.NSViewWidthSizable)
+            scroll.setDocumentView_(self.logview)
+            strip.addSubview_(scroll)
+            for ident, symbol, x in [('copylog', 'doc.on.doc', 696), ('retry', 'arrow.clockwise', 786)]:
+                command = next(c for c in COMMANDS if c.id == ident)
+                button = A.NSButton.buttonWithTitle_target_action_(self.title(command), self, 'command:')
+                button.setIdentifier_(ident)
+                button.setBezelStyle_(A.NSBezelStyleRounded)
+                button.setControlSize_(A.NSControlSizeSmall)
+                button.setFont_(A.NSFont.systemFontOfSize_(11))
+                self.setSymbol(button, symbol, self.title(command))
+                button.setImagePosition_(A.NSImageLeft)
+                button.setFrame_(A.NSMakeRect(x, LOG_HEIGHT - 36, 88, 24))
+                strip.addSubview_(button)
+                self.buttons[ident] = button
+            root.addSubview_(strip)
+
+        @objc.python_method
+        def showLog(self, shown):
+            if shown == self.log_shown:
+                return
+            self.log_shown = shown
+            if shown:
+                self.logstrip.setHidden_(False)
+            f = self.window.frame()
+            x, y, w, h = resize_for_log((f.origin.x, f.origin.y, f.size.width, f.size.height), shown)
+            self.window.setFrame_display_animate_(A.NSMakeRect(x, y, w, h), True, '--smoke' not in sys.argv)
+            if not shown:
+                self.logstrip.setHidden_(True)
+            if '--smoke' in sys.argv:
+                print('Failure log ' + ('shown' if shown else 'hidden'), flush=True)
 
         @objc.python_method
         def installMenu(self):
@@ -169,6 +276,14 @@ def main():
                 if self.controller.outputs:
                     url = A.NSURL.fileURLWithPath_(list(self.controller.outputs.values())[-1])
                     A.NSWorkspace.sharedWorkspace().activateFileViewerSelectingURLs_([url])
+            elif ident == 'retry':
+                self.retryFailed()
+            elif ident == 'log':
+                self.showLog(not self.log_shown)
+                if self.log_shown:
+                    self.refreshLog()
+            elif ident == 'copylog':
+                self.copyLog()
             elif ident == 'changes':
                 self.showChanges()
             elif ident == 'shortcuts':
@@ -178,6 +293,32 @@ def main():
                 alert.runModal()
             elif ident == 'quit':
                 A.NSApp.terminate_(None)
+
+        @objc.python_method
+        def refreshLog(self):
+            text = self.controller.log_text() or self.controller.log_text(self.currentSource)
+            self.logview.setString_(text)
+            self.logview.scrollRangeToVisible_((len(text), 0))
+
+        @objc.python_method
+        def copyLog(self):
+            from automixer import __version__
+            text = self.controller.failure_report(__version__) or self.logview.string()
+            board = A.NSPasteboard.generalPasteboard()
+            board.clearContents()
+            board.setString_forType_(str(text), A.NSPasteboardTypeString)
+            if '--smoke' in sys.argv:
+                print(f'Log copied: {len(str(text))} characters', flush=True)
+
+        @objc.python_method
+        def retryFailed(self):
+            mode = self.controller.retry_failed()
+            if mode is None:
+                return
+            self.showLog(False)
+            self.status.setStringValue_('')
+            if mode == 'folder' and self.watcher is not None:
+                self.watcher.changed()
 
         @objc.python_method
         def addPaths(self, paths):
@@ -205,6 +346,7 @@ def main():
 
         def receiveEvent_(self, raw):
             event = json.loads(str(raw))
+            self.currentSource = event['source']
             self.name.setStringValue_(Path(event['source']).name)
             state = event['state']
             if state == 'failed' and event.get('error_kind') == 'missing_tools' and '--smoke' not in sys.argv:
@@ -216,6 +358,7 @@ def main():
                 print(json.dumps(event), flush=True)
             self.status.setStringValue_(event.get('error', '') if state == 'failed' and event.get('error_kind') != 'missing_tools' else '')
             if state == 'running':
+                self.showLog(False)
                 self.progress.setIndeterminate_(True)
                 self.progress.startAnimation_(None)
             if state == 'progress':
@@ -224,6 +367,14 @@ def main():
                     self.progress.stopAnimation_(None)
                     self.progress.setIndeterminate_(False)
                     self.progress.setDoubleValue_(percent)
+            failed_for_log = state == 'failed' and event.get('error_kind') != 'missing_tools'
+            if failed_for_log:
+                # Open the log by itself on failure: Copy and Retry live there.
+                self.status.setTextColor_(A.NSColor.systemRedColor())
+                self.refreshLog()
+                self.showLog(True)
+            elif state != 'progress':
+                self.status.setTextColor_(A.NSColor.secondaryLabelColor())
             if state in {'done', 'failed', 'cancelled'}:
                 self.progress.stopAnimation_(None)
                 # Replace the animated backing view so its old presentation layer
@@ -239,7 +390,7 @@ def main():
                 old.removeFromSuperview()
                 self.progress.setNeedsDisplay_(True)
                 if '--smoke' in sys.argv:
-                    self.performSelector_withObject_afterDelay_('captureSmoke:', None, .5)
+                    self.performSelector_withObject_afterDelay_('captureSmoke:', None, .8)
 
         def retryTools_(self, source):
             # Recheck normal locations once before asking for a custom directory.
@@ -309,7 +460,12 @@ def main():
             self.tabChanged_(self.tabs)
             self.level.selectItemAtIndex_(0)
             self.levelChanged_(self.level)
-            if '--smoke-folder' in sys.argv:
+            if '--smoke-fail' in sys.argv:
+                # Not decodable audio: the real worker must fail and open the log.
+                broken = self.state_dir / 'native-broken.wav'
+                broken.write_bytes(b'not audio')
+                self.addPaths([str(broken)])
+            elif '--smoke-folder' in sys.argv:
                 self.addPaths([str(self.state_dir)])
                 self.tabs.setSelectedSegment_(1)
                 self.tabChanged_(self.tabs)
@@ -323,7 +479,13 @@ def main():
             import os
             import subprocess
             path = os.environ.get('AUTOMIXER_SMOKE_PNG', '/tmp/automixer-smoke.png')
-            assert self.progress.doubleValue() == 100, 'Capture requires a completed job'
+            if '--smoke-fail' in sys.argv:
+                assert self.log_shown and str(self.logview.string()).strip(), 'Failure must open a non-empty log'
+                self.copyLog()
+                board = A.NSPasteboard.generalPasteboard().stringForType_(A.NSPasteboardTypeString)
+                assert board and 'Failed:' in str(board), 'Copy must put the failure report on the pasteboard'
+            else:
+                assert self.progress.doubleValue() == 100, 'Capture requires a completed job'
             self.window.displayIfNeeded()
             # Capture WindowServer pixels, including native layer-backed controls.
             # NSView bitmap caching omits those controls on modern macOS.
@@ -349,7 +511,7 @@ def main():
 
         def applicationShouldTerminate_(self, _app):
             # Do not block AppKit while a child unwinds and sends its last event.
-            threading.Thread(target=self.finish, daemon=True).start()
+            begin_termination(self.finish, self.reply_terminate)
             return A.NSTerminateLater
 
         @objc.python_method
@@ -357,7 +519,13 @@ def main():
             if self.watcher is not None:
                 self.watcher.close()
             self.controller.close()
-            self.performSelectorOnMainThread_withObject_waitUntilDone_('finished:', None, False)
+
+        @objc.python_method
+        def reply_terminate(self):
+            # While AppKit waits on terminate-later it spins the run loop in the
+            # modal-panel mode, so the reply must be allowed in every common mode.
+            self.performSelectorOnMainThread_withObject_waitUntilDone_modes_(
+                'finished:', None, False, [A.NSRunLoopCommonModes])
 
         def finished_(self, _unused):
             A.NSApp.replyToApplicationShouldTerminate_(True)
@@ -367,21 +535,73 @@ def main():
             return False
 
     class DropView(A.NSView):
+        highlighted = False
+        caption = ''
+
+        def isFlipped(self):
+            return False
+
+        def viewDidChangeEffectiveAppearance(self):
+            # System light/dark switch: dynamic colours re-resolve on redraw.
+            self.setNeedsDisplay_(True)
+
         def drawRect_(self, _rect):
-            A.NSColor.controlAccentColor().set()
-            path = A.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(self.bounds(), 18, 18)
-            path.setLineWidth_(3)
-            path.stroke()
-            attrs = {A.NSFontAttributeName: A.NSFont.systemFontOfSize_(64), A.NSForegroundColorAttributeName: A.NSColor.controlAccentColor()}
-            A.NSString.stringWithString_('↓').drawAtPoint_withAttributes_(A.NSMakePoint(390, 120), attrs)
+            bounds = self.bounds()
+            accent = A.NSColor.controlAccentColor()
+            card = A.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+                A.NSInsetRect(bounds, 1.5, 1.5), 16, 16)
+            (accent.colorWithAlphaComponent_(.10) if self.highlighted else A.NSColor.controlBackgroundColor()).setFill()
+            card.fill()
+            accent.colorWithAlphaComponent_(.75 if self.highlighted else .45).setStroke()
+            card.setLineWidth_(2)
+            card.setLineDash_count_phase_([7, 5], 2, 0)
+            card.stroke()
+            # Waveform: the same bars as the app icon.
+            width, height = 300, 70
+            ox, oy = (bounds.size.width - width) / 2, 128
+            accent.setFill()
+            for x, y, w, h in bar_rects(width, height):
+                A.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+                    A.NSMakeRect(ox + x, oy + y, w, h), w / 2, w / 2).fill()
+            attrs = {A.NSFontAttributeName: A.NSFont.systemFontOfSize_weight_(17, A.NSFontWeightMedium),
+                     A.NSForegroundColorAttributeName: A.NSColor.labelColor()}
+            text = A.NSString.stringWithString_(self.caption)
+            size = text.sizeWithAttributes_(attrs)
+            text.drawAtPoint_withAttributes_(A.NSMakePoint((bounds.size.width - size.width) / 2, 92), attrs)
 
         def draggingEntered_(self, _sender):
+            self.highlighted = True
+            self.setNeedsDisplay_(True)
             return A.NSDragOperationCopy
 
+        def draggingExited_(self, _sender):
+            self.highlighted = False
+            self.setNeedsDisplay_(True)
+
         def performDragOperation_(self, sender):
+            self.highlighted = False
+            self.setNeedsDisplay_(True)
             urls = sender.draggingPasteboard().readObjectsForClasses_options_([A.NSURL], {A.NSPasteboardURLReadingFileURLsOnlyKey: True}) or []
             self.owner.addPaths([url.path() for url in urls])
             return bool(urls)
+
+    def make_icon(size=512):
+        """Blue rounded square with the waveform, drawn at run time."""
+        def draw(rect):
+            inset = size * .1
+            body = A.NSInsetRect(rect, inset, inset)
+            path = A.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(body, size * .18, size * .18)
+            gradient = A.NSGradient.alloc().initWithStartingColor_endingColor_(
+                A.NSColor.systemBlueColor().highlightWithLevel_(.25), A.NSColor.systemBlueColor().shadowWithLevel_(.2))
+            gradient.drawInBezierPath_angle_(path, -90)
+            A.NSColor.whiteColor().setFill()
+            box_w, box_h = body.size.width * .64, body.size.height * .42
+            ox, oy = body.origin.x + (body.size.width - box_w) / 2, body.origin.y + (body.size.height - box_h) / 2
+            for x, y, w, h in bar_rects(box_w, box_h, count=13):
+                A.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+                    A.NSMakeRect(ox + x, oy + y, w, h), w / 2, w / 2).fill()
+            return True
+        return A.NSImage.imageWithSize_flipped_drawingHandler_(A.NSMakeSize(size, size), False, draw)
 
     assert NSThread.isMainThread()
     app = A.NSApplication.sharedApplication()
