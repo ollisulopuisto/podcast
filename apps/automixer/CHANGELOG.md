@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.11.29.1] - 2026-11-29
+
 ### Changed
 - Native window look: system colours (light and dark follow macOS), SF Symbol buttons, an accent-filled Start button, a waveform drop target, and a matching app icon drawn at run time.
 
