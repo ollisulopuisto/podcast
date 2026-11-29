@@ -7,6 +7,15 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- Native window look: system colours (light and dark follow macOS), SF Symbol buttons, an accent-filled Start button, a waveform drop target, and a matching app icon drawn at run time.
+
+### Added
+- A failure log opens under the window when a job fails, with Copy (failure report to the pasteboard) and Retry. Process menu: Retry (Shift-Cmd-R), Show Log (Cmd-L), Copy Log (Shift-Cmd-C).
+
+### Fixed
+- Cmd-Q reply to AppKit now runs in every run-loop mode and is guarded by a timeout, so a slow or failing shutdown cannot leave Quit hanging.
+
 ## [2026.11.27.10] - 2026-11-27
 
 ### Fixed
