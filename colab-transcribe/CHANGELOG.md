@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+- **`--events` sends a `heartbeat` every 30 s while the remote run is going.** The forced aligner (and a long Whisper pass) can print nothing for minutes, so a host could not tell a slow run from a dead one. The `heartbeat` event has `elapsed` seconds and, in a stage, `stage` (with `index`, `total`, `name` for `transcribe` and `align`). Contract: `docs/KUULAS-COLAB.md`. Tested with a silent fake process; not run on a real Colab.
+
 ## [2026.10.27.1] - 2026-10-27
 
 ### Changed

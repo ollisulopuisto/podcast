@@ -706,6 +706,10 @@ def upload_info(command: list[str]) -> tuple[str | None, int | None, str | None]
     return Path(local).name, size, via
 
 
+#: Sekuntia ``heartbeat``-tapahtumien välillä pitkän ``colab exec``-komennon aikana.
+HEARTBEAT_S = 30.0
+
+
 def _execute_single(
     command: list[str],
     log: Callable[[str], None],
@@ -714,7 +718,11 @@ def _execute_single(
     max_retries: int = 2,
     on_line: Callable[[str], None] | None = None,
     verbose: bool = True,
+    on_heartbeat: Callable[[float], None] | None = None,
 ) -> int:
+    """``on_heartbeat(elapsed)``: kutsutaan ``HEARTBEAT_S`` välein ``colab exec``-
+    komennon aikana (sekuntia komennon alusta), vaikka komento ei tulostaisi mitään.
+    Hiljainen kohdistus on muuten minuuttien tauko, josta ei näe onko ajo jumissa."""
     if verbose:
         log(shlex.join(command))
     cmd_to_run = list(command)
@@ -783,6 +791,16 @@ def _execute_single(
         has_precondition_error = False
         has_connection_lost_error = False
         has_reply_timeout = False
+        beat_stop = threading.Event()
+        if on_heartbeat is not None and is_colab_exec:
+            began = time.monotonic()
+
+            def _beat(stop: threading.Event = beat_stop, began: float = began) -> None:
+                while not stop.wait(HEARTBEAT_S):
+                    with contextlib.suppress(Exception):  # elämänmerkki ei kaada ajoa
+                        on_heartbeat(time.monotonic() - began)
+
+            threading.Thread(target=_beat, name="colab-heartbeat", daemon=True).start()
         try:
             for line in process.stdout:
                 stripped = line.rstrip("\n")
@@ -830,6 +848,7 @@ def _execute_single(
                 process.kill()
             raise
         finally:
+            beat_stop.set()
             if timer is not None:
                 timer.cancel()
 
@@ -1338,6 +1357,7 @@ def run(
                 opened_auth_urls=opened_auth_urls,
                 on_line=_subline,
                 verbose=verbose,
+                on_heartbeat=trail.heartbeat if trail is not None else None,
             )
             if code != 0:
                 return code
