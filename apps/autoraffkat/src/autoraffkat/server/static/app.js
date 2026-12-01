@@ -3305,6 +3305,7 @@ function renderStatic() {
   $('render-stop').textContent = T('app.stop');
   paintShortcutControls();
   renderShortcutSheet();
+  if (paletteOpen()) renderPalette();
 }
 
 /* ------------------------------------------------------------ pikanäppäimet */
@@ -3365,6 +3366,18 @@ const SHORTCUTS = [
     combos: [{ mod: true, key: 'w' }], scope: [] },
   { id: 'pan', group: 'preview', label: 'keys.pan', pointer: 'keys.drag', scope: [] },
   { id: 'whole', group: 'preview', label: 'keys.whole', pointer: 'keys.dblclick', scope: [] },
+  /* Komentopaletti (#281): ⌘K hakee yllä olevista olemassa olevista toiminnoista.
+     `palette`-rivit toimivat vain palettin ollessa auki, ja palettiin ei tule
+     toimintoja jotka eivät ole jo tässä luettelossa omalla rivillään. */
+  { id: 'palette', group: 'palette', label: 'keys.palette', combos: [{ mod: true, key: 'k' }],
+    scope: ['page', 'sheet', 'palette'], run: () => togglePalette() },
+  { id: 'paletteRun', group: 'palette', label: 'keys.paletteRun', combos: [{ key: 'Enter' }],
+    scope: ['palette'], run: () => paletteActivate(0) },
+  { id: 'paletteNth', group: 'palette', label: 'keys.paletteNth',
+    combos: [2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ alt: true, key: String(n) })),
+    scope: ['palette'], run: (e) => paletteActivate(paletteDigit(e) - 1) },
+  { id: 'paletteClose', group: 'palette', label: 'keys.paletteClose', combos: [{ key: 'Escape' }],
+    scope: ['palette'], run: () => closePalette() },
   { id: 'help', group: 'help', label: 'keys.help', combos: [{ key: '?' }],
     scope: ['page', 'sheet'], control: 'shortcuts', text: 'keys.button',
     run: () => toggleShortcuts() },
@@ -3373,7 +3386,7 @@ const SHORTCUTS = [
 ];
 
 /* Ryhmät tehtävän mukaan ja tässä järjestyksessä ohjeikkunaan. */
-const SHORTCUT_GROUPS = ['file', 'history', 'output', 'preview', 'window', 'help'];
+const SHORTCUT_GROUPS = ['file', 'history', 'output', 'preview', 'window', 'palette', 'help'];
 
 let shortcutReturn = null;      // kohdistus ennen ohjeikkunan avausta
 
@@ -3393,12 +3406,161 @@ function shortcutKey(e, scope) {
 /* Ikkunan käsittelijä: sivu tai avoin ohje. Avoimessa ohjeessa Tab kiertää
    ikkunan sisällä — se on kohdistuksen loukku, ei pikanäppäin. */
 function onShortcutKey(e) {
+  if (paletteOpen()) {
+    /* IME:n vahvistus-Enter ei aja toimintoa. */
+    if (e.isComposing || e.keyCode === 229) return;
+    shortcutKey(e, 'palette');
+    return;
+  }
   if (shortcutsOpen()) {
     if (e.key === 'Tab') { trapFocus(e); return; }
     shortcutKey(e, 'sheet');
     return;
   }
   shortcutKey(e, 'page');
+}
+
+/* ------------------------------------------------------------ komentopaletti */
+
+/* Paletti hakee rekisterin rivejä: ne joilla on toiminto ja jotka toimivat
+   sivulla. Näppäimet, nimet ja toiminnot tulevat riveiltä, ei toista luetteloa.
+   Järjestys on tämä, loput rekisterin järjestyksessä. Rivejä on yhdeksän:
+   ensimmäinen Enterillä, loput Option+2…9:llä. */
+const PALETTE_ORDER = ['mix', 'render', 'reload', 'export', 'open', 'openMedia', 'trailer',
+  'renderStop', 'undo', 'redo', 'help'];
+const PALETTE_SLOTS = 9;
+let paletteReturn = null;
+let paletteShown = [];          // rivit jotka lista näyttää juuri nyt
+
+function paletteEntries() {
+  const rank = (s) => {
+    const at = PALETTE_ORDER.indexOf(s.id);
+    return at < 0 ? PALETTE_ORDER.length : at;
+  };
+  return SHORTCUTS
+    .filter((s) => s.run && (s.scope || []).includes('page') && !s.id.startsWith('palette'))
+    .map((s, i) => ({ s, i }))
+    .sort((x, y) => rank(x.s) - rank(y.s) || x.i - y.i)
+    .map((x) => x.s);
+}
+
+/* Kaikkien hakusanojen on löydyttävä nimestä, kirjainkoolla ei väliä. */
+function paletteMatches(query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  return paletteEntries()
+    .filter((s) => { const name = T(s.label).toLowerCase(); return words.every((w) => name.includes(w)); })
+    .slice(0, PALETTE_SLOTS);
+}
+
+/* Option+numero: fyysinen numeronäppäin (Macissa e.key on toinen merkki). */
+function paletteDigit(e) {
+  const code = /^Digit(\d)$/.exec(String(e.code || ''));
+  return Number(code ? code[1] : e.key);
+}
+
+function paletteOpen() {
+  const box = $('command-palette');
+  return !!box && (box.open === true || (box.getAttribute('open') !== null
+    && box.getAttribute('open') !== undefined));
+}
+
+/* Hakukenttä ja lista luodaan kerran, ettei kenttä menetä kohdistusta eikä
+   tekstiä piirrettäessä uudelleen. */
+function paletteParts() {
+  const box = $('command-palette');
+  let input = box.querySelector('input');
+  let list = box.querySelector('ul');
+  if (!input) {
+    input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'palette-input';
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.addEventListener('input', () => renderPalette());
+    list = document.createElement('ul');
+    list.className = 'palette-list';
+    list.setAttribute('role', 'listbox');
+    box.append(input, list);
+    box.setAttribute('aria-label', T('palette.title'));
+  }
+  return { box, input, list };
+}
+
+function renderPalette() {
+  const { box, input, list } = paletteParts();
+  const mac = onMac();
+  box.setAttribute('aria-label', T('palette.title'));
+  input.setAttribute('placeholder', T('palette.placeholder'));
+  input.setAttribute('aria-label', T('palette.title'));
+  const run = SHORTCUTS.find((s) => s.id === 'paletteRun');
+  const nth = SHORTCUTS.find((s) => s.id === 'paletteNth');
+  paletteShown = paletteMatches(input.value);
+  list.textContent = '';
+  if (!paletteShown.length) {
+    const none = document.createElement('li');
+    none.className = 'palette-empty';
+    none.textContent = T('palette.empty');
+    list.append(none);
+    return;
+  }
+  paletteShown.forEach((s, i) => {
+    const row = document.createElement('li');
+    row.className = `palette-row${i === 0 ? ' active' : ''}`;
+    row.dataset.command = s.id;
+    row.setAttribute('role', 'option');
+    row.setAttribute('aria-selected', String(i === 0));
+    const name = document.createElement('span');
+    name.className = 'palette-name';
+    name.textContent = T(s.label);
+    const keys = document.createElement('span');
+    keys.className = 'palette-keys';
+    keys.textContent = (s.combos || []).map((c) => comboText(c, mac)).join(` ${T('keys.or')} `);
+    const slot = document.createElement('kbd');
+    slot.className = 'palette-slot';
+    slot.textContent = comboText(i === 0 ? run.combos[0] : nth.combos[i - 1], mac);
+    row.append(name, keys, slot);
+    row.addEventListener('click', () => paletteActivate(i));
+    list.append(row);
+  });
+}
+
+function openPalette() {
+  const box = $('command-palette');
+  if (!box || paletteOpen()) return;
+  paletteReturn = document.activeElement || null;
+  const { input } = paletteParts();
+  input.value = '';
+  renderPalette();
+  if (typeof box.showModal === 'function') box.showModal();
+  else box.setAttribute('open', '');
+  input.focus();
+}
+
+function closePalette() {
+  const box = $('command-palette');
+  if (!box || !paletteOpen()) return;
+  if (typeof box.close === 'function') box.close();
+  else box.removeAttribute('open');
+  restorePaletteFocus();
+}
+
+function restorePaletteFocus() {
+  const back = paletteReturn;
+  paletteReturn = null;
+  if (back && back.focus) back.focus();
+}
+
+function togglePalette() {
+  if (paletteOpen()) closePalette(); else openPalette();
+}
+
+/* Sulkee paletin ja ajaa rivin; kohdistus palaa ensin, jotta toiminto
+   (esim. tiedoston avaus) alkaa samasta tilasta kuin näppäimellä. */
+function paletteActivate(index) {
+  const hit = paletteShown[index];
+  if (!hit) return;
+  closePalette();
+  hit.run({});
 }
 
 function shortcutsOpen() {
@@ -4264,6 +4426,12 @@ $('history-undo').addEventListener('click', () => moveHistory('undo'));
 $('history-redo').addEventListener('click', () => moveHistory('redo'));
 $('history-branches').addEventListener('change', (event) => moveHistory('goto', event.target.value));
 $('shortcuts').addEventListener('click', () => openShortcuts());
+$('command-palette').addEventListener('close', () => {
+  if (paletteReturn) restorePaletteFocus();
+});
+$('command-palette').addEventListener('click', (e) => {
+  if (e.target === $('command-palette')) closePalette();
+});
 $('shortcut-sheet').addEventListener('close', () => {
   if (shortcutReturn) restoreShortcutFocus();
 });

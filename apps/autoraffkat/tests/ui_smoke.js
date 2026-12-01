@@ -892,6 +892,12 @@ async function step(label, fn) {
 (async () => {
 await asyncPaths();
 
+run('komentopaletti', () => {
+  vm.runInContext(`openPalette(); renderPalette(); paletteActivate(0); togglePalette();
+    togglePalette(); closePalette(); paletteMatches('x'); paletteDigit({ code: 'Digit3' });`,
+                  context);
+});
+
 const never = [...calls.entries()].filter(([n, c]) => c === 0 && !NEVER_CALLED_OK.has(n))
   .map(([n]) => n);
 if (never.length) {
