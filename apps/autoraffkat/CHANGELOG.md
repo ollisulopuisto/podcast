@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
+- Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
+
 ## [2026.11.28.1] - 2026-11-28
 
 ### Fixed

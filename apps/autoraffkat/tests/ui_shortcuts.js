@@ -30,6 +30,7 @@ const NAVIGATORS = {
 /* ------------------------------------------------------------ valepuu */
 
 let doc = null;
+let closePaletteAll = () => {};
 
 function matchesOne(el, sel) {
   sel = sel.trim();
@@ -209,7 +210,7 @@ doc.activeElement = doc.body;
 /* Sivun kiinteät elementit index.html:n mukaan: painikkeet ja ohjeikkuna. */
 for (const [id, tag] of [['open', 'button'], ['reload', 'button'], ['relink', 'button'],
   ['render', 'button'], ['render-stop', 'button'], ['export', 'button'],
-  ['shortcuts', 'button'], ['shortcut-sheet', 'dialog'], ['project-title', 'input']]) {
+  ['shortcuts', 'button'], ['shortcut-sheet', 'dialog'], ['command-palette', 'dialog'], ['project-title', 'input']]) {
   const el = makeElement(tag);
   el.id = id;
   doc.body.append(el);
@@ -367,6 +368,8 @@ const sheetOpen = () => !!sheet().open || sheet().attributes.open !== undefined;
     return rows;
   };
   const closeAll = () => {
+    const palette = doc.getElementById('command-palette');
+    if (palette.open) palette.close();
     if (sheetOpen()) {
       if (has('closeShortcuts')) ev('closeShortcuts()');
       else if (sheet().close) sheet().close();
@@ -507,6 +510,101 @@ const sheetOpen = () => !!sheet().open || sheet().attributes.open !== undefined;
     cmdR: rowFor({ key: 'r' }), cmdShiftR: rowFor({ key: 'r', shiftKey: true }),
     cmdZ: rowFor({ key: 'z' }), cmdShiftZ: rowFor({ key: 'z', shiftKey: true }),
   };
+
+  /* -------------------------------------------------- komentopaletti */
+  const pal = doc.getElementById('command-palette');
+  const palOpen = () => !!pal.open;
+  const palInput = () => pal.querySelector('input');
+  const palRows = () => pal.querySelectorAll('[data-command]').map((r) => r.dataset.command);
+  const palSlots = () => pal.querySelectorAll('kbd').map((k) => k.textContent);
+  const typeIn = (text) => { palInput().value = text; fire(palInput(), 'input', {}); };
+  const pk = (init) => press(doc.activeElement, init);
+  const px = {};
+  closeAll();
+  before.focus();
+  e = press(before, { key: 'k', metaKey: true });
+  px.opens = palOpen(); px.prevented = e.defaultPrevented;
+  px.focusInInput = doc.activeElement === palInput();
+  px.rows = palRows(); px.slots = palSlots();
+  px.labels = pal.querySelectorAll('li').map((r) => r.textContent);
+  /* ⌘K sulkee, Esc sulkee ja kohdistus palaa. */
+  pk({ key: 'k', metaKey: true });
+  px.toggleCloses = !palOpen(); px.toggleFocusBack = doc.activeElement === before;
+  press(before, { key: 'k', metaKey: true });
+  e = pk({ key: 'Escape' });
+  px.escCloses = !palOpen(); px.escPrevented = e.defaultPrevented;
+  px.escFocusBack = doc.activeElement === before;
+  /* Haku: nimen osa, kirjainkoolla ei väliä, usea sana. */
+  press(before, { key: 'k', metaKey: true });
+  typeIn('XML');
+  px.searchXml = palRows();
+  typeIn('export xml');
+  px.searchTwoWords = palRows();
+  typeIn('zzzz');
+  px.searchNone = { rows: palRows(), text: pal.textContent };
+  typeIn('');
+  px.searchEmptyCount = palRows().length;
+  /* Enter ajaa rivin 1; Option+2 rivin 2 (fyysinen Digit2, key on «™» Macissa). */
+  const c0 = { ...spied };
+  typeIn('xml');
+  pk({ key: 'Enter' });
+  px.enter = { exports: spied.exportXml - c0.exportXml, opens: spied.openXml - c0.openXml,
+    closed: !palOpen(), focusBack: doc.activeElement === before };
+  press(before, { key: 'k', metaKey: true });
+  typeIn('xml');
+  e = pk({ key: '™', code: 'Digit2', altKey: true });
+  px.optionDigit = { opens: spied.openXml - c0.openXml, exports: spied.exportXml - c0.exportXml,
+    closed: !palOpen(), prevented: e.defaultPrevented };
+  /* Option+numero jolle ei ole riviä ei tee mitään eikä sulje. */
+  press(before, { key: 'k', metaKey: true });
+  typeIn('xml');
+  const c1 = { ...spied };
+  pk({ key: '9', code: 'Digit9', altKey: true });
+  px.missingRow = { stillOpen: palOpen(), calls: spied.exportXml + spied.openXml - c1.exportXml - c1.openXml };
+  /* Rivin napsautus ajaa sen. */
+  fire(pal.querySelectorAll('[data-command]')[1], 'click', {});
+  px.click = { closed: !palOpen(), opens: spied.openXml - c1.openXml };
+  /* Palettin ollessa auki sivun näppäimet eivät aja: ⌘E ei vie. */
+  press(before, { key: 'k', metaKey: true });
+  const c2 = spied.exportXml;
+  pk({ key: 'e', metaKey: true });
+  px.pageKeysBlocked = spied.exportXml === c2 && palOpen();
+  /* Yksinäinen näppäin ja Option-numero toimivat kirjoituskentässä, ?-merkki on tekstiä. */
+  e = pk({ key: '?', shiftKey: true });
+  px.questionPrevented = e.defaultPrevented;
+  px.sheetStayedClosed = !sheetOpen();
+  closePaletteAll = () => { if (palOpen()) pal.close(); };
+  closePaletteAll();
+  /* Kun paletti on kiinni, sen näppäimet eivät tee mitään sivulla. */
+  before.focus();
+  const quiet = {};
+  for (const init of [{ key: 'Enter' }, { key: '™', code: 'Digit2', altKey: true },
+    { key: 'Escape' }]) {
+    const ev1 = press(before, init);
+    quiet[init.key] = ev1.defaultPrevented;
+  }
+  px.closedKeysQuiet = quiet;
+  px.closedStillClosed = !palOpen();
+  /* ⌘K ohjeikkunasta sulkee ohjeen ja avaa palettin. */
+  press(before, { key: '?' });
+  press(doc.activeElement, { key: 'k', metaKey: true });
+  px.fromSheet = { sheetClosed: !sheetOpen(), paletteOpen: palOpen() };
+  closePaletteAll(); closeAll();
+  /* Kielen vaihto piirtää auki olevan paletin uudelleen. */
+  context.setLang('fi'); press(before, { key: 'k', metaKey: true });
+  const fiRows = pal.textContent;
+  context.setLang('en'); ev('renderStatic()');
+  px.langSwitch = { fi: fiRows, en: pal.textContent, open: palOpen(),
+    placeholder: palInput().getAttribute('placeholder') };
+  closePaletteAll();
+  /* Hakukentässä kirjoitettu ? ei avaa ohjetta (tehty yllä); IME-Enter ei aja. */
+  press(before, { key: 'k', metaKey: true });
+  const c3 = { ...spied };
+  typeIn('export');
+  pk({ key: 'Enter', isComposing: true });
+  px.imeEnter = { exports: spied.exportXml - c3.exportXml, stillOpen: palOpen() };
+  closePaletteAll();
+  sc.palette = px;
 
   out.scenarios = sc;
   out.keydownListeners = Object.keys(windowHandlers).includes('keydown')

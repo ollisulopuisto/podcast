@@ -7,7 +7,9 @@
    oleva näkyy vihjeissä (comboText) ja avustaville ohjelmille (ariaKeys).
 
    Rekisteririvi: `{ id, group, label, combos, scope, control, text, run }`.
-   Kentät kuten app.js:n SHORTCUTS-luettelossa; `run` saa painallustapahtuman,
+   Kentät kuten app.js:n SHORTCUTS-luettelossa; `palette`-tilassa (komentopaletti,
+   jonka hakukenttä on kohdistettu) myös yksinäinen näppäin ajetaan kirjoituksesta
+   huolimatta; `run` saa painallustapahtuman,
    jotta esim. vaihtonäppäin voi suurentaa askelta. */
 
 /* Mac vai ei. Macissa komennot vaativat ⌘:n, muualla myös Ctrl käy.
@@ -65,6 +67,9 @@ function matchesCombo(combo, e) {
   /* Vaihto ratkaisee vain kun rivi sanoo sen: `shift: true` vaatii sen, `false` kieltää
      sen (⌘R lataa uudestaan, ⇧⌘R renderöi), ja ilman kenttää se ei ratkaise. */
   if (combo.mod && combo.shift !== undefined && !!combo.shift !== !!e.shiftKey) return false;
+  /* Option+numero: Macissa Option muuttaa e.key:n toiseksi merkiksi (⌥2 on «™»),
+     joten numero tunnistetaan fyysisestä näppäimestä (e.code). */
+  if (!combo.mod && combo.alt && /^[0-9]$/.test(combo.key) && e.code === `Digit${combo.key}`) return true;
   return String(e.key || '').toLowerCase() === combo.key.toLowerCase();
 }
 
@@ -88,7 +93,8 @@ function findShortcutIn(shortcuts, e, scope) {
   const typing = isTypingTarget(e.target);
   return (shortcuts || []).find((s) => (s.scope || []).includes(scope)
     && !(typing && (s.id === 'undo' || s.id === 'redo'))
-    && (s.combos || []).some((c) => matchesCombo(c, e) && (c.mod || !typing))) || null;
+    && (s.combos || []).some((c) => matchesCombo(c, e)
+      && (c.mod || !typing || scope === 'palette'))) || null;
 }
 
 /* Kaikki näppäinkäsittely kulkee tästä. Palauttaa osuman, jotta kortin oma
