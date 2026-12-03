@@ -27,6 +27,7 @@ from .model import (
     Globals,
     TrackConfig,
 )
+from .overlays import inserts_from_json
 from .package import PackageSettings
 from .program_range import encode_time
 
@@ -269,6 +270,9 @@ class ProjectSettings:
     range_start: str | None = None
     range_end: str | None = None
     export_dialect: str = "fcp"  # vientikohde: "fcp" tai "resolve"
+    # Päällekuvat (kuvat, videot, alfa-otsikot): jakson oma, ei peritä
+    # edelliseltä jaksolta (``_inherit`` kopioi vain raidat ja säätimet).
+    inserts: list = field(default_factory=list)
 
     def config_for(self, key: str) -> TrackConfig:
         """Raidan asetukset, oletuksilla luotuna jos raitaa ei ole ennen nähty."""
@@ -279,6 +283,13 @@ class ProjectSettings:
         return cfg
 
     def to_json(self) -> dict:
+        out = self._base_json()
+        if self.inserts:
+            # Avain vain kun inserttejä on: vanhat tiedostot pysyvät samoina.
+            out["inserts"] = [i.to_json() for i in self.inserts]
+        return out
+
+    def _base_json(self) -> dict:
         return {
             "version": FORMAT_VERSION,
             "globals": self.globals.to_json(),
@@ -328,6 +339,7 @@ class ProjectSettings:
                 data.get("export_dialect")
                 if data.get("export_dialect") in ("fcp", "resolve") else "fcp"
             ),
+            inserts=inserts_from_json(data.get("inserts")),
         )
 
 
