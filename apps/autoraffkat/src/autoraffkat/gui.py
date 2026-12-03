@@ -157,6 +157,18 @@ class DesktopApi:
         return None
 
 
+PROJECT_DROP_SUFFIXES = (".fcpxml", ".fcpxmld")
+
+
+def classify_drop(event: dict) -> dict:
+    """Sorts a native drop event: ``{"media": [...], "project": str | None,
+    "unsupported": [names]}``. Not implemented yet.
+
+    Any file ffprobe can read is media, so only the project suffixes are
+    special; the media inspection reports files that are not media."""
+    return {"media": [], "project": None, "unsupported": []}
+
+
 def name_the_app(name: str) -> bool:
     """Valikkorivin ja Dockin nimi. ``False`` jos ei ole macOS tai ei onnistu.
 
