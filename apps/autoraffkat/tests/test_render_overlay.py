@@ -162,3 +162,20 @@ def test_alpha_in_the_insert_lets_the_base_show_through(tmp_path):
                   [Overlay(10, 30, str(tmp_path / "x.png"), True)])
     assert _is(_pixel(out, 15, x=W // 4), "red")
     assert _is(_pixel(out, 15, x=3 * W // 4), "blue")
+
+
+@needs_ffmpeg
+def test_a_fade_that_crosses_a_shot_cut_renders_and_keeps_its_ramp(tmp_path):
+    """Löydös FIND-podcast-288-1: pala joka alkaa kesken häivytyksen sai
+    negatiivisen ``st``in, ja ffmpeg hylkäsi sen."""
+    _base(tmp_path / "b.mp4")
+    _png(tmp_path / "x.png")
+    shots = [Shot(0, 15, str(tmp_path / "b.mp4"), 0.0, W, H),
+             Shot(15, 50, str(tmp_path / "b.mp4"), 0.6, W, H)]
+    out = _render(tmp_path, shots,
+                  [Overlay(10, 40, str(tmp_path / "x.png"), True, fade_in=10, fade_out=8)])
+    assert _pixel(out, 10)[2] > 150                    # start of the fade, mostly base
+    early, late = _pixel(out, 12), _pixel(out, 18)     # before and after the cut at 15
+    assert late[0] > early[0]                          # the ramp keeps rising across the cut
+    assert _is(_pixel(out, 25), "red")
+    assert _pixel(out, 39)[2] > 100                    # fade-out finishes on the last frame
