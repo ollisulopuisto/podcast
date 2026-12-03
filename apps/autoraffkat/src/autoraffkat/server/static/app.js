@@ -4489,13 +4489,16 @@ $('shortcut-sheet').addEventListener('click', (e) => {
 });
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('dragenter', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => {
-  e.preventDefault();
-  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-    const file = e.dataTransfer.files[0];
-    const path = file.path || file.name;
-    if (path) openXml(path);
+/* Pudotus: gui.py lajittelee natiivin tapahtuman ja kutsuu tätä oikeilla
+   poluilla (pywebviewFullPath). Projekti avataan openXmlillä, kaikki muut
+   tiedostot mediana openMediaan; ffprobe päättää, onko tiedosto mediaa. */
+window.__autoraffkatDropped = (plan) => {
+  if (plan.unsupported && plan.unsupported.length) {
+    banner(T('drop.unresolved', { names: plan.unsupported.join(', ') }), true);
   }
-});
+  if (plan.media && plan.media.length) openMedia(plan.media);
+  else if (plan.project) openXml(plan.project);
+};
+window.addEventListener('drop', (e) => e.preventDefault());
 
 boot();
