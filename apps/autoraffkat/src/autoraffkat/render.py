@@ -23,6 +23,7 @@ from __future__ import annotations
 import itertools
 import subprocess
 from dataclasses import dataclass
+from itertools import pairwise
 
 
 @dataclass
@@ -272,6 +273,63 @@ def flatten(shots: list[Shot], frame_duration: Fraction) -> list[Shot]:
     return [s for s in out if s.end > s.start]
 
 
+@dataclass
+class Overlay:
+    """Päällekuva ohjelman ruutuina ``[start, end)``: kuva tai video (insertti).
+
+    Ei ole ``Shot``: ``flatten`` korvaisi sillä alla olevan kuvan, päällekuva
+    sen sijaan sekoitetaan alla olevan päälle (alfa mukana). Kulkee omana
+    listanaan, jota ``flatten`` ei näe. Häivytykset ovat ruutuja kuvan
+    alussa ja lopussa; 0 on kova leikkaus.
+    """
+
+    start: int
+    end: int
+    path: str
+    still: bool = True
+    fade_in: int = 0
+    fade_out: int = 0
+
+
+def slice_shot(shot: Shot, a: int, b: int, seconds: float) -> Shot:
+    """Kuvan pala ruuduilta ``[a, b)``: tiedostokohta ja mikroliikkeen skaala jatkuvat."""
+    span = max(1, shot.end - shot.start - 1)
+
+    def at(k: int) -> float:
+        return shot.scale0 + (shot.scale1 - shot.scale0) * (k - shot.start) / span
+
+    return Shot(a, b, shot.path, shot.file_start + (a - shot.start) * seconds,
+                shot.width, shot.height, at(a), at(b - 1) if b - a > 1 else at(a),
+                shot.pos_x, shot.pos_y, shot.fill, shot.lane, shot.crop,
+                shot.partner, shot.panel)
+
+
+def split_for_overlays(shots: list[Shot], overlays: list[Overlay],
+                       frame_duration: Fraction) -> list[tuple[Shot, "Overlay | None"]]:
+    """Tasoitetut kuvat jaetaan päällekuvien rajoilta: ``(pala, päällekuva | None)``.
+
+    Vain pala jonka päällä päällekuva on, saa ylimääräisen purun. Paneeli- ja
+    neliöpinopalat eivät ota päällekuvia (V1 on vain vaakaa).
+    """
+    seconds = float(frame_duration)
+    out: list[tuple[Shot, Overlay | None]] = []
+    for shot in shots:
+        hits = [o for o in overlays if o.end > shot.start and o.start < shot.end]
+        if not hits or shot.panel is not None or shot.crop:
+            out.append((shot, None))
+            continue
+        points = {shot.start, shot.end}
+        for o in hits:
+            points |= {min(max(o.start, shot.start), shot.end),
+                       min(max(o.end, shot.start), shot.end)}
+        edges = sorted(points)
+        for a, b in pairwise(edges):
+            over = next((o for o in hits if o.start <= a and o.end >= b), None)
+            whole = (a, b) == (shot.start, shot.end)
+            out.append((shot if whole else slice_shot(shot, a, b, seconds), over))
+    return out
+
+
 def _ffmpeg() -> str:
     from speechmix.binaries import get_binary_path
 
@@ -464,8 +522,52 @@ def _panel_graph(shot: Shot, pw: int, ph: int, fps: str,
     return inputs, ";".join(graph)
 
 
-def _encode(shot: Shot, pw: int, ph: int, fps: str, target: str, stop=None) -> None:
+def overlay_graph(shot: Shot, over: Overlay, pw: int, ph: int, fps: str,
+                  frame_duration: Fraction) -> tuple[list[str], str]:
+    """Pala ja sen päällä oleva päällekuva yhtenä suodinverkkona.
+
+    Päällekuva täyttää ruudun keskirajauksella (Spatial Conform «fill») ja
+    sekoitetaan alfa mukana. Häivytys on kuvan omassa ajassa: pala voi alkaa
+    kesken häivytyksen, joten ``st`` saa olla negatiivinen. Ulosmeno päättyy
+    kuvan viimeiseen ruutuun eikä koskaan leikkauksen yli.
+    """
     frames = shot.end - shot.start
+    seconds = float(frame_duration)
+    if shot.path:
+        inputs = ["-ss", f"{shot.file_start:.6f}", "-i", shot.path]
+        base = video_filter(shot, pw, ph, frames, fps)
+    else:
+        inputs = ["-f", "lavfi", "-i", f"color=black:s={pw}x{ph}:r={fps}"]
+        base = "format=yuv420p"
+    length = f"{frames * seconds:.6f}"
+    if over.still:
+        inputs += ["-loop", "1", "-framerate", fps, "-t", length, "-i", over.path]
+    else:
+        offset = (shot.start - over.start) * seconds
+        inputs += ["-ss", f"{offset:.6f}", "-t", length, "-i", over.path]
+    chain = [f"fps={fps}", f"scale={pw}:{ph}:force_original_aspect_ratio=increase",
+             f"crop={pw}:{ph}", "setsar=1", "format=yuva420p"]
+    if over.fade_in > 0 and shot.start < over.start + over.fade_in:
+        start = (over.start - shot.start) * seconds
+        chain.append(f"fade=t=in:st={start:.6f}:d={over.fade_in * seconds:.6f}:alpha=1")
+    if over.fade_out > 0 and shot.end > over.end - over.fade_out:
+        start = (over.end - over.fade_out - shot.start) * seconds
+        chain.append(f"fade=t=out:st={start:.6f}:d={over.fade_out * seconds:.6f}:alpha=1")
+    chain.append("setpts=PTS-STARTPTS")
+    graph = [f"[0:v]{base}[b]", f"[1:v]{','.join(chain)}[o]",
+             "[b][o]overlay=0:0:eof_action=pass:format=auto,setsar=1,format=yuv420p[out]"]
+    return inputs, ";".join(graph)
+
+
+def _encode(shot: Shot, pw: int, ph: int, fps: str, target: str, stop=None,
+            over: "Overlay | None" = None, frame_duration: Fraction | None = None) -> None:
+    frames = shot.end - shot.start
+    if over is not None:
+        inputs, graph = overlay_graph(shot, over, pw, ph, fps, frame_duration)
+        _run([_ffmpeg(), "-nostdin", "-v", "error", "-y", *inputs,
+              "-filter_complex", graph, "-map", "[out]", "-frames:v", str(frames),
+              "-an", *encoder()[1], "-r", fps, "-f", "mpegts", target], stop)
+        return
     if shot.panel is not None:
         inputs, graph = _panel_graph(shot, pw, ph, fps, frames)
         _run([_ffmpeg(), "-nostdin", "-v", "error", "-y", *inputs,
@@ -490,7 +592,7 @@ def _encode(shot: Shot, pw: int, ph: int, fps: str, target: str, stop=None) -> N
 
 def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
                _total_frames: int, work: str, progress=None, workers: int = 3,
-               stop=None) -> list[str]:
+               stop=None, overlays: "list[Overlay] | None" = None) -> list[str]:
     """Kuvat paloiksi hakemistoon ``work``: jokainen kuva omaksi palakseen.
 
     ``_total_frames`` on yhteisen rajapinnan vuoksi (AVFoundation tarvitsee
@@ -504,7 +606,8 @@ def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
     import os
     from concurrent.futures import ThreadPoolExecutor
 
-    flat = flatten(shots, frame_duration)
+    flat = split_for_overlays(flatten(shots, frame_duration), overlays or [],
+                              frame_duration)
     fps = _fps(frame_duration)
     names = [os.path.join(work, f"{i:05d}.ts") for i in range(len(flat))]
     done = [0]
@@ -512,7 +615,8 @@ def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
     def one(index: int) -> None:
         if stop is not None and stop.is_set():
             raise Stopped()
-        _encode(flat[index], pw, ph, fps, names[index], stop)
+        piece, over = flat[index]
+        _encode(piece, pw, ph, fps, names[index], stop, over, frame_duration)
         done[0] += 1
         if progress is not None:
             progress(done[0] / max(1, len(flat)))
@@ -581,6 +685,14 @@ def render_audio(sources: list[AudioSource], program_start: float, seconds: floa
 # ------------------------------------------------------------------ kokonaisuus
 
 
+def partial_draw(overlays: "list[Overlay]"):
+    """``draw_parts`` päällekuvat kiinnitettynä, samalla rajapinnalla kuin muut."""
+    def draw(*args, **kwargs):
+        return draw_parts(*args, overlays=overlays, **kwargs)
+
+    return draw
+
+
 def video_backend():
     """``(nimi, palat)``: AVFoundation macOS:llä, muuten ffmpeg.
 
@@ -606,7 +718,8 @@ def video_backend():
 
 def render_program(shots: list[Shot], sources: list[AudioSource], pw: int, ph: int,
                    frame_duration: Fraction, total_frames: int, program_start: float,
-                   out_path: str, progress=None, stop=None) -> None:
+                   out_path: str, progress=None, stop=None,
+                   overlays: "list[Overlay] | None" = None) -> None:
     """Kuva, ääni ja yhdistäminen: valmis MP4 ``out_path``iin.
 
     ``stop`` (``threading.Event``) pysäyttää kesken: käynnissä olevat
@@ -638,6 +751,10 @@ def render_program(shots: list[Shot], sources: list[AudioSource], pw: int, ph: i
     seconds = float(total_frames * frame_duration)
     began = time.monotonic()
     backend, draw = video_backend()
+    if overlays:
+        # AVFoundation-polku ei vielä piirrä päällekuvia (suunnitelman vaihe 5,
+        # vain Macilla todennettavissa): päällekuvallinen ajo menee ffmpegillä.
+        backend, draw = f"ffmpeg/{encoder()[0]}", partial_draw(overlays)
     log(f"alkaa: {len(shots)} kuvaa, {seconds / 60:.1f} min, {pw}×{ph}, "
         f"{backend} -> {out_path}")
 

@@ -132,7 +132,7 @@ def test_an_insert_across_a_shot_boundary_is_continuous(tmp_path):
 @needs_ffmpeg
 def test_a_video_insert_plays_from_its_start_at_the_span_start(tmp_path):
     _base(tmp_path / "b.mp4")
-    _base(tmp_path / "v.mp4", color="green")
+    _base(tmp_path / "v.mp4", color="lime")
     out = _render(tmp_path, [Shot(0, 50, str(tmp_path / "b.mp4"), 0.0, W, H)],
                   [Overlay(10, 30, str(tmp_path / "v.mp4"), False)])
     assert _is(_pixel(out, 12), "green")
