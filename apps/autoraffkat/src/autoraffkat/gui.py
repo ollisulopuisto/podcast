@@ -162,11 +162,56 @@ PROJECT_DROP_SUFFIXES = (".fcpxml", ".fcpxmld")
 
 def classify_drop(event: dict) -> dict:
     """Sorts a native drop event: ``{"media": [...], "project": str | None,
-    "unsupported": [names]}``. Not implemented yet.
+    "unsupported": [names]}``.
 
-    Any file ffprobe can read is media, so only the project suffixes are
-    special; the media inspection reports files that are not media."""
-    return {"media": [], "project": None, "unsupported": []}
+    pywebview's native layer resolves each dropped file to its true path
+    (``pywebviewFullPath``). The resolved path, not the event's name, decides
+    the kind. Any file ffprobe can read is media, so only the project suffixes
+    are special; the media inspection reports files that are not media. A file
+    without a resolved path is named in ``unsupported``, never guessed at.
+    """
+    files = ((event or {}).get("dataTransfer") or {}).get("files") or []
+    media: list[str] = []
+    project: str | None = None
+    unsupported: list[str] = []
+    for entry in files:
+        path = entry.get("pywebviewFullPath")
+        if not path:
+            unsupported.append(str(entry.get("name") or "?"))
+        elif str(path).lower().endswith(PROJECT_DROP_SUFFIXES):
+            project = project or str(path)
+        else:
+            media.append(str(path))
+    return {"media": media, "project": project, "unsupported": unsupported}
+
+
+def forward_drop(event: dict, evaluate_js) -> None:
+    """Hands the sorted drop to the page."""
+    plan = classify_drop(event)
+    if not (plan["media"] or plan["project"] or plan["unsupported"]):
+        return
+    evaluate_js(
+        "window.__autoraffkatDropped && "
+        f"window.__autoraffkatDropped({json.dumps(plan)})"
+    )
+
+
+def register_drop(window) -> None:
+    """Lets files dropped anywhere on the window open as media or a project.
+
+    Registered through pywebview's DOM API because only those handlers receive
+    the real path; a page-side listener sees a File without one. The dragover
+    default must be prevented for a drop to fire at all.
+    """
+    from webview.dom import DOMEventHandler
+
+    def on_drop(event: dict) -> None:
+        forward_drop(event, window.evaluate_js)
+
+    window.dom.body.on(
+        "dragover", DOMEventHandler(lambda _event: None, prevent_default=True)
+    )
+    window.dom.body.on("drop", DOMEventHandler(on_drop, prevent_default=True))
 
 
 def name_the_app(name: str) -> bool:
@@ -230,6 +275,7 @@ def launch_gui(
         js_api=api,
     )
     api.window = window
+    register_drop(window)
 
     def on_closed():
         server.stop()
