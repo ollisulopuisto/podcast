@@ -2093,8 +2093,18 @@ def create_app(state: AppState) -> FastAPI:
         liitännäisen: se kestää sekunteja, eikä sitä saa tehdä 800:lle.
         """
         try:
-            specs, total = chain.parameter_specs(path)
+            specs, total = editor.probe_specs(path)
         except ChainError as exc:
+            # Rikkinäinen liitännäinen ei saa jäädä projektiin: muuten virhe
+            # (tai kaatuminen) toistuu joka avauksella.
+            with state.lock:
+                audio = state.settings.audio
+                if path and audio.plugin_path == path:
+                    audio.plugin_path = ""
+                    audio.plugin_state = ""
+                    audio.plugin_params = {}
+                    if state.xml_path:
+                        project.save(state.xml_path, state.settings)
             raise HTTPException(400, str(exc)) from exc
         return {"params": specs, "total": total}
 
