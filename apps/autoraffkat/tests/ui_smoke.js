@@ -568,6 +568,7 @@ async function asyncPaths() {
   /* Renderöinti: vienti renderöintipyynnöllä ja edistymisen seuranta. */
   await step('renderVideo', () => context.renderVideo());
   await step('watchVideo', () => context.watchVideo());
+  await step('watchVideoSoon', () => context.watchVideoSoon());
   await step('openXml', () => context.openXml('/x/test.fcpxml'));
   /* Ilman polkua: selaimen haara, jossa valitsin on palvelimella. */
   await step('openXml (valitsin)', () => context.openXml());
