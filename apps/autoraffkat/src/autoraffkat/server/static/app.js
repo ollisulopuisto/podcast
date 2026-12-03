@@ -2121,6 +2121,16 @@ async function loadPluginParams(path) {
                                  + encodeURIComponent(path));
     const data = await response.json();
     pluginParams[path] = (response.ok && data && data.params) ? data : 'error';
+    if (!response.ok) {
+      /* Palvelin on jo tyhjentänyt valinnan projektista; sama täällä, ettei
+         seuraava tallennus kirjoita sitä takaisin. */
+      if (state.audio.plugin_path === path) {
+        state.audio.plugin_path = '';
+        state.audio.plugin_state = '';
+        state.audio.plugin_params = {};
+      }
+      banner((data && data.detail) || T('audio.pluginLoading'), true);
+    }
   } catch (err) {
     pluginParams[path] = 'error';
   }

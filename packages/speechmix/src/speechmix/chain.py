@@ -329,6 +329,8 @@ def load_plugin(path: str, params: dict | None = None, state: str | None = None)
         raise ChainError(
             t("audio.plugin_failed", name=os.path.basename(path), error=exc)
         ) from exc
+    if getattr(plugin, "is_instrument", False):
+        raise ChainError(t("audio.plugin_instrument", name=os.path.basename(path)))
     apply_state(plugin, state)
     apply_parameters(plugin, params)
     return plugin

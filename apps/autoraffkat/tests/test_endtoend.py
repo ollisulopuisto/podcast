@@ -1121,11 +1121,12 @@ def test_plugin_parameters_accept_only_scalars(scratch_xml, tmp_path):
 
 def test_plugin_parameters_endpoint_lists_the_controls(scratch_xml, monkeypatch):
     """Säätimet ovat oma pyyntönsä: liitännäisen lataus kestää sekunteja."""
-    from speechmix import chain
+    from speechmix import editor
 
+    # Kyselyn tekee lapsiprosessi (editor.probe_specs), ei isäntäprosessi.
     monkeypatch.setattr(
-        chain,
-        "parameter_specs",
+        editor,
+        "probe_specs",
         lambda path: ([{"name": "mix", "label": "Mix", "type": "float"}], 7),
     )
     state = AppState(xml_path=str(scratch_xml("multicam.fcpxml")))
