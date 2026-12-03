@@ -489,3 +489,29 @@ def test_render_preview_clip_delays_video_when_shift_exceeds_start(tmp_path, mon
     filters = captured["cmd"][captured["cmd"].index("-filter_complex") + 1]
     assert "adelay=2000" in filters
     assert "tpad=start_mode=add:start_duration=2.000" in filters
+
+
+def test_render_preview_clip_runs_the_resolved_ffmpeg_not_a_bare_name(tmp_path, monkeypatch):
+    # Paketoidussa sovelluksessa ffmpeg ei ole PATHissa: esikatselun pitää
+    # ajaa get_binary_path("ffmpeg")n palauttama binääri, myös mpeg4-varassa.
+    # Pelkkä "ffmpeg" antoi "[Errno 2] No such file or directory: 'ffmpeg'".
+    from speechmix import binaries
+
+    reference = tmp_path / "ref.mp4"
+    reference.write_bytes(b"x")
+    monkeypatch.setattr(binaries, "get_binary_path", lambda name: f"/bundle/{name}")
+    monkeypatch.setattr(media_import.probe, "info", lambda path: {"video": True})
+    commands = []
+
+    def failing_then_ok(cmd, **kw):
+        commands.append(list(cmd))
+        if len(commands) == 1:
+            raise RuntimeError("libx264 puuttuu")
+
+    media_import.render_preview_clip(
+        [str(reference)], str(reference), {str(reference): 0.0}, 0.0, 3.0,
+        str(tmp_path / "out.mp4"), runner=failing_then_ok,
+    )
+
+    assert len(commands) == 2, "mpeg4-varakomento ajettiin"
+    assert [cmd[0] for cmd in commands] == ["/bundle/ffmpeg", "/bundle/ffmpeg"]
