@@ -11,6 +11,12 @@ and this project adheres to Calendar Versioning (CalVer).
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
 - Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
 
+## [2026.12.03.2] - 2026-12-03
+
+### Fixed
+- Sync preview (Listen) resolves the bundled ffmpeg instead of a bare `ffmpeg` that the packaged app cannot find (#292).
+- Synkkaesikatselu (Kuuntele) käyttää mukana paketoitua ffmpeg:iä sen sijaan että se kutsuisi pelkkää `ffmpeg`-komentoa, jota paketoitu sovellus ei löydä (#292).
+
 ## [2026.12.03.1] - 2026-12-03
 
 ### Added
