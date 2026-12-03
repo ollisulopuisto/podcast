@@ -36,6 +36,8 @@ from __future__ import annotations
 import base64
 import contextlib
 import json
+import os
+import signal
 import subprocess
 import sys
 import threading
@@ -102,6 +104,48 @@ def open_editor(
     except subprocess.TimeoutExpired as exc:
         raise chain.ChainError(t("audio.editor_timeout")) from exc
     return read_result(child.stdout or "", child.stderr or "", log=log)
+
+
+def probe_specs(path: str, timeout: float = 60.0) -> tuple[list[dict], int]:
+    """Liitännäisen säätimet lapsiprosessista: ``(kuvaukset, kokonaismäärä)``.
+
+    Liitännäisen lataus on natiivia koodia, jonka kaatuminen (SIGSEGV) ei
+    ole Python-poikkeus. Isäntäprosessissa ladattuna se veisi koko sovelluksen
+    mukanaan; lapsessa siitä tulee luettava virhe.
+    """
+    if not path:
+        raise chain.ChainError(t("audio.plugin_missing", path=path))
+    try:
+        child = subprocess.run(
+            editor_command(),
+            input=json.dumps({"mode": "specs", "plugin_path": path}),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise chain.ChainError(t("audio.editor_timeout")) from exc
+    payload: dict = {}
+    for line in (child.stdout or "").splitlines():
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(message, dict):
+            payload = message
+    if payload.get("kind") == "specs":
+        return payload.get("specs") or [], int(payload.get("total") or 0)
+    if payload.get("kind") == "failed":
+        raise chain.ChainError(payload.get("error") or t("audio.editor_failed"))
+    name = os.path.basename(path)
+    if child.returncode < 0:
+        try:
+            how = signal.Signals(-child.returncode).name
+        except ValueError:
+            how = f"signal {-child.returncode}"
+        raise chain.ChainError(t("audio.plugin_crashed", name=name, how=how))
+    tail = (child.stderr or "").strip().splitlines()
+    raise chain.ChainError(tail[-1] if tail else t("audio.plugin_crashed", name=name, how=f"exit {child.returncode}"))
 
 
 def read_result(stdout: str, stderr: str, log=None) -> EditorResult:
@@ -189,6 +233,15 @@ def main() -> int:
     def emit(payload: dict) -> None:
         sys.stdout.write(json.dumps(payload) + "\n")
         sys.stdout.flush()
+
+    if spec.get("mode") == "specs":
+        try:
+            specs, total = chain.parameter_specs(spec["plugin_path"])
+        except Exception as exc:
+            emit({"kind": "failed", "error": f"{exc}"})
+            return 1
+        emit({"kind": "specs", "specs": specs, "total": total})
+        return 0
 
     try:
         plugin = chain.load_plugin(

@@ -535,3 +535,29 @@ def test_estimate_sync_keeps_the_real_envelope_error_per_track(tmp_path, monkeyp
     # Verrokki: toinen mikki mitataan ja sen rivillä ei ole virhettä.
     assert by_name["Wancke"]["shift_seconds"] is not None
     assert by_name["Wancke"]["error"] == ""
+
+
+def test_render_preview_clip_runs_the_resolved_ffmpeg_not_a_bare_name(tmp_path, monkeypatch):
+    # Paketoidussa sovelluksessa ffmpeg ei ole PATHissa: esikatselun pitää
+    # ajaa get_binary_path("ffmpeg")n palauttama binääri, myös mpeg4-varassa.
+    # Pelkkä "ffmpeg" antoi "[Errno 2] No such file or directory: 'ffmpeg'".
+    from speechmix import binaries
+
+    reference = tmp_path / "ref.mp4"
+    reference.write_bytes(b"x")
+    monkeypatch.setattr(binaries, "get_binary_path", lambda name: f"/bundle/{name}")
+    monkeypatch.setattr(media_import.probe, "info", lambda path: {"video": True})
+    commands = []
+
+    def failing_then_ok(cmd, **kw):
+        commands.append(list(cmd))
+        if len(commands) == 1:
+            raise RuntimeError("libx264 puuttuu")
+
+    media_import.render_preview_clip(
+        [str(reference)], str(reference), {str(reference): 0.0}, 0.0, 3.0,
+        str(tmp_path / "out.mp4"), runner=failing_then_ok,
+    )
+
+    assert len(commands) == 2, "mpeg4-varakomento ajettiin"
+    assert [cmd[0] for cmd in commands] == ["/bundle/ffmpeg", "/bundle/ffmpeg"]

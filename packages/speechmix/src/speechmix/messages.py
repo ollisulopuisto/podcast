@@ -33,6 +33,13 @@ FALLBACK: dict[str, str] = {
     "audio.editor_timeout": (
         "The plug-in's window was open too long. Close it and try again."
     ),
+    "audio.plugin_crashed": (
+        "The plug-in crashed while loading: {name} ({how}). "
+        "It was loaded in a separate process, so the app is fine."
+    ),
+    "audio.plugin_instrument": (
+        "{name} is an instrument (a synth), not an effect, so it cannot process audio."
+    ),
     "audio.editor_failed": "The plug-in's window could not be opened.",
     "audio.editor_behind": "The plug-in's window did not come to the front.",
     "audio.program_short": "Mastering fell short: target {target} LUFS, got {got}.",

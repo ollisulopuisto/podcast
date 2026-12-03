@@ -147,6 +147,9 @@ let pending = null;             // ajastin
 let progressTimer = null;
 let speechTimer = null;
 let mixTimer = null;
+/* Seurannan piirto: > 0 kun piirto tulee ajastimelta eikä käyttäjän
+   muutoksesta. Katso `renderAudio`. */
+let pollRender = 0;
 // Onko uudelleenkäsittely varmistettavana. Moduulitasolla, koska painike
 // vaihdetaan paikallaan eikä tila saa kadota vaihdon mukana.
 let mixConfirm = false;
@@ -693,7 +696,7 @@ function renderGlobals() {
            'reaction_lead'],
     toggle: {
       checked: state.globals.reactions,
-      onChange: (on) => { state.globals.reactions = on; renderGlobals(); schedule(0); },
+      onChange: (on) => { state.globals.reactions = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
     },
     body: (body, mark) => { reactionsBody(body, mark, video, reacting); },
   }).row);
@@ -708,7 +711,7 @@ function renderGlobals() {
     value: state.globals.cut_on_movement ? T('panning.on') : T('audio.off'),
     toggle: {
       checked: state.globals.cut_on_movement,
-      onChange: (on) => { state.globals.cut_on_movement = on; renderGlobals(); schedule(0); },
+      onChange: (on) => { state.globals.cut_on_movement = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
     },
   }).row);
 
@@ -760,7 +763,7 @@ function renderGlobals() {
       : T('audio.off'),
     toggle: {
       checked: state.globals.vertical,
-      onChange: (on) => { state.globals.vertical = on; renderGlobals(); schedule(0); },
+      onChange: (on) => { state.globals.vertical = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
     },
     body: (body) => { verticalBody(body, video, reacting); },
   }).row);
@@ -1138,13 +1141,38 @@ function paintReactionNote(shots) {
 
 /* Mittauksen seuranta. Sama kuvio kuin äänellä: palkki liikkuu vain jos
    tilaa kysytään, eikä taustasäie voi kertoa siitä itse. */
+/* Mittaus voi olla käynnissä ilman että painiketta painettiin: palvelin
+   käynnistää sen analyysin jälkeen ja kytkimistä, ja sivun voi ladata
+   kesken ajon. Silloin palkki jäisi ensimmäiseen lukemaansa. */
+function watchVideoIfRunning() {
+  if (state && state.video && state.video.progress && state.video.progress.running) {
+    watchVideo();
+  }
+}
+
+/* Asetuksen muutos voi käynnistää mittauksen palvelimella (kytkimet), eikä
+   asetusvastaus kerro siitä. Kysytään tila kerran hetken päästä. */
+function watchVideoSoon() {
+  setTimeout(async () => {
+    try {
+      const data = await (await fetch('/api/state')).json();
+      if (data && data.video && data.video.progress && data.video.progress.running
+          && state && !(state.video && state.video.progress && state.video.progress.running)) {
+        state.video = data.video;
+        watchVideo();
+      }
+    } catch (err) { /* seuranta on lisä: ei virhettä */ }
+  }, 1200);
+}
+
 function watchVideo() {
   const tick = async () => {
     try {
       const data = await (await fetch('/api/state')).json();
       noteGeneratedAvailability(data);
       state.video = data.video;      // samasta syystä: vain edistyminen
-      renderGlobals();
+      pollRender++;
+      try { renderGlobals(); } finally { pollRender--; }
       if (data.video && data.video.progress && data.video.progress.running) {
         setTimeout(tick, 1000);
       }
@@ -1593,6 +1621,10 @@ function renderPackage() {
 
 function renderAudio() {
   const host = $('audio-panel');
+  /* Ajastimelta tuleva piirto ei saa tuhota paneelia jossa on kohdistus:
+     liitännäiskentän ehdotusvalikko sulkeutuu uudelleenpiirrossa. Käyttäjän
+     oma muutos piirtää aina. */
+  if (pollRender > 0 && host.contains(document.activeElement)) return;
   host.textContent = '';
   const audio = state.audio;
   const info = state.mix || {};
@@ -2121,6 +2153,16 @@ async function loadPluginParams(path) {
                                  + encodeURIComponent(path));
     const data = await response.json();
     pluginParams[path] = (response.ok && data && data.params) ? data : 'error';
+    if (!response.ok) {
+      /* Palvelin on jo tyhjentänyt valinnan projektista; sama täällä, ettei
+         seuraava tallennus kirjoita sitä takaisin. */
+      if (state.audio.plugin_path === path) {
+        state.audio.plugin_path = '';
+        state.audio.plugin_state = '';
+        state.audio.plugin_params = {};
+      }
+      banner((data && data.detail) || T('audio.pluginLoading'), true);
+    }
   } catch (err) {
     pluginParams[path] = 'error';
   }
@@ -2290,7 +2332,8 @@ function watchMix(announce) {
     const data = await (await fetch('/api/state')).json();
     noteGeneratedAvailability(data);
     state.mix = data.mix;
-    renderAudio();
+    pollRender++;
+    try { renderAudio(); } finally { pollRender--; }
   renderPackage();
     if (data.mix.progress.running) return;
     clearInterval(mixTimer);
@@ -3902,6 +3945,7 @@ async function openXml(path) {
   renderHeader(); renderTracks(); renderGlobals();
   watchProgress();
   watchMixIfRunning();
+  watchVideoIfRunning();
   if (state.progress && state.progress.ready) send();
 }
 
@@ -4337,6 +4381,7 @@ async function boot() {
   renderGlobals();
   watchProgress();
   watchMixIfRunning();
+  watchVideoIfRunning();
   if (state.progress && state.progress.ready) send();
 }
 
@@ -4420,6 +4465,7 @@ $('reload').addEventListener('click', async () => {
   renderHeader(); renderTracks(); renderGlobals();
   watchProgress();
   watchMixIfRunning();
+  watchVideoIfRunning();
   if (state.progress && state.progress.ready) setBusy(button, false);
 });
 window.addEventListener('resize', () => { drawBar(); renderRuler(); });

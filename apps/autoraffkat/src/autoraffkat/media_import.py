@@ -12,6 +12,7 @@ from xml.sax.saxutils import quoteattr
 
 from fcpxml.timeline import format_time
 
+from speechmix import binaries
 from speechmix.rms import envelope_for
 
 from . import probe
@@ -565,7 +566,7 @@ def render_preview_clip(
     filters.append(f"{''.join(vid_labels)}hstack=inputs={n}[vout]")
 
     cmd = [
-        "ffmpeg", "-y", *inputs,
+        binaries.get_binary_path("ffmpeg"), "-y", *inputs,
         "-filter_complex", ";".join(filters),
         "-map", "[vout]", "-map", "[aout]",
         "-t", f"{duration_seconds:.3f}",
