@@ -147,6 +147,9 @@ let pending = null;             // ajastin
 let progressTimer = null;
 let speechTimer = null;
 let mixTimer = null;
+/* Seurannan piirto: > 0 kun piirto tulee ajastimelta eikä käyttäjän
+   muutoksesta. Katso `renderAudio`. */
+let pollRender = 0;
 // Onko uudelleenkäsittely varmistettavana. Moduulitasolla, koska painike
 // vaihdetaan paikallaan eikä tila saa kadota vaihdon mukana.
 let mixConfirm = false;
@@ -1144,7 +1147,8 @@ function watchVideo() {
       const data = await (await fetch('/api/state')).json();
       noteGeneratedAvailability(data);
       state.video = data.video;      // samasta syystä: vain edistyminen
-      renderGlobals();
+      pollRender++;
+      try { renderGlobals(); } finally { pollRender--; }
       if (data.video && data.video.progress && data.video.progress.running) {
         setTimeout(tick, 1000);
       }
@@ -1593,6 +1597,10 @@ function renderPackage() {
 
 function renderAudio() {
   const host = $('audio-panel');
+  /* Ajastimelta tuleva piirto ei saa tuhota paneelia jossa on kohdistus:
+     liitännäiskentän ehdotusvalikko sulkeutuu uudelleenpiirrossa. Käyttäjän
+     oma muutos piirtää aina. */
+  if (pollRender > 0 && host.contains(document.activeElement)) return;
   host.textContent = '';
   const audio = state.audio;
   const info = state.mix || {};
@@ -2290,7 +2298,8 @@ function watchMix(announce) {
     const data = await (await fetch('/api/state')).json();
     noteGeneratedAvailability(data);
     state.mix = data.mix;
-    renderAudio();
+    pollRender++;
+    try { renderAudio(); } finally { pollRender--; }
   renderPackage();
     if (data.mix.progress.running) return;
     clearInterval(mixTimer);
