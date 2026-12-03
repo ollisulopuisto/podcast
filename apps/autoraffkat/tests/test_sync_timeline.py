@@ -131,3 +131,35 @@ def test_sync_timeline_module_loads_before_app_and_is_versioned():
     assert html.index("/static/sync_timeline.js") < html.index("/static/app.js")
     server = (STATIC.parent / "app.py").read_text(encoding="utf-8")
     assert '"sync_timeline.js"' in server
+
+
+@needs_node
+def test_row_error_text_comes_from_the_estimate():
+    # Rivi näyttää mittauksen oikean virheen, ei vain yleistä «ei voitu arvioida».
+    script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const src = fs.readFileSync(process.argv[process.argv.length - 1], 'utf8');
+const ctx = { LANG: 'en', out: {} };
+vm.createContext(ctx);
+vm.runInContext(src, ctx);
+vm.runInContext(`
+  out.kind = typeof syncRowError;
+  out.values = typeof syncRowError === 'function' ? [
+    syncRowError({ shift_seconds: null, error: 'ffmpeg exited with code 1' }),
+    syncRowError({ shift_seconds: 1.2, error: '' }),
+    syncRowError({ shift_seconds: null }),
+    syncRowError(undefined),
+    syncRowError({ error: '  spaced  ' }),
+  ] : null;
+`, ctx);
+console.log(JSON.stringify(ctx.out));
+"""
+    proc = subprocess.run(
+        ["node", "-e", script, str(STATIC / "sync_timeline.js")],
+        capture_output=True, text=True, encoding="utf-8", check=True,
+    )
+    out = json.loads(proc.stdout)
+    assert out["kind"] == "function"
+    # Verrokit: ei virhettä tai ei tietuetta antaa tyhjän.
+    assert out["values"] == ["ffmpeg exited with code 1", "", "", "", "spaced"]

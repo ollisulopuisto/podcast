@@ -63,3 +63,10 @@ function syncRowStatus(estimate, value, resultReady, edited) {
   if (Math.abs(Number(estimate.shift_seconds) - Number(value)) > 0.005) return 'manual';
   return Number(estimate.correlation) >= SYNC_GOOD_CORRELATION ? 'good' : 'check';
 }
+
+/* Mittauksen oma virheteksti riville, tai tyhjä. Puhdas funktio: rivi näyttää
+   syyn eikä vain «ei voitu arvioida». */
+function syncRowError(estimate) {
+  if (!estimate || typeof estimate.error !== 'string') return '';
+  return estimate.error.trim();
+}
