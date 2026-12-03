@@ -21,3 +21,47 @@ def test_plugin_params_are_queried_in_a_child_process(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == {"params": [{"name": "mix"}], "total": 1}
+
+
+def test_a_plugin_that_fails_to_load_is_cleared_from_the_project(monkeypatch):
+    # Rikkinäinen liitännäinen jäi tallennettuun projektiin, ja sovellus
+    # kaatui tai virhe toistui joka avauksella.
+    from speechmix import chain, editor
+
+    def crashed(path):
+        raise chain.ChainError("The plug-in crashed while loading: DX7 V (SIGSEGV).")
+
+    monkeypatch.setattr(editor, "probe_specs", crashed)
+    state = AppState(xml_path="")
+    state.settings.audio.plugin_path = "/Library/Audio/Plug-Ins/VST3/DX7 V.vst3"
+    state.settings.audio.plugin_state = "c3RhdGU="
+    state.settings.audio.plugin_params = {"mix": 50.0}
+    client = TestClient(create_app(state))
+
+    response = client.get(
+        "/api/plugin-params", params={"path": state.settings.audio.plugin_path}
+    )
+
+    assert response.status_code == 400
+    assert "crashed" in response.json()["detail"]
+    assert state.settings.audio.plugin_path == ""
+    assert state.settings.audio.plugin_state == ""
+    assert state.settings.audio.plugin_params == {}
+
+
+def test_a_failing_query_for_another_path_keeps_the_chosen_plugin(monkeypatch):
+    """Verrokki: vain valittu liitännäinen tyhjennetään, ei jokaista kyselyä."""
+    from speechmix import chain, editor
+
+    def failing(path):
+        raise chain.ChainError("nope")
+
+    monkeypatch.setattr(editor, "probe_specs", failing)
+    state = AppState(xml_path="")
+    state.settings.audio.plugin_path = "/chosen.vst3"
+    client = TestClient(create_app(state))
+
+    response = client.get("/api/plugin-params", params={"path": "/other.vst3"})
+
+    assert response.status_code == 400
+    assert state.settings.audio.plugin_path == "/chosen.vst3"
