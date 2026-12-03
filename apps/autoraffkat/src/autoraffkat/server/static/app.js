@@ -696,7 +696,7 @@ function renderGlobals() {
            'reaction_lead'],
     toggle: {
       checked: state.globals.reactions,
-      onChange: (on) => { state.globals.reactions = on; renderGlobals(); schedule(0); },
+      onChange: (on) => { state.globals.reactions = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
     },
     body: (body, mark) => { reactionsBody(body, mark, video, reacting); },
   }).row);
@@ -711,7 +711,7 @@ function renderGlobals() {
     value: state.globals.cut_on_movement ? T('panning.on') : T('audio.off'),
     toggle: {
       checked: state.globals.cut_on_movement,
-      onChange: (on) => { state.globals.cut_on_movement = on; renderGlobals(); schedule(0); },
+      onChange: (on) => { state.globals.cut_on_movement = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
     },
   }).row);
 
@@ -763,7 +763,7 @@ function renderGlobals() {
       : T('audio.off'),
     toggle: {
       checked: state.globals.vertical,
-      onChange: (on) => { state.globals.vertical = on; renderGlobals(); schedule(0); },
+      onChange: (on) => { state.globals.vertical = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
     },
     body: (body) => { verticalBody(body, video, reacting); },
   }).row);
@@ -1141,6 +1141,30 @@ function paintReactionNote(shots) {
 
 /* Mittauksen seuranta. Sama kuvio kuin äänellä: palkki liikkuu vain jos
    tilaa kysytään, eikä taustasäie voi kertoa siitä itse. */
+/* Mittaus voi olla käynnissä ilman että painiketta painettiin: palvelin
+   käynnistää sen analyysin jälkeen ja kytkimistä, ja sivun voi ladata
+   kesken ajon. Silloin palkki jäisi ensimmäiseen lukemaansa. */
+function watchVideoIfRunning() {
+  if (state && state.video && state.video.progress && state.video.progress.running) {
+    watchVideo();
+  }
+}
+
+/* Asetuksen muutos voi käynnistää mittauksen palvelimella (kytkimet), eikä
+   asetusvastaus kerro siitä. Kysytään tila kerran hetken päästä. */
+function watchVideoSoon() {
+  setTimeout(async () => {
+    try {
+      const data = await (await fetch('/api/state')).json();
+      if (data && data.video && data.video.progress && data.video.progress.running
+          && state && !(state.video && state.video.progress && state.video.progress.running)) {
+        state.video = data.video;
+        watchVideo();
+      }
+    } catch (err) { /* seuranta on lisä: ei virhettä */ }
+  }, 1200);
+}
+
 function watchVideo() {
   const tick = async () => {
     try {
@@ -3921,6 +3945,7 @@ async function openXml(path) {
   renderHeader(); renderTracks(); renderGlobals();
   watchProgress();
   watchMixIfRunning();
+  watchVideoIfRunning();
   if (state.progress && state.progress.ready) send();
 }
 
@@ -4354,6 +4379,7 @@ async function boot() {
   renderGlobals();
   watchProgress();
   watchMixIfRunning();
+  watchVideoIfRunning();
   if (state.progress && state.progress.ready) send();
 }
 
@@ -4437,6 +4463,7 @@ $('reload').addEventListener('click', async () => {
   renderHeader(); renderTracks(); renderGlobals();
   watchProgress();
   watchMixIfRunning();
+  watchVideoIfRunning();
   if (state.progress && state.progress.ready) setBusy(button, false);
 });
 window.addEventListener('resize', () => { drawBar(); renderRuler(); });
