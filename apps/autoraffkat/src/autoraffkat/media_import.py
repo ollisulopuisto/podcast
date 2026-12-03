@@ -147,6 +147,7 @@ def estimate_sync(
     inputs = [reference, *tracks_to_measure]
     source_by_path = {source.path: source for source in inputs}
     envelopes = {}
+    load_errors: dict[str, str] = {}
     loader = envelope_loader or (
         lambda path, report: envelope_for(
             path,
@@ -170,14 +171,23 @@ def estimate_sync(
                 envelopes[source.path] = loader(source.path)
             else:
                 envelopes[source.path] = loader(source.path, report)
-        except Exception:
+        except Exception as exc:
             if source is reference:
                 raise
+            # Oikea syy talteen: muuten rivin virheeksi jää pelkkä KeyError.
+            load_errors[source.path] = f"{type(exc).__name__}: {exc}"
             continue
         report(1, 1.0)
     reference_envelope = envelopes[reference.path]
     tracks = []
     for source in tracks_to_measure:
+        if source.path in load_errors:
+            tracks.append(
+                {"path": source.path, "name": source.name,
+                 "shift_seconds": None, "correlation": None,
+                 "error": load_errors[source.path], "window_expanded": False}
+            )
+            continue
         try:
             source_envelope = envelopes[source.path]
             full = _full_window_seconds(reference, source)

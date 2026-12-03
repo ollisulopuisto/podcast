@@ -4089,7 +4089,9 @@ function renderMediaSync() {
       hint.textContent = `r=${Number.isFinite(score) ? score.toFixed(2) : '—'}`;
       if (estimate.window_expanded) hint.textContent += ` · ${T('sync.expanded')}`;
     } else {
+      const why = syncRowError(estimate);
       hint.textContent = mediaImport.result ? T('sync.noEstimate') : T('sync.notYet');
+      if (why) hint.textContent += ` (${why})`;
     }
     name.append(hint);
     const shiftLabel = document.createElement('label');
