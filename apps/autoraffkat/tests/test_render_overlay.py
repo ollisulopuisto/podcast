@@ -179,3 +179,16 @@ def test_a_fade_that_crosses_a_shot_cut_renders_and_keeps_its_ramp(tmp_path):
     assert late[0] > early[0]                          # the ramp keeps rising across the cut
     assert _is(_pixel(out, 25), "red")
     assert _pixel(out, 39)[2] > 100                    # fade-out finishes on the last frame
+
+
+@needs_ffmpeg
+def test_a_fade_out_that_starts_in_a_later_shot_still_ends_on_the_last_frame(tmp_path):
+    _base(tmp_path / "b.mp4")
+    _png(tmp_path / "x.png")
+    shots = [Shot(0, 35, str(tmp_path / "b.mp4"), 0.0, W, H),
+             Shot(35, 50, str(tmp_path / "b.mp4"), 1.4, W, H)]
+    out = _render(tmp_path, shots,
+                  [Overlay(10, 40, str(tmp_path / "x.png"), True, fade_in=10, fade_out=8)])
+    assert _is(_pixel(out, 25), "red")
+    assert _pixel(out, 39)[2] > 100
+    assert _is(_pixel(out, 41), "blue")

@@ -547,12 +547,20 @@ def overlay_graph(shot: Shot, over: Overlay, pw: int, ph: int, fps: str,
         inputs += ["-ss", f"{offset:.6f}", "-t", length, "-i", over.path]
     chain = [f"fps={fps}", f"scale={pw}:{ph}:force_original_aspect_ratio=increase",
              f"crop={pw}:{ph}", "setsar=1", "format=yuva420p"]
+    # Häivytys lasketaan päällekuvan omalla ajalla: pala voi alkaa kesken
+    # häivytyksen, ja ``fade`` hylkää negatiivisen ``st``in (löydös
+    # FIND-podcast-288-1). Siirretään siis aika eteenpäin palan alun
+    # etäisyydellä päällekuvan alusta, häivytetään, ja siirretään takaisin.
+    shift = (shot.start - over.start) * seconds
+    if shift > 0 and (over.fade_in > 0 or over.fade_out > 0):
+        chain.append(f"setpts=PTS+{shift:.6f}/TB")
     if over.fade_in > 0 and shot.start < over.start + over.fade_in:
-        start = (over.start - shot.start) * seconds
-        chain.append(f"fade=t=in:st={start:.6f}:d={over.fade_in * seconds:.6f}:alpha=1")
+        chain.append(f"fade=t=in:st=0:d={over.fade_in * seconds:.6f}:alpha=1")
     if over.fade_out > 0 and shot.end > over.end - over.fade_out:
-        start = (over.end - over.fade_out - shot.start) * seconds
+        start = (over.end - over.fade_out - over.start) * seconds
         chain.append(f"fade=t=out:st={start:.6f}:d={over.fade_out * seconds:.6f}:alpha=1")
+    if shift > 0 and (over.fade_in > 0 or over.fade_out > 0):
+        chain.append(f"setpts=PTS-{shift:.6f}/TB")
     chain.append("setpts=PTS-STARTPTS")
     graph = [f"[0:v]{base}[b]", f"[1:v]{','.join(chain)}[o]",
              "[b][o]overlay=0:0:eof_action=pass:format=auto,setsar=1,format=yuv420p[out]"]
