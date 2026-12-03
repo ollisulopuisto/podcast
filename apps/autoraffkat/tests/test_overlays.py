@@ -4,7 +4,6 @@ import pytest
 
 from autoraffkat import overlays as ov
 
-
 # --- Insert-tietue -----------------------------------------------------------
 
 
@@ -185,7 +184,7 @@ def test_title_fade_defaults_are_10_in_8_out_and_inserts_hard_cut():
 def test_report_lists_kept_snapped_and_no_longer_matching_inserts():
     ins = [
         ov.Insert(id="a", kind=ov.KIND_IMAGE, path="a.png", anchor_file="cam1.mov",
-                  anchor_time=3.0, hint_time=3.0, duration=2.0),
+                  anchor_time=103.0, hint_time=3.0, duration=2.0),
         ov.Insert(id="b", kind=ov.KIND_IMAGE, path="b.png", anchor_file="cam2.mov",
                   anchor_time=99.0, hint_time=15.0, duration=2.0),
     ]
