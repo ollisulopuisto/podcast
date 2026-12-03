@@ -11,6 +11,24 @@ and this project adheres to Calendar Versioning (CalVer).
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
 - Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
 
+## [2026.12.03.2] - 2026-12-03
+
+### Added
+- Drop video, audio or an FCPXML on the window: media goes to the media import (any container ffprobe reads, all files at once), a project opens as before, and a file that cannot be resolved is named in a banner (#303).
+- Pudota video, ääni tai FCPXML ikkunaan: media menee mediatuontiin (mikä tahansa ffprobe-luettava säiliö, kaikki tiedostot kerralla), projekti avautuu kuten ennen, ja tiedosto jonka polkua ei saada selville mainitaan ilmoituksessa (#303).
+
+### Fixed
+- Sync preview (Listen) resolves the bundled ffmpeg instead of a bare `ffmpeg` that the packaged app cannot find (#292).
+- Synkkaesikatselu (Kuuntele) käyttää mukana paketoitua ffmpeg:iä sen sijaan että se kutsuisi pelkkää `ffmpeg`-komentoa, jota paketoitu sovellus ei löydä (#292).
+- Audio plugins are loaded in a child process: a plugin that crashes while loading no longer takes the app down, instruments are refused with a message, and a project whose saved plugin fails to load clears it instead of crashing on every open (#294).
+- Äänilaajennukset ladataan lapsiprosessissa: lataus­vaiheessa kaatuva laajennus ei enää kaada sovellusta, instrumentit hylätään ilmoituksella, ja projekti jonka tallennettu laajennus ei lataudu tyhjentää sen eikä kaadu joka avauksella (#294).
+- The plugin menu no longer vanishes while the audio panel refreshes in the background (#296).
+- Laajennusvalikko ei enää katoa kun äänipaneeli päivittyy taustalla (#296).
+- The reaction measurement bar follows the video job instead of staying at 0 % (#297).
+- Reaktiomittauksen palkki seuraa videotyötä eikä jää nollaan (#297).
+- A sync row that could not be measured shows the real reason, not just "could not estimate" (#301).
+- Synkkarivi jota ei voitu mitata näyttää todellisen syyn eikä pelkkää «ei voitu arvioida» (#301).
+
 ## [2026.12.03.1] - 2026-12-03
 
 ### Added
