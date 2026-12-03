@@ -489,3 +489,49 @@ def test_render_preview_clip_delays_video_when_shift_exceeds_start(tmp_path, mon
     filters = captured["cmd"][captured["cmd"].index("-filter_complex") + 1]
     assert "adelay=2000" in filters
     assert "tpad=start_mode=add:start_duration=2.000" in filters
+
+
+def test_estimate_sync_keeps_the_real_envelope_error_per_track(tmp_path, monkeypatch):
+    # Yhden mikin verhokäyrän purku kaatuu: rivin virhe kertoo oikean syyn,
+    # ei KeyErroria («'/polku/Peter.wav'»), ja toinen mikki mitataan silti.
+    camera = tmp_path / "camera.mp4"
+    broken = tmp_path / "Nyman.wav"
+    fine = tmp_path / "Wancke.wav"
+    for path in (camera, broken, fine):
+        path.touch()
+    monkeypatch.setattr(
+        media_import.probe,
+        "info",
+        lambda path: {
+            "duration": 20.0,
+            **(
+                {"video": {"width": 1280, "height": 720, "fps": 25.0},
+                 "audio": {"channels": 2, "rate": 48000}}
+                if path.endswith(".mp4")
+                else {"audio": {"channels": 1, "rate": 48000}}
+            ),
+        },
+    )
+    rng = np.random.default_rng(5)
+    reference = rng.normal(size=1000)
+    good = np.zeros(1000)
+    good[11:] = reference[:-11]
+    envelopes = {str(camera): reference, str(fine): good}
+
+    def loader(path):
+        if path == str(broken):
+            raise RuntimeError("ffmpeg exited with code 1: Operation not permitted")
+        return envelopes[path]
+
+    result = media_import.estimate_sync(
+        [str(camera), str(broken), str(fine)],
+        reference_path=str(camera),
+        envelope_loader=loader,
+    )
+
+    by_name = {track["name"]: track for track in result["tracks"]}
+    assert by_name["Nyman"]["shift_seconds"] is None
+    assert "Operation not permitted" in by_name["Nyman"]["error"]
+    # Verrokki: toinen mikki mitataan ja sen rivillä ei ole virhettä.
+    assert by_name["Wancke"]["shift_seconds"] is not None
+    assert by_name["Wancke"]["error"] == ""
