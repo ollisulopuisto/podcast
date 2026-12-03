@@ -436,3 +436,23 @@ def test_find_previous_rejects_upward_traversal(tmp_path):
     for bad in _bad_abs_paths(tmp_path):
         with pytest.raises(ValueError, match=r"\.\."):
             project.find_previous(bad)
+
+
+# --- Insertit (plan #285) ----------------------------------------------------
+
+
+def test_inserts_roundtrip_through_the_project_file():
+    from autoraffkat.overlays import KIND_IMAGE, Insert
+
+    settings = ProjectSettings()
+    settings.inserts = [Insert(id="a", kind=KIND_IMAGE, path="/x/kuva.png",
+                               anchor_file="cam1.mov", anchor_time=12.5,
+                               hint_time=30.0, duration=4.0, fade_in=5)]
+    again = ProjectSettings.from_json(settings.to_json())
+    assert again.inserts == settings.inserts
+
+
+def test_a_project_without_inserts_loads_empty_and_writes_no_key():
+    old = ProjectSettings.from_json({"version": 2, "tracks": {}})
+    assert old.inserts == []
+    assert "inserts" not in old.to_json()
