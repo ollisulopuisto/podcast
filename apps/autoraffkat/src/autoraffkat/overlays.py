@@ -228,6 +228,31 @@ class Resolved:
 
 
 @dataclass
+class Placement:
+    """Valmis, ruuduiksi laskettu insertti FCPXML-kirjoittajalle.
+
+    ``start``/``end`` ovat ohjelman ruutuja. ``source_seconds`` on videon
+    kesto tiedostossa (kuvalla 0). Fade-arvot ovat ruutuja; 0 on kova leikkaus.
+    """
+
+    id: str
+    kind: str
+    path: str
+    start: int
+    end: int
+    width: int = 0
+    height: int = 0
+    source_seconds: float = 0.0
+    fade_in: int = 0
+    fade_out: int = 0
+    name: str = ""
+
+    @property
+    def still(self) -> bool:
+        return self.kind == KIND_IMAGE
+
+
+@dataclass
 class ReportEntry:
     id: str
     status: str
