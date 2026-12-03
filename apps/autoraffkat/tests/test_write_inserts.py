@@ -3,7 +3,7 @@
 from fractions import Fraction
 from xml.etree import ElementTree as ET
 
-from conftest import needs_dtd  # noqa: F401  (DTD-tarkistus ajetaan validate_fcpxml-fixturella)
+from conftest import needs_dtd
 
 from autoraffkat.finalcut.read import read_fcpxml
 from autoraffkat.finalcut.write import build_multicam_fcpxml
@@ -34,8 +34,9 @@ def _image(start, end, **kw):
                      start=start, end=end, width=1920, height=1080, **kw)
 
 
-def _lane4(xml):
-    return [e for e in ET.fromstring(xml).iter() if e.get("lane") == "4"]
+def _lane4(xml, root=None):
+    root = ET.fromstring(xml) if root is None else root
+    return [e for e in root.iter() if e.get("lane") == "4"]
 
 
 def test_without_inserts_the_output_is_unchanged(fixture_dir):
@@ -49,7 +50,7 @@ def test_an_image_insert_is_a_lane_4_connected_clip_in_the_hosts_local_time(fixt
     # 125-175 = 5.0-7.0 s, inside the Host shot that starts at 4 s.
     _, xml = _build(fixture_dir, [_image(125, 175)])
     root = ET.fromstring(xml)
-    (clip,) = _lane4(xml)
+    (clip,) = _lane4(xml, root)
     host = next(m for m in root.findall(".//spine/mc-clip") if clip in list(m))
     assert parse_time(host.get("offset")) == 4
     assert parse_time(clip.get("offset")) == parse_time(host.get("start")) + 1
@@ -70,7 +71,7 @@ def test_a_video_insert_is_video_only(fixture_dir):
 def test_the_insert_asset_points_at_its_file_and_the_clip_at_the_asset(fixture_dir):
     _, xml = _build(fixture_dir, [_image(125, 175)])
     root = ET.fromstring(xml)
-    (clip,) = _lane4(xml)
+    (clip,) = _lane4(xml, root)
     asset = next(a for a in root.iter("asset") if a.get("id") == clip.get("ref"))
     assert asset.find("media-rep").get("src").endswith("/tmp/kuva.png")
     assert asset.get("hasVideo") == "1"
@@ -96,8 +97,7 @@ def test_a_hard_cut_insert_has_no_opacity_element(fixture_dir):
     assert clip.find("adjust-blend") is None
 
 
-def test_an_insert_over_a_gap_attaches_to_the_gap(fixture_dir):
-    # The fixture has no gap; a placement past the end of the programme is dropped.
+def test_an_insert_past_the_end_of_the_programme_is_dropped(fixture_dir):
     _, xml = _build(fixture_dir, [_image(5000, 5050)])
     assert not _lane4(xml)
 
@@ -113,3 +113,17 @@ def test_the_output_still_reads_back(fixture_dir, tmp_path):
 def test_the_output_validates_against_the_final_cut_dtd(fixture_dir, validate_fcpxml):
     _, xml = _build(fixture_dir, [_image(125, 175, fade_in=10, fade_out=8)])
     validate_fcpxml(xml)
+
+
+def test_compound_audio_keeps_inserts_out_of_the_audio_copy(fixture_dir):
+    from autoraffkat.project import ProjectSettings
+
+    settings = ProjectSettings()
+    settings.globals.compound_audio = True
+    _, xml = _build(fixture_dir, [_image(125, 175)], settings=settings)
+    root = ET.fromstring(xml)
+    outside = [e for e in _lane4(xml, root)
+               if e in list(root.find(".//project/sequence/spine/mc-clip[@name='Host 02']"))]
+    assert len(outside) == 1
+    for media in root.iter("media"):
+        assert not _lane4(xml, media), "the video-only insert leaked into the audio copy"

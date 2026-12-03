@@ -371,15 +371,15 @@ def _drop_clips(lines: list[str], refs: set[str]) -> list[str]:
     sulkevaan tagiin asti. Itsesulkeva klippi on yksi rivi.
     """
     out: list[str] = []
-    skip = False
+    closing = ""
     for line in lines:
-        if skip:
-            if line.strip() == "</asset-clip>":
-                skip = False
+        if closing:
+            if line.strip() == closing:
+                closing = ""
             continue
-        m = re.search(r'<asset-clip ref="([^"]+)"', line)
-        if m and m.group(1) in refs:
-            skip = not line.rstrip().endswith("/>")
+        m = re.search(r'<(asset-clip|video) ref="([^"]+)"', line)
+        if m and m.group(2) in refs:
+            closing = "" if line.rstrip().endswith("/>") else f"</{m.group(1)}>"
             continue
         out.append(line)
     return out
@@ -2317,6 +2317,92 @@ def _reaction_clips(
     return lines, [*formats.lines, *resources]
 
 
+# Insertien lane (suunnitelma, päätös: lane 4, yhtenäinen). Alempana ovat
+# reaktiot (1-2), tekstikortit (3) ja negatiiviset äänilanet.
+INSERT_LANE = 4
+
+
+def _insert_resources(inserts, next_id, frame_duration) -> tuple[list[str], dict[str, str]]:
+    """Insertien ``<format>``- ja ``<asset>``-resurssit; palauttaa rivit ja id -> asset-id.
+
+    Still-kuvalla ei ole ruutunopeutta eikä kestoa (``0s``), videolla on:
+    Final Cut tulkitsee kuvan niin että sen voi venyttää mihin pituuteen tahansa.
+    """
+    lines: list[str] = []
+    ids: dict[str, str] = {}
+    for ins in inserts:
+        fmt_id, res_id = next_id(), next_id()
+        size = f'width="{ins.width}" height="{ins.height}"'
+        if ins.still:
+            lines.append(f'    <format id="{fmt_id}" name="FFVideoFormatRGB" {size}/>')
+            duration = "0s"
+        else:
+            lines.append(
+                f'    <format id="{fmt_id}" '
+                f'frameDuration="{frames_str(1, frame_duration)}" {size}/>')
+            length = to_frames(Fraction(ins.source_seconds).limit_denominator(48000),
+                               frame_duration)
+            duration = frames_str(max(1, length), frame_duration)
+        name = ins.name or os.path.basename(ins.path)
+        lines += [
+            f'    <asset id="{res_id}" name={quoteattr(name)} start="0s" '
+            f'duration="{duration}" hasVideo="1" videoSources="1" format="{fmt_id}">',
+            f'      <media-rep kind="original-media" src={quoteattr(file_url(ins.path))}/>',
+            "    </asset>",
+        ]
+        ids[ins.id] = res_id
+    return lines, ids
+
+
+def _insert_lines(inserts, res_ids, a: int, b: int, host_start: int,
+                  frame_duration) -> list[str]:
+    """Insertit joiden alku osuu isäntäklipin ruutuihin ``[a, b)``.
+
+    Liitetty klippi on isäntänsä paikallisessa ajassa: offset on isännän
+    ``start`` plus matka isännän alusta. Insertti liitetään siihen klippiin
+    jonka alla sen alku on, kuten reaktiot, ja sama ajautumisriski ripple-
+    muokkauksessa on (suunnitelma, Attach point). Vain kuva (``srcEnable``),
+    koska V1:n insertit ovat äänettömiä.
+    """
+    indent = "              "
+    lines: list[str] = []
+    for ins in inserts:
+        if not (a <= ins.start < b) or ins.end <= ins.start or ins.id not in res_ids:
+            continue
+        dur = ins.end - ins.start
+        name = ins.name or os.path.basename(ins.path)
+        attrs = (
+            f'ref="{res_ids[ins.id]}" lane="{INSERT_LANE}" '
+            f'offset="{frames_str(host_start + ins.start - a, frame_duration)}" '
+            f"name={quoteattr(name)} "
+            f'start="0s" duration="{frames_str(dur, frame_duration)}"'
+        )
+        tag = "video" if ins.still else "asset-clip"
+        if not ins.still:
+            attrs += ' srcEnable="video"'
+        keys: list[tuple[int, float]] = []
+        if ins.fade_in > 0:
+            keys += [(0, 0.0), (ins.fade_in, 1.0)]
+        if ins.fade_out > 0:
+            keys += [(max(0, dur - ins.fade_out), 1.0), (dur, 0.0)]
+        if not keys:
+            lines.append(f"{indent}<{tag} {attrs}/>")
+            continue
+        lines.append(f"{indent}<{tag} {attrs}>")
+        lines.append(f"{indent}  <adjust-blend>")
+        lines.append(f'{indent}    <param name="amount">')
+        lines.append(f"{indent}      <keyframeAnimation>")
+        for frame, value in keys:
+            lines.append(
+                f'{indent}        <keyframe time="{frames_str(frame, frame_duration)}" '
+                f'value="{value:g}"/>')
+        lines.append(f"{indent}      </keyframeAnimation>")
+        lines.append(f"{indent}    </param>")
+        lines.append(f"{indent}  </adjust-blend>")
+        lines.append(f"{indent}</{tag}>")
+    return lines
+
+
 def build_multicam_fcpxml(
     timeline,
     segments: list[Segment],
@@ -2336,6 +2422,7 @@ def build_multicam_fcpxml(
     shots: list | None = None,
     passthrough: list[str] | None = None,
     package: tuple[list, list] | None = None,
+    inserts: list | None = None,
 ) -> str:
     """Rakentaa monikameraleikkauksen: yksi ``<mc-clip>`` per kuva.
 
@@ -2343,6 +2430,9 @@ def build_multicam_fcpxml(
     masta: tekstikortit kirjoitetaan reaktioiden yläpuolelle lanen 3 ja
     musiikkipohjat vaimennuskäyröineen lanelle -4. Molemmat liitetään
     ensimmäiseen kuvaklippiin, kuten tilaääni.
+
+    ``inserts``: ``overlays.Placement``-lista (ruutuina) lanelle 4, vain kuva.
+    Tyhjä tai puuttuva ei muuta tulosta tavuakaan.
 
     ``passthrough``: raitojen avaimet joiden ääni soi lähteen tavoin vaikka
     niille ei ole mikkirooleja (``roles``-vapaa miksaus). Ilman tätä
@@ -2443,6 +2533,9 @@ def build_multicam_fcpxml(
         next_free[0] += 1
         return fid
 
+    inserts = [i for i in (inserts or []) if 0 <= i.start < program_frames]
+    insert_lines, insert_ids = _insert_resources(inserts, next_id, frame_duration)
+    extra_resources += insert_lines
     attached_room = False
     attached_package = False
     attached_reactions = False
@@ -2489,11 +2582,14 @@ def build_multicam_fcpxml(
         if mc is None:
             # Osien välinen aukko: sisältöä ei ole, mutta spine ei saa katketa.
             _record(shots, a, b, None, 0, None, _NO_MOVE, settings)
-            body.append(
-                f'            <gap name="Gap" '
-                f'offset="{frames_str(a + tc_frames, frame_duration)}" start="0s" '
-                f'duration="{frames_str(b - a, frame_duration)}"/>'
-            )
+            gap = (f'            <gap name="Gap" '
+                   f'offset="{frames_str(a + tc_frames, frame_duration)}" start="0s" '
+                   f'duration="{frames_str(b - a, frame_duration)}"')
+            over = _insert_lines(inserts, insert_ids, a, b, 0, frame_duration)
+            if over:
+                body += [gap + ">", *over, "            </gap>"]
+            else:
+                body.append(gap + "/>")
             continue
 
         # Kehystys: spanin osa se media-alkio jonka sijoitus kattaa alun —
@@ -2657,6 +2753,8 @@ def build_multicam_fcpxml(
                             width=clip.width, height=clip.height,
                             scale0=1.0, scale1=1.0, lane=clip.lane,
                         ))
+        sources = sources + _insert_lines(
+            inserts, insert_ids, a, b, start_frames, frame_duration)
         sources = sources + speaker_keyword
         if sources:
             body.append("            <mc-clip " + " ".join(attrs) + ">")
@@ -2673,9 +2771,11 @@ def build_multicam_fcpxml(
     # yleissäädin ja puhujakohtainen säätö ovat samassa ikkunassa.
     if settings is not None and settings.globals.compound_audio:
         video_only = audio_only = None
+        if insert_ids:
+            video_only = set(insert_ids.values())
         if package_ids and package is not None:
-            video_only = {package_ids[c.kind] for c in package[0]
-                          if c.kind in package_ids}
+            video_only = (video_only or set()) | {
+                package_ids[c.kind] for c in package[0] if c.kind in package_ids}
             audio_only = {package_ids[c.kind] for c in package[1]
                           if c.kind in package_ids}
         # Vapaat id:t lasketaan laajennetusta lohkosta, jotta
