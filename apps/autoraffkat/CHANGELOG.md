@@ -11,6 +11,16 @@ and this project adheres to Calendar Versioning (CalVer).
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
 - Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
 
+## [2026.12.03.1] - 2026-12-03
+
+### Added
+- Overlay inserts V1 (#286, plan #285): insert images/video over the edit - pure logic (#287), ffmpeg render (#288), lane 4 clips in the FCPXML (#289), project-file persistence (#290).
+- Overlay-lisäysten V1 (#286, suunnitelma #285): kuvien/videon lisääminen leikkauksen päälle - puhdas logiikka (#287), ffmpeg-renderöinti (#288), lane 4 -klipit FCPXML:ssä (#289), tallennus projektitiedostoon (#290).
+
+### Fixed
+- A portrait or square wide-panel source is clipped to the panel in the FCPXML instead of overflowing it (#253).
+- Pysty- tai neliömäinen lähde leikkautuu laajaan paneeliin FCPXML:ssä sen sijaan että se valuisi yli (#253).
+
 ## [2026.11.28.1] - 2026-11-28
 
 ### Fixed
