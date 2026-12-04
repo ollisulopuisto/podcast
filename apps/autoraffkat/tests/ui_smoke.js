@@ -171,6 +171,7 @@ function fireAll(report) {
 }
 
 const document = {
+  body: makeElement('body'),
   createElement: (tag) => makeElement(tag),
   createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
   getElementById(id) {
@@ -668,6 +669,79 @@ async function asyncPaths() {
     if (!kept || kept.value !== '1.25') {
       throw new Error(`käsin syötetty siirto ei säilynyt lisäyksessä: ${kept && kept.value}`);
     }
+  });
+  /* Pudotuksen jälkeen ffprobe lukee jokaisen tiedoston, verkkolevyltä
+     sekunteja: paneeli ja palkki näkyvät heti, ei vasta vastauksen jälkeen.
+     Lukemisen aikana pudotetut lisätään perään, eivätkä korvaa valintaa. */
+  await step('openMedia näyttää edistymisen', async () => {
+    const original = routes['/api/media/inspect'];
+    const waiting = [];
+    routes['/api/media/inspect'] = (body) => new Promise((resolve) => {
+      waiting.push(() => resolve(original(body)));
+    });
+    const sheet = registry.get('media-sync');
+    const bar = () => registry.get('media-sync-bar').children.length;
+    const tick = () => new Promise((resolve) => setImmediate(resolve));
+    try {
+      registry.get('media-sync-close')._handlers.click[0]();
+      context.window.__autoraffkatDropped({ media: ['/x/camera.mp4'] });
+      await tick();
+      if (sheet.classList.contains('hidden')) throw new Error('paneeli ei auennut heti');
+      if (!bar()) throw new Error('edistymispalkki puuttuu lukemisen ajalta');
+      if (!registry.get('media-sync-import').disabled) throw new Error('tuonti ei ole estetty');
+      context.window.__autoraffkatDropped({ media: ['/x/mic.wav'] });
+      while (waiting.length) { waiting.shift()(); await tick(); await tick(); }
+      const count = vm.runInContext('mediaImport.paths.length', context);
+      if (count !== 2) throw new Error(`lukemisen aikainen pudotus katosi: ${count}`);
+      if (bar()) throw new Error('palkki jäi näkyviin');
+
+      /* Sulje kesken lukemisen: myöhästyvä vastaus ei avaa paneelia. */
+      registry.get('media-sync-close')._handlers.click[0]();
+      const late = context.openMedia(['/x/camera.mp4']);
+      await tick();
+      registry.get('media-sync-close')._handlers.click[0]();
+      while (waiting.length) waiting.shift()();
+      await late;
+      if (!sheet.classList.contains('hidden')) throw new Error('suljettu paneeli aukesi uudestaan');
+    } finally {
+      routes['/api/media/inspect'] = original;
+    }
+  });
+  await step('openMedia (täysi valinta takaisin)', async () => {
+    await context.openMedia(['/x/camera.mp4', '/x/mic.wav']);
+  });
+  /* Ilman projektia näkyy vain aloitusnäkymä: tyhjä työtila näytti nollia,
+     «kind.»-avaimen ja ikuisen «envelopes 0/0» -palkin. */
+  await step('tyhjä aloitusnäkymä', () => {
+    const body = context.document.body;
+    vm.runInContext("state.xml_path = ''; renderHeader(); watchProgress();", context);
+    if (!body.classList.contains('empty')) throw new Error('body.empty puuttuu');
+    if (registry.get('status').children.length) throw new Error('edistymisrivi näkyy tyhjänä');
+    vm.runInContext("state.xml_path = '/x/a.fcpxml'; renderHeader();", context);
+    if (body.classList.contains('empty')) throw new Error('body.empty jäi päälle');
+    vm.runInContext('delete state.xml_path;', context);
+  });
+  /* Sininen nappi on seuraava askel: ennen arviota Arvioi synkka, vasta
+     arvion tai käsin annetun siirron jälkeen Jatka. */
+  await step('synkan ensisijainen nappi', () => {
+    const primary = (id) => registry.get(id).classList.contains('primary');
+    const expect = (estimate, when) => {
+      if (primary('media-sync-estimate') !== estimate
+          || primary('media-sync-import') === estimate) {
+        throw new Error(`väärä ensisijainen nappi: ${when}`);
+      }
+    };
+    vm.runInContext('mediaImport.result = null; mediaImport.edited = {}; renderMediaSync();', context);
+    expect(true, 'ennen arviota');
+    vm.runInContext("mediaImport.edited = { '/x/mic.wav': true }; renderSyncTimeline();", context);
+    expect(false, 'käsin annetun siirron jälkeen');
+    vm.runInContext(`mediaImport.edited = {}; mediaImport.result = { tracks: [
+      { path: '/x/mic.wav', shift_seconds: 0.25, correlation: 0.9 }] }; renderMediaSync();`, context);
+    expect(false, 'arvion jälkeen');
+    vm.runInContext('mediaImport.result = null; renderMediaSync();', context);
+    const mic = registry.get('media-sync-sources').children
+      .flatMap((row) => row.children).filter((el) => el.className === 'muted');
+    if (mic.some((el) => el.textContent === '/x/mic.wav')) throw new Error('mikin nimi toistuu rivillä');
   });
   await step('estimateMediaSync', async () => {
     const originalTimeout = context.setTimeout;

@@ -67,15 +67,24 @@
   </select></label>
   <div id="media-sync-timeline" class="sync-timeline" role="group"></div>
   <div id="media-sync-sources" class="sync-sources"></div>
+  <div id="media-sync-bar"></div>
   <p id="media-sync-progress" class="muted" role="status" aria-live="polite"></p>
   <div id="media-sync-preview-box" class="hidden">
     <video id="media-sync-preview" controls preload="metadata"></video>
   </div>
   <div class="sync-actions">
     <button id="media-sync-add" type="button" class="ghost" data-t="sync.addFiles">Lisää tiedostoja…</button>
-    <button id="media-sync-estimate" type="button" class="ghost" data-t="sync.estimate">Arvioi synkka</button>
+    <button id="media-sync-estimate" type="button" class="primary" data-t="sync.estimate">Arvioi synkka</button>
     <button id="media-sync-listen" type="button" class="ghost" data-t="sync.listenAll">Kuuntele yhteinen kohta</button>
-    <button id="media-sync-import" type="button" class="primary" data-t="sync.import">Käytä siirtoja ja jatka</button>
+    <button id="media-sync-import" type="button" class="ghost" data-t="sync.import">Käytä siirtoja ja jatka</button>
+  </div>
+</section>
+<section id="start" class="start" aria-labelledby="start-title">
+  <h2 id="start-title" data-t="start.title">Pudota kamera- ja mikrofonitiedostot tähän</h2>
+  <p class="muted" data-t="start.help">Voit pudottaa myös valmiin FCPXML-projektin.</p>
+  <div class="start-actions">
+    <button id="start-import" type="button" class="primary" data-t="start.import">Tuo media…</button>
+    <button id="start-open" type="button" class="ghost" data-t="start.open">Avaa XML…</button>
   </div>
 </section>
 

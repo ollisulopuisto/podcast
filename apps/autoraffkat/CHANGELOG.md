@@ -7,6 +7,20 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- With no project open the window shows only a drop zone with Import media and Open XML.
+- Ilman avattua projektia ikkunassa näkyy vain pudotusalue sekä Tuo media ja Avaa XML.
+- A progress bar while dropped files are being read and while sync is estimated. Files dropped during the reading are added after it.
+- Edistymispalkki, kun pudotettuja tiedostoja luetaan ja synkkaa arvioidaan. Lukemisen aikana pudotetut lisätään perään.
+
+### Changed
+- Media import: Estimate sync is the highlighted button until there is an estimate or a typed offset; its buttons stay visible when the list scrolls.
+- Mediatuonti: Arvioi synkka on korostettu kunnes on arvio tai käsin annettu siirto; napit pysyvät näkyvissä listaa vieritettäessä.
+
+### Fixed
+- Media import rows no longer repeat the microphone's file name or give Listen a line of its own.
+- Mediatuonnin rivit eivät enää toista mikin tiedostonimeä eivätkä anna Kuuntele-napille omaa riviä.
+
 ## [2026.12.04.5] - 2026-12-04
 
 ### Fixed

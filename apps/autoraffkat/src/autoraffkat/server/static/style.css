@@ -825,7 +825,7 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
 .sync-head p { margin: 4px 0 12px; }
 .sync-panel > .field { max-width: 520px; }
 .sync-sources { display: grid; gap: 8px; margin: 12px 0; }
-.sync-source { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, .75fr) minmax(180px, 1fr); gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.sync-source { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, 220px) 110px 90px; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
 .sync-source input { width: 100%; }
 .sync-source small { display: block; color: var(--muted); }
 .sync-actions { justify-content: flex-end; }
@@ -961,3 +961,16 @@ body.native-menus header { flex-wrap: nowrap; }
 /* Kortin tekniset tiedot ja mikin säätimet, suljettuna oletuksena. */
 .card-details > summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 4px 0; }
 .card-details .tags { white-space: normal; margin-bottom: 6px; }
+
+/* Tuonnin napit pysyvät näkyvissä, kun lähteitä on enemmän kuin mahtuu. */
+.sync-actions { position: sticky; bottom: -1px; z-index: 2; background: var(--panel); padding: 8px 0; }
+
+/* Aloitusnäkymä: ilman projektia ei ole työkaluriviä eikä työtilaa. */
+.start { display: none; }
+body.empty header, body.empty #status, body.empty main.workspace { display: none; }
+body.empty .start { display: flex; flex-direction: column; align-items: center; justify-content: center;
+                    min-height: calc(100vh - 40px); margin-top: 16px; border: 2px dashed var(--line);
+                    border-radius: 12px; text-align: center; }
+body.empty #media-sync:not(.hidden) ~ #start { display: none; }
+body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overflow: auto; }
+.start-actions { display: flex; gap: 8px; }

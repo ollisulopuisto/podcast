@@ -3353,7 +3353,13 @@ async function watchRender(button) {
 
 /* ------------------------------------------------------------ käynnistys */
 
+/* Palvelin lähettää tyhjän xml_pathin, kun mitään ei ole avattu. */
+function noProject() {
+  return 'xml_path' in state && !state.xml_path;
+}
+
 function renderHeader() {
+  document.body.classList.toggle('empty', noProject());
   if (typeof Shell !== 'undefined') Shell.page.project(state);
   renderHistory();
   renderExportDest();
@@ -3389,7 +3395,7 @@ function renderHeader() {
    valmistuu, ajetaan päätös kerran automaattisesti. */
 function watchProgress() {
   clearInterval(progressTimer);
-  if (state.progress && state.progress.ready) {
+  if (noProject() || (state.progress && state.progress.ready)) {
     $('status').textContent = '';
     setBusy($('reload'), false);
     return;
@@ -4101,9 +4107,29 @@ async function pickMediaPaths() {
   return paths || [];
 }
 
-async function openMedia(paths) {
-  if (!paths) paths = await pickMediaPaths();
-  if (!paths || paths.length === 0) return;
+/* Tiedostojen lukeminen (ffprobe tiedosto kerrallaan) kestää verkkolevyltä
+   sekunteja, joten paneeli ja palkki näkyvät heti. `mediaReading` on kesken
+   oleva luku; sulkeminen kasvattaa `mediaEpoch`ia, jolloin myöhästyvä vastaus
+   hylätään. */
+let mediaDrops = Promise.resolve();   // pudotukset yksi kerrallaan
+let mediaEpoch = 0;
+let mediaClosed = 0;
+
+function showMediaBar(fraction) {
+  const bar = $('media-sync-bar');
+  bar.textContent = '';
+  if (fraction !== undefined) bar.append(progressBar(fraction));
+}
+
+async function inspectMedia(paths) {
+  const add = $('media-sync-add');
+  const gated = ['media-sync-estimate', 'media-sync-import', 'media-sync-listen']
+    .map((id) => $(id));
+  const before = gated.map((button) => button.disabled);
+  add.disabled = true;
+  gated.forEach((button) => { button.disabled = true; });
+  $('media-sync-progress').textContent = T('sync.reading', { count: paths.length });
+  showMediaBar(null);
   try {
     const response = await fetch('/api/media/inspect', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -4111,12 +4137,33 @@ async function openMedia(paths) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Could not inspect media.');
+    return data;
+  } finally {
+    add.disabled = false;
+    gated.forEach((button, i) => { button.disabled = before[i]; });
+    $('media-sync-progress').textContent = '';
+    showMediaBar();
+  }
+}
+
+async function openMedia(paths) {
+  if (!paths) paths = await pickMediaPaths();
+  if (!paths || paths.length === 0) return;
+  const epoch = ++mediaEpoch;
+  ['media-sync-reference', 'media-sync-timeline', 'media-sync-sources']
+    .forEach((id) => $(id).replaceChildren());
+  $('media-sync').classList.remove('hidden');
+  try {
+    const data = await inspectMedia(paths);
+    if (epoch !== mediaEpoch) return;
     mediaImport = { paths, sources: data.sources, references: data.references,
                     reference: data.references[0] || null, result: null };
     $('media-sync').classList.remove('hidden');
     banner('');
     renderMediaSync();
   } catch (err) {
+    if (epoch !== mediaEpoch) return;
+    $('media-sync').classList.add('hidden');
     banner(err.message || T('app.readFailed', { error: err.message }), true);
   }
 }
@@ -4134,13 +4181,10 @@ async function addMediaFiles(dropped) {
   $('media-sync-sources').querySelectorAll('input[data-media-path]').forEach((input) => {
     manual[input.dataset.mediaPath] = input.value;
   });
+  const epoch = mediaEpoch;
   try {
-    const response = await fetch('/api/media/inspect', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: merged }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || 'Could not inspect media.');
+    const data = await inspectMedia(merged);
+    if (epoch !== mediaEpoch || !mediaImport) return;
     mediaImport.paths = merged;
     mediaImport.sources = data.sources;
     mediaImport.references = data.references;
@@ -4163,9 +4207,21 @@ async function addMediaFiles(dropped) {
   }
 }
 
+/* Sininen nappi on seuraava askel. Jatkaa saa aina (valmiiksi synkattu
+   aineisto), mutta sitä ei tarjota ennen arviota tai käsin annettua siirtoa. */
+function paintSyncPrimary() {
+  const done = !!(mediaImport.result
+    || Object.keys(mediaImport.edited || {}).length);
+  [['media-sync-estimate', !done], ['media-sync-import', done]].forEach(([id, on]) => {
+    $(id).classList.toggle('primary', on);
+    $(id).classList.toggle('ghost', !on);
+  });
+}
+
 function renderSyncTimeline() {
   const box = $('media-sync-timeline');
   if (!box || !mediaImport) return;
+  paintSyncPrimary();
   box.replaceChildren();
   const list = $('media-sync-sources');
   const inputs = list.querySelectorAll ? list.querySelectorAll('input[data-media-path]') : [];
@@ -4282,7 +4338,7 @@ function renderMediaSync() {
     shiftLabel.append(input);
     const kind = document.createElement('span');
     kind.className = 'muted';
-    kind.textContent = source.has_video ? T('sync.camera') : source.name;
+    kind.textContent = T(source.has_video ? 'sync.camera' : 'sync.mic');
     row.append(name, shiftLabel, kind);
     if (source.has_audio) {
       const listen = document.createElement('button');
@@ -4350,6 +4406,7 @@ async function estimateMediaSync() {
       }
       pollFailures = 0;
       if (job.current) {
+        showMediaBar(job.fraction);
         $('media-sync-progress').textContent = T('sync.progress', {
           name: job.current, percent: Math.round(job.fraction * 100),
         });
@@ -4372,6 +4429,7 @@ async function estimateMediaSync() {
     $('media-sync-reference').disabled = false;
     $('media-sync-add').disabled = false;
     $('open-media').disabled = false;
+    showMediaBar();
     setBusy(button, false);
   }
 }
@@ -4550,6 +4608,8 @@ $('bar').addEventListener('click', (event) => {
   setProgramMark(rangeMode, at);
 });
 $('open').addEventListener('click', () => openXml());
+$('start-import').addEventListener('click', () => openMedia());
+$('start-open').addEventListener('click', () => openXml());
 /* Päänäkymän Tuo media -nappi on sama toiminto kuin paneelin Lisää
    tiedostoja -nappi: auki olevaan synkkausvalintaan se YHDISTÄÄ uudet
    tiedostot, ei aloita alusta. Kamerat ja mikrofonit ovat usein eri
@@ -4562,6 +4622,9 @@ $('media-sync-close').addEventListener('click', () => {
   /* Sulkeminen hylkää koko tuontivalinnan: Tuo media yhdistää auki olevaan
      valintaan, joten aloitus alusta tapahtuu sulkemalla paneeli ensin. */
   mediaImport = null;
+  mediaEpoch += 1;
+  mediaClosed += 1;
+  showMediaBar();
   $('media-sync').classList.add('hidden');
 });
 $('media-sync-reference').addEventListener('change', (event) => {
@@ -4648,11 +4711,16 @@ window.__autoraffkatDropped = (plan) => {
      katosivat kun mikit pudotettiin perään. Arvioinnin ajan lisäys on pois
      käytöstä, joten pudotuskin ohitetaan. */
   if (plan.media && plan.media.length) {
-    if (mediaImport && !$('media-sync').classList.contains('hidden')) {
-      if (!$('media-sync-add').disabled) addMediaFiles(plan.media);
-    } else {
-      openMedia(plan.media);
-    }
+    /* Lukemisen aikana pudotetut odottavat vuoroaan ja lisätään perään.
+       Paneelin sulkeminen hylkää myös jonossa olevat. */
+    const closed = mediaClosed;
+    mediaDrops = mediaDrops.then(() => {
+      if (closed !== mediaClosed) return null;
+      if (mediaImport && !$('media-sync').classList.contains('hidden')) {
+        return $('media-sync-add').disabled ? null : addMediaFiles(plan.media);
+      }
+      return openMedia(plan.media);
+    });
   }
   else if (plan.project) openXml(plan.project);
 };
