@@ -66,8 +66,9 @@
     <option value="7200" data-t="sync.window2h">±2 h</option>
     <option value="full" data-t="sync.windowFull">Koko aineisto</option>
   </select></label>
-  <div id="media-sync-timeline" class="sync-timeline" role="group"></div>
   <div id="media-sync-sources" class="sync-sources"></div>
+  <audio id="media-sync-sample"></audio>
+  <div id="media-sync-timeline" class="sync-timeline" role="group"></div>
   <div id="media-sync-bar"></div>
   <p id="media-sync-progress" class="muted" role="status" aria-live="polite"></p>
   <div id="media-sync-preview-box" class="hidden">
@@ -134,8 +135,8 @@
 
   <aside class="inspector">
     <div class="tabs" role="radiogroup" aria-label="Asetukset">
-      <label><input type="radio" name="inspector-tab" value="people"><span data-t="tabs.people">Puhujat</span></label>
       <label><input type="radio" name="inspector-tab" value="cut"><span data-t="tabs.cut">Leikkaus</span></label>
+      <label><input type="radio" name="inspector-tab" value="people"><span data-t="tabs.people">Puhujat</span></label>
       <label><input type="radio" name="inspector-tab" value="sound"><span data-t="tabs.sound">Ääni</span></label>
       <label><input type="radio" name="inspector-tab" value="package"><span data-t="tabs.package">Paketti</span></label>
       <label><input type="radio" name="inspector-tab" value="inserts"><span data-t="tabs.inserts">Insertit</span></label>

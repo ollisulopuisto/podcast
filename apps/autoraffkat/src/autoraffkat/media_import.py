@@ -433,6 +433,26 @@ def _best_window(cum, length: int, width: int):
     return (float(sums[index]), index)
 
 
+def solo_start(own, others: list, width: int) -> int:
+    """Ikkunan alku, jossa tämä mikki puhuu ja on muita kovempi.
+
+    Tasot desibeleinä. Pelkkä "yli kynnyksen" osuisi myös vuotoon, jolloin
+    näytteestä kuulisi väärän ihmisen.
+    """
+    import numpy
+
+    own = numpy.asarray(own, dtype=numpy.float64)
+    if not own.size:
+        return 0
+    floor = numpy.percentile(own, 10)
+    lead = numpy.full(own.shape, 20.0)
+    for other in others:
+        other = numpy.asarray(other, dtype=numpy.float64)[: own.size]
+        lead[: other.size] = numpy.minimum(lead[: other.size], own[: other.size] - other)
+    score = numpy.where(own > floor + 12.0, numpy.clip(lead, 0.0, 20.0), 0.0)
+    return _best_window(numpy.cumsum(score), own.size, max(1, width))[1]
+
+
 def pick_preview_spans(
     envelopes: dict,
     reference_path: str,

@@ -120,3 +120,9 @@ def test_people_tab_has_no_redundant_heading_or_help():
     static = Path(__file__).parent.parent / "src/autoraffkat/server/static"
     assert 'data-t="app.tracks"' not in (static / "index.html").read_text(encoding="utf-8")
     assert "coverage.hint" not in (static / "app.js").read_text(encoding="utf-8")
+
+
+def test_cut_is_the_first_tab():
+    html = (Path(__file__).parent.parent
+            / "src/autoraffkat/server/static/index.html").read_text(encoding="utf-8")
+    assert html.index('value="cut"') < html.index('value="people"')

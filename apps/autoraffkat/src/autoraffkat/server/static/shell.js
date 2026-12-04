@@ -3,7 +3,7 @@
 /* Kehys: tarkastimen välilehdet. Valinta on selaimen oma radioryhmä, joten
  * nuolinäppäimet ja ruudunlukija toimivat ilman omaa näppäinkäsittelyä. */
 (function (root) {
-  const TABS = ['people', 'cut', 'sound', 'package', 'inserts', 'project'];
+  const TABS = ['cut', 'people', 'sound', 'package', 'inserts', 'project'];
 
   /* Puhujat ensin, kunnes jokaisella raidalla on tehtävä; sitten leikkaus. */
   function firstTab(state) {
