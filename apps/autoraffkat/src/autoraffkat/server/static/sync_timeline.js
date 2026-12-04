@@ -45,6 +45,13 @@ function syncTimelineLayout(items) {
   };
 }
 
+/* Suomeksi desimaalipilkku, kuten siirroissa: r ja asteikko näkyivät
+   aiemmin pisteellä pilkullisten siirtojen vieressä. */
+function syncDecimal(value, digits) {
+  const text = Number(value).toFixed(digits);
+  return LANG === 'fi' ? text.replace('.', ',') : text;
+}
+
 function syncOffsetLabel(value) {
   const text = (value < 0 ? '−' : '+') + Math.abs(value).toFixed(2);
   return (LANG === 'fi' ? text.replace('.', ',') : text) + ' s';

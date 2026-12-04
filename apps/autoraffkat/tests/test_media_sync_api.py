@@ -571,3 +571,83 @@ def test_media_estimate_second_request_during_thread_start_gets_409(tmp_path, mo
     assert first.status_code == 202
     assert len(spawned) == 1
     assert outcome["status"] == 409
+
+
+def test_media_import_saves_sync_result_for_the_track_cards(tmp_path, monkeypatch):
+    """Tuonti tallentaa arvion asetuksiin: FCPXML säilyttää vain paikat, ja
+    pp 60:n testissä tulos katosi tuonnin jälkeen kokonaan näkyvistä."""
+    from autoraffkat import project
+
+    camera, microphone = _media(tmp_path, monkeypatch)
+    client = TestClient(create_app(AppState(xml_path="")))
+
+    response = client.post(
+        "/api/media/import",
+        json={
+            "paths": [str(camera), str(microphone)],
+            "shifts": {str(microphone): -31.08},
+            "sync": {
+                "reference": str(camera),
+                "tracks": {str(microphone): {
+                    "correlation": 0.77, "manual": False, "window_expanded": False,
+                }},
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    saved = project.read(project.settings_path(response.json()["path"]))
+    assert saved.tracks == {}  # perintä edellisestä jaksosta toimii yhä
+    assert saved.media_sync == {
+        "reference": str(camera),
+        "tracks": {str(microphone): {
+            "shift_seconds": -31.08, "correlation": 0.77,
+            "manual": False, "window_expanded": False,
+        }},
+    }
+
+    state = AppState(xml_path="")
+    state.settings = saved
+    assert server_app._track_sync_json(state, str(camera)) == {"reference": True}
+    assert server_app._track_sync_json(state, str(microphone)) == {
+        "shift_seconds": -31.08, "correlation": 0.77, "manual": False,
+        "window_expanded": False, "reference": False, "reference_name": "camera",
+    }
+    assert server_app._track_sync_json(state, str(tmp_path / "other.wav")) is None
+
+
+def test_media_import_without_estimate_marks_shift_manual(tmp_path, monkeypatch):
+    from autoraffkat import project
+
+    camera, microphone = _media(tmp_path, monkeypatch)
+    client = TestClient(create_app(AppState(xml_path="")))
+
+    response = client.post(
+        "/api/media/import",
+        json={"paths": [str(camera), str(microphone)],
+              "shifts": {str(microphone): 1.5},
+              "sync": {"reference": str(camera), "tracks": {}}},
+    )
+
+    saved = project.read(project.settings_path(response.json()["path"]))
+    assert saved.media_sync["tracks"][str(microphone)]["manual"] is True
+    assert saved.media_sync["tracks"][str(microphone)]["correlation"] is None
+
+
+def test_media_sync_record_drops_broken_entries():
+    from autoraffkat import project
+
+    assert project.media_sync_from_json(None) == {}
+    assert project.media_sync_from_json({"tracks": {}}) == {}
+    record = project.media_sync_from_json({
+        "reference": "/cam.mp4",
+        "tracks": {
+            "/a.wav": {"shift_seconds": "nan"},
+            "/b.wav": {"shift_seconds": 2, "correlation": "x"},
+            "/c.wav": "broken",
+        },
+    })
+    assert record == {"reference": "/cam.mp4", "tracks": {"/b.wav": {
+        "shift_seconds": 2.0, "correlation": None,
+        "manual": False, "window_expanded": False,
+    }}}
