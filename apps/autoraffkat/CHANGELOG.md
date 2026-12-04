@@ -10,6 +10,8 @@ and this project adheres to Calendar Versioning (CalVer).
 ### Added
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
 - Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
+- Overlay inserts V1 UI (#286, plan #285 step 4b): an Inserts panel lists images and videos placed over the edit, with file, moment, duration, status and remove. The server anchors each insert to the cut (`POST /api/inserts`, `DELETE /api/inserts/{id}`), the export writes them to lane 4 of a multicam FCPXML and the MP4 render draws them. Horizontal export only; a flat XML export warns that inserts are not written.
+- Overlay-lisäysten V1-käyttöliittymä (#286, suunnitelma #285 vaihe 4b): Insertit-paneeli listaa leikkauksen päälle asetetut kuvat ja videot (tiedosto, hetki, kesto, tila, poisto). Palvelin ankkuroi insertin leikkaukseen, vienti kirjoittaa ne monikamera-FCPXML:n lane 4:lle ja MP4-renderöinti piirtää ne. Vain vaakavienti; littaan XML-vientiin insertit eivät kirjoitu ja siitä varoitetaan.
 
 ## [2026.12.03.2] - 2026-12-03
 

@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 from dataclasses import dataclass, field
 from dataclasses import replace as dataclasses_replace
 from fractions import Fraction
@@ -41,6 +42,8 @@ from .. import (
     staging,
     thumbs,
 )
+from .. import insert_plan as insert_plan_mod
+from .. import overlays as overlays_mod
 from ..activity import app_activity
 from ..analysis import (
     Analysis,
@@ -77,6 +80,7 @@ from ..model import (
     AudioSettings,
     Globals,
 )
+from ..overlays import Insert, Refused
 from ..paths import get_resource_path
 from ..preview import build as build_preview
 from ..video import speech as visual_speech
@@ -175,6 +179,9 @@ class AppState:
     # Esikatselun ikkuna ohjelma-ajassa, tai None = koko ohjelma. Vain
     # katselua varten: leikkaaminen tapahtuu Final Cutissa.
     preview_window: tuple | None = None
+    # Valitsimella valitut mediatiedostot: tunniste -> polku. Insertti otetaan
+    # vastaan tunnisteella, ei asiakkaan lähettämällä polulla.
+    picked: dict = field(default_factory=dict)
     # Mitattujen reaktiohetkien välimuisti, ks. reaction_marks.
     _marks: object = None
     _marks_key: tuple | None = None
@@ -850,7 +857,8 @@ class AppState:
     def render_job(self, shots, mic_tracks, replacements, room, ducks,
                    program_start, program_end, movie: str,
                    passthrough: list[str] | None = None,
-                   package: tuple[list, list] | None = None) -> dict:
+                   package: tuple[list, list] | None = None,
+                   overlays: list | None = None) -> dict:
         """Renderöinnin syöte samoista päätöksistä joilla XML juuri kirjoitettiin.
 
         Kuvat tulevat kirjoittajalta (``shots``), ääni samoista käsitellyistä
@@ -908,7 +916,7 @@ class AppState:
         return {"shots": shots, "sources": sources, "width": width, "height": height,
                 "frame_duration": frame, "program_start": float(program_start),
                 "frames": int(round((program_end - program_start) / frame)),
-                "path": movie}
+                "path": movie, "overlays": list(overlays or [])}
 
     @app_activity("Render video")
     def run_render(self, job: dict) -> None:
@@ -928,7 +936,8 @@ class AppState:
             render.render_program(job["shots"], job["sources"], job["width"],
                                   job["height"], job["frame_duration"], job["frames"],
                                   job["program_start"], job["path"], progress=report,
-                                  stop=self.render_stop)
+                                  stop=self.render_stop,
+                                  overlays=job.get("overlays") or None)
         except render.Stopped:
             self.render_progress["stopped"] = True
             print(f"[video] pysäytetty {self.render_progress['fraction'] * 100:.0f} %:ssa, "
@@ -1455,6 +1464,21 @@ class AppState:
             self.mix_progress["running"] = False
             self.mix_progress["stage"] = ""
 
+    def insert_plan_now(self, decision, range_start, range_end):
+        """Insertit nykyiseen leikkaukseen: ``overlays.Plan``; tyhjä jos insertejä ei ole."""
+        from .. import insert_plan
+
+        inserts = list(self.settings.inserts)
+        cards = [
+            (a, b) for kind, a, b in _package_preview_spans(
+                self, range_start, range_end)
+            if not kind.startswith("bed_")
+        ] if inserts else []
+        return insert_plan.build_plan(
+            inserts, decision.segments, float(range_start), float(range_end),
+            cards, not self.settings.globals.vertical,
+        )
+
     def compute(self) -> dict:
         """Ajaa päätöskerroksen ja kokoaa vastauksen käyttöliittymälle.
 
@@ -1514,8 +1538,12 @@ class AppState:
         for seg in decision.segments:
             counts[seg.label] = counts.get(seg.label, 0) + 1
         elapsed = (time.perf_counter() - started) * 1000.0
+        rng = self.resolve_program_range(program_start, program_end)
+        insert_rows = insert_plan_mod.rows(
+            self.settings.inserts, self.insert_plan_now(decision, *rng))
         return {
             "ok": True,
+            "inserts": insert_rows,
             "problems": [],
             "program": {
                 "start": float(program_start),
@@ -1575,6 +1603,45 @@ class AppState:
             "ms": round(elapsed, 1),
             "_grid": (grid, program_start, program_end, decision),
         }
+
+
+_INSERT_EXTENSIONS = frozenset({
+    ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".heic",
+    ".mov", ".mp4", ".m4v", ".webm", ".mkv", ".avi", ".mxf",
+})
+
+
+def _insert_media_path(raw: str) -> str:
+    """Insertin tiedosto: ratkaistu absoluuttinen polku, tavallinen tiedosto, mediapääte.
+
+    Ei rajaa kansiota: lähde voi olla missä tahansa, mutta polku normalisoidaan
+    (``..`` ja symlinkit ratkaistaan) ja vain mediatiedostot päästetään ffprobelle.
+    Tyhjä merkkijono = hylätty.
+    """
+    if not raw or "\x00" in raw:
+        return ""
+    resolved = os.path.realpath(os.path.expanduser(raw))
+    if not os.path.isabs(resolved) or not os.path.isfile(resolved):
+        return ""
+    if os.path.splitext(resolved)[1].lower() not in _INSERT_EXTENSIONS:
+        return ""
+    return resolved
+
+
+def _trial_decode(path: str) -> bool:
+    """Yhden ruudun koepurku ffmpegillä: alfa-HEVC ei välttämättä aukea."""
+    import subprocess
+
+    from speechmix.binaries import get_binary_path
+
+    try:
+        done = subprocess.run(
+            [get_binary_path("ffmpeg"), "-v", "error", "-i", path,
+             "-frames:v", "1", "-f", "null", "-"],
+            capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
 
 
 def _package_preview_spans(state, start, end) -> list[tuple[str, float, float]]:
@@ -2480,7 +2547,14 @@ def create_app(state: AppState) -> FastAPI:
         title = raw if isinstance(raw, str) else ""
         title = "".join(ch for ch in title if ch.isprintable() and ch not in '"\\')[:80]
         start = os.path.dirname(state.xml_path) if state.xml_path else ""
-        return {"path": pick.native_file(start, title or "Valitse tiedosto", force=True) or ""}
+        chosen = pick.native_file(start, title or "Valitse tiedosto", force=True) or ""
+        token = ""
+        media = _insert_media_path(chosen) if chosen else ""
+        if media:
+            token = uuid.uuid4().hex
+            with state.lock:
+                state.picked[token] = media
+        return {"path": chosen, "token": token}
 
     @app.post("/api/pick-folder")
     def pick_folder():
@@ -2539,6 +2613,77 @@ def create_app(state: AppState) -> FastAPI:
                     t("export.settings_failed", error=exc)
                 )
         return result
+
+    @app.post("/api/inserts")
+    def add_insert(payload: dict):
+        """Lisää insertin: kuva tai video ohjelma-ajan hetkeen (sekunteja rajan alusta)."""
+        from .. import insert_plan as plan_mod
+        kind = payload.get("kind")
+        if kind not in (overlays_mod.KIND_IMAGE, overlays_mod.KIND_VIDEO):
+            raise HTTPException(400, t("insert.bad_kind"))
+        # Polku tulee valitsimelta (palvelimen muistista), ei pyynnöstä.
+        path = state.picked.get(str(payload.get("token") or ""), "")
+        if not path:
+            raise HTTPException(400, t("insert.pick_first"))
+        info = probe.info(path)
+        if not info.get("video"):
+            raise HTTPException(400, t("insert.bad_file", path=path))
+        try:
+            when = float(payload.get("time"))
+            length = float(payload.get("duration") or 0.0)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(400, t("insert.bad_time")) from exc
+        if kind == overlays_mod.KIND_VIDEO:
+            length = float(info.get("duration") or 0.0)
+        if length <= 0:
+            raise HTTPException(400, t("insert.no_duration"))
+        with state.lock:
+            if state.settings.globals.vertical:
+                raise HTTPException(400, t("insert.horizontal_only"))
+            result = state.compute()
+            if not result.get("ok"):
+                raise HTTPException(409, t("insert.not_ready"))
+            _grid, ps, pe, decision = result["_grid"]
+            lo, _hi = state.resolve_program_range(ps, pe)
+            segs = plan_mod.plan_segments(decision.segments, float(lo))
+            anchor = plan_mod.anchor_for(segs, when, float(lo))
+            if anchor is None:
+                raise HTTPException(400, t("insert.outside"))
+            if kind == overlays_mod.KIND_VIDEO:
+                try:
+                    overlays_mod.require_decodable(
+                        probe._run(path), _trial_decode(path))
+                except Refused as exc:
+                    raise HTTPException(400, str(exc)) from exc
+            ins = Insert(
+                id=uuid.uuid4().hex[:8], kind=kind, path=path,
+                anchor_file=anchor[0], anchor_time=anchor[1], hint_time=when,
+                duration=length,
+            )
+            state.settings.inserts.append(ins)
+            state.compute()  # täyttää raportin samalla
+            try:
+                project.save(state.xml_path, state.settings)
+            except OSError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            fresh = state.compute()
+            fresh.pop("_grid", None)
+        return {"ok": True, "id": ins.id, "inserts": fresh.get("inserts", [])}
+
+    @app.delete("/api/inserts/{insert_id}")
+    def remove_insert(insert_id: str):
+        with state.lock:
+            kept = [i for i in state.settings.inserts if i.id != insert_id]
+            if len(kept) == len(state.settings.inserts):
+                raise HTTPException(404, t("insert.unknown"))
+            state.settings.inserts = kept
+            try:
+                project.save(state.xml_path, state.settings)
+            except OSError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            fresh = state.compute()
+            fresh.pop("_grid", None)
+        return {"ok": True, "inserts": fresh.get("inserts", [])}
 
     @app.post("/api/export")
     def export(payload: dict | None = None):
@@ -2712,6 +2857,23 @@ def create_app(state: AppState) -> FastAPI:
                     state, _grid, program_start, program_end, warnings,
                     _package_work_dir(state.xml_path, out_path),
                 )
+                insert_report = state.insert_plan_now(
+                    decision, program_start, program_end)
+                placements = insert_plan_mod.to_placements(
+                    insert_report,
+                    state.settings.inserts,
+                    {i.path: probe.info(i.path) for i in state.settings.inserts},
+                    state.timeline.frame_duration,
+                )
+                for entry in insert_report.report:
+                    if entry.status != "kept":
+                        warnings.append(t("insert.not_kept", id=entry.id,
+                                          status=entry.status))
+                if placements and not state.timeline.multicams:
+                    warnings.append(t("insert.flat_not_written"))
+                    placements_for_xml = []
+                else:
+                    placements_for_xml = placements
                 passthrough = _passthrough_tracks(state, mic_tracks)
                 if passthrough and state.timeline.multicams:
                     names = {t.key: t.name for t in state.timeline.tracks}
@@ -2739,6 +2901,7 @@ def create_app(state: AppState) -> FastAPI:
                         shots=shot_list,
                         passthrough=passthrough,
                         package=package_plan,
+                        inserts=placements_for_xml,
                     )
                 else:
                     # Hiljainen pudotus littanaan vientiin ei saa jäädä
@@ -2779,7 +2942,8 @@ def create_app(state: AppState) -> FastAPI:
                 job = state.render_job(shot_list, mic_tracks, replacements, room,
                                        ducks, program_start, program_end, movie,
                                        passthrough=passthrough,
-                                       package=package_plan)
+                                       package=package_plan,
+                                       overlays=insert_plan_mod.to_overlays(placements))
                 # Käynnissä heti eikä vasta säikeessä: muuten vastauksen jälkeen
                 # heti kysytty tila näyttäisi valmiilta, ja painike palaisi.
                 state.render_progress.update({"running": True, "fraction": 0.0,
@@ -2797,6 +2961,7 @@ def create_app(state: AppState) -> FastAPI:
             "mixed": len(replacements),
             "room": len(room),
             "reactions": len(shots),
+            "inserts": insert_plan_mod.rows(state.settings.inserts, insert_report),
             "warnings": warnings,
             "next_path": project.next_output_path(
                 state.xml_path, project.name_tag(state.settings)

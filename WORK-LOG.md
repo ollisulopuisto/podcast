@@ -109,3 +109,7 @@ worker re-entry, media resolution, signing gates and draft-first publication.
 Actual Mac freezing, hardened-runtime behavior and notarization remain pending.
 
 Packaging review follow-up: PR job is now explicitly contents:read with no signing or publishing steps; the separate write-capable release job and each credential step require manual dispatch on main. PyInstaller is selected by a dedicated root dependency group, resolved through the existing hash-bearing uv.lock entry, rather than an ephemeral --with installation. Release collision preflight now lists published and draft tags and fails on either. Workflow boundary regression and permissions tests pass (15); actual frozen Mac and notarization checks remain pending.
+
+## 2026-12-04: Overlay inserts UI (plan #285 step 4b)
+
+Insertit-paneeli, `insert_plan.py` (ankkuri, suunnitelma, ruudut, renderin päällekuvat), `/api/inserts` lisäys ja poisto, raportti compute-vastauksessa ja viennin vastauksessa. Monikameraviennissä insertit lane 4:lle ja MP4:ään; littaan XML:ään ei, siitä varoitus. Testit ensin: puhtaan moduulin tynkä ja API-testit punaisina omilla väitteillään. Ei todennettu: AVFoundation-polku, Final Cutin lane 4 -tuonti, alfareunat, oikea Mac-ajo.

@@ -142,6 +142,7 @@ let mediaImport = null;          // valitut kamerat, mikrofonit ja synkka-arviot
 let programRange = [null, null]; // absoluuttiset ohjelman alku- ja loppuajat
 let rangeMode = 'in';
 let latest = null;              // viimeisin laskettu tulos
+let lastInserts = '[]';        // viimeksi piirretty insertlista
 let lastSeats = '{}';           // viimeksi piirretyt istujat
 let pending = null;             // ajastin
 let progressTimer = null;
@@ -1459,6 +1460,94 @@ function noteGeneratedAvailability(data) {
   if (state.generated_available === data.generated_available) return;
   state.generated_available = data.generated_available;
   if ($('package-panel')) renderPackage();
+}
+
+/* Insertit: yksinkertainen lista (suunnitelma #285, V1). Lista tulee
+   päätöskierroksen vastauksesta (latest.inserts); lisäys ja poisto ovat omia
+   kutsujaan, koska ankkuri lasketaan palvelimella leikkausta vasten. */
+const insertDraft = { kind: 'image', path: '', token: '', time: 0, duration: 3 };
+
+async function insertCall(url, options) {
+  try {
+    const res = await fetch(url, options);
+    const data = await res.json();
+    if (!res.ok) { banner(data.detail || T('app.unknownError'), true); return; }
+    latest = { ...(latest || {}), inserts: data.inserts || [] };
+    lastInserts = JSON.stringify(data.inserts || []);
+    renderInserts();
+  } catch (err) {
+    banner(T('app.noServer', { error: err.message }), true);
+  }
+}
+
+function renderInserts() {
+  const host = $('inserts-panel');
+  if (!host) return;
+  host.textContent = '';
+  const make = (tag, props) => Object.assign(document.createElement(tag), props || {});
+  host.append(make('p', { className: 'hint', textContent: T('inserts.intro') }));
+  const rows = (latest && latest.inserts) || [];
+  if (!rows.length) host.append(make('p', { className: 'hint', textContent: T('inserts.empty') }));
+  rows.forEach((row) => {
+    const line = make('div', { className: 'insert-row' });
+    const chip = make('span', { className: `chip insert-${row.status}`,
+                                textContent: T(`inserts.${row.status}`) });
+    const span = row.start === null || row.start === undefined ? '' :
+      T('inserts.span', { a: Number(row.start).toFixed(1), b: Number(row.end).toFixed(1) });
+    const remove = make('button', { type: 'button', className: 'ghost small',
+                                    textContent: T('inserts.remove') });
+    remove.addEventListener('click', () =>
+      insertCall(`/api/inserts/${encodeURIComponent(row.id)}`, { method: 'DELETE' }));
+    line.append(
+      make('span', { className: 'insert-kind', textContent: T(`inserts.${row.kind}`) }),
+      make('span', { className: 'insert-path', textContent: row.path, title: row.path }),
+      make('span', { className: 'insert-time', textContent: `${Number(row.time).toFixed(1)} s` }),
+      chip, make('span', { className: 'insert-span', textContent: span }), remove);
+    host.append(line);
+  });
+
+  const form = make('div', { className: 'insert-form' });
+  const kind = make('select');
+  ['image', 'video'].forEach((k) => kind.append(make('option', { value: k, textContent: T(`inserts.${k}`) })));
+  kind.value = insertDraft.kind;
+  kind.addEventListener('change', () => { insertDraft.kind = kind.value; renderInserts(); });
+  const choose = make('button', { type: 'button', className: 'ghost small',
+                                  textContent: insertDraft.path || `${T('inserts.file')}…`,
+                                  title: insertDraft.path });
+  choose.addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/pick-file', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: T('inserts.file') }) });
+      const data = await res.json();
+      if (data.unavailable) { banner(T('app.noPicker'), true); return; }
+      if (data.path) {
+        insertDraft.path = data.path; insertDraft.token = data.token || '';
+        renderInserts();
+      }
+    } catch (err) {
+      banner(T('app.readFailed', { error: err.message }), true);
+    }
+  });
+  const time = make('input', { type: 'number', min: '0', step: '0.5', value: insertDraft.time,
+                               title: T('inserts.time') });
+  time.addEventListener('change', () => { insertDraft.time = Number(time.value); });
+  form.append(kind, choose, time);
+  if (insertDraft.kind === 'image') {
+    const length = make('input', { type: 'number', min: '0.5', step: '0.5',
+                                   value: insertDraft.duration, title: T('inserts.duration') });
+    length.addEventListener('change', () => { insertDraft.duration = Number(length.value); });
+    form.append(length);
+  }
+  const add = make('button', { type: 'button', textContent: T('inserts.add') });
+  add.addEventListener('click', () => {
+    if (!insertDraft.token) { banner(T('inserts.pick'), true); return; }
+    insertCall('/api/inserts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: insertDraft.kind, token: insertDraft.token,
+                             time: insertDraft.time, duration: insertDraft.duration }) });
+  });
+  form.append(add);
+  host.append(form);
 }
 
 function renderPackage() {
@@ -2922,7 +3011,7 @@ function moveHistory(action, id) {
   state.tracks.forEach((track) => { if (restored.tracks[track.key]) track.config = restored.tracks[track.key]; });
   state.globals = restored.globals; state.audio = restored.audio;
   if (restored.package) state.package = restored.package;
-  renderHeader(); renderTracks(); renderGlobals(); renderPackage();
+  renderHeader(); renderTracks(); renderGlobals(); renderPackage(); renderInserts();
   clearTimeout(pending); send();
 }
 
@@ -2990,6 +3079,8 @@ async function sendSettings(body, revision, projectPath) {
     if (data.ok) {
       banner('');
       drawBar(); renderRuler(); renderLegend(); renderCuts(); renderProgramRange();
+      const insertsNow = JSON.stringify(data.inserts || []);
+      if (insertsNow !== lastInserts) { lastInserts = insertsNow; renderInserts(); }
       refreshReactionCount();
     } else {
       banner((data.problems || [T('app.unknownError')]).join('\n'));
