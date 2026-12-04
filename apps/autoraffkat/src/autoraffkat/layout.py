@@ -117,6 +117,17 @@ def window_of(src_w: int, src_h: int, frame_w: int, frame_h: int,
     return x / k, y / k, frame_w / k, frame_h / k
 
 
+def overflows_vertically(src_w: int, src_h: int, panel: Panel) -> bool:
+    """Onko peittävä skaala niin korkea että kuva ylittää paneelin ylä- tai
+    alareunan. Pysty- ja neliölähde paneelissa jonka kuvasuhde on leveämpi
+    (Devin Review #252, issue #253). Paneelit ovat projektin levyisiä, joten
+    sivuille yli menevän osan leikkaa projekti itse; ylös ja alas ei."""
+    if not src_w or not src_h:
+        return False
+    s = max(panel.w / src_w, panel.h / src_h)
+    return src_h * s > panel.h + 0.5
+
+
 def panel_anchor(panel: Panel, project_w: int = PROJECT_W,
                  project_h: int = PROJECT_H) -> tuple[float, float]:
     """Paneelin keskipiste ``adjust-transform``-sijaintina (% projektin
