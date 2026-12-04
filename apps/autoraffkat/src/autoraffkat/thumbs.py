@@ -37,9 +37,8 @@ def cache_path(path: str, seconds: float) -> Path:
     """Välimuistipolku: tiedosto, koko, muokkausaika ja kohta."""
     stat = os.stat(path)
     stem = Path(path).stem
-    return (
-        cache_dir() / f"{stem}-{stat.st_size}-{int(stat.st_mtime)}-{int(seconds)}.jpg"
-    )
+    at = f"{seconds:.1f}".removesuffix(".0")
+    return cache_dir() / f"{stem}-{stat.st_size}-{int(stat.st_mtime)}-{at}.jpg"
 
 
 def thumbnail(path: str, duration: float) -> str | None:
@@ -50,7 +49,13 @@ def thumbnail(path: str, duration: float) -> str | None:
     """
     if not path or not os.path.exists(path) or duration <= 0:
         return None
-    at = duration / 2.0
+    return frame(path, duration / 2.0)
+
+
+def frame(path: str, at: float) -> str | None:
+    """Ruutu tiedoston kohdasta ``at``. Palauttaa polun tai ``None``."""
+    if not path or not os.path.exists(path) or at < 0:
+        return None
     target = cache_path(path, at)
     if target.exists():
         return str(target)

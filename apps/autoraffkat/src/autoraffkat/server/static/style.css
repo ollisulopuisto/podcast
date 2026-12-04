@@ -1016,3 +1016,18 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 .stage.untagged > * { display: none; }
 .stage.untagged > .stage-empty { display: block; }
 .card .file-name { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Kulman valitsin: kamerat vierekkäin samalta hetkeltä. */
+.angle-picker { flex: none; padding-top: 8px; padding-bottom: 8px; }
+.angle-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.angle-head strong { margin-right: auto; }
+.angle-row { display: flex; gap: 8px; overflow-x: auto; }
+.angle { flex: 0 1 164px; min-width: 110px; padding: 3px; background: none;
+         border: 2px solid transparent; border-radius: 8px; color: inherit; cursor: pointer; }
+.angle[aria-pressed="true"] { border-color: var(--accent); }
+.angle img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
+             border-radius: 5px; background: #101216; }
+.angle span { display: block; margin-top: 4px; font-size: 12px; }
+tr.shot { cursor: pointer; }
+tr.shot.selected td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+tr.shot.manual td:first-child { color: var(--accent); font-weight: 600; }

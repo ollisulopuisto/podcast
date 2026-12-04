@@ -975,7 +975,54 @@ def _respect_edits(
     return out
 
 
-def decide(grid: Grid, g: Globals, marks=None, motion=None) -> Decision:
+#: Valinnan viereen jäävä tätä lyhyempi automaattinen pala liitetään
+#: valintaan: asetusten muutos siirtää leikkauksia, ja jäännös olisi välähdys
+#: (sama vikaluokka kuin pp 57:n 0,08 s saumassa).
+SLIVER_SECONDS = 0.5
+
+
+def apply_angles(segments: list[Segment], angles, labels: dict[str, str]) -> list[Segment]:
+    """Käyttäjän kulmavalinnat automaattisen leikkauksen päälle.
+
+    ``angles`` on ``(alku, loppu, raita)`` aikajanan sekunteina ilman
+    päällekkäisyyksiä. Valinta voittaa kaikki säännöt, myös lyhimmän keston.
+    Tuntematon raita ohitetaan.
+    """
+    out = list(segments)
+    for start, end, key in angles:
+        if key not in labels:
+            continue
+        out = _split_at(_split_at(out, start), end)
+        out = [replace(s, angle=key, label=labels[key], manual=True)
+               if s.start >= start - 1e-6 and s.end <= end + 1e-6 else s for s in out]
+    joined: list[Segment] = []
+    for seg in out:
+        if joined:
+            last = joined[-1]
+            if last.manual and not seg.manual and seg.end - seg.start < SLIVER_SECONDS:
+                joined[-1] = replace(last, end=seg.end)
+                continue
+            if seg.manual and not last.manual and last.end - last.start < SLIVER_SECONDS:
+                joined[-1] = replace(seg, start=last.start)
+                continue
+            if (seg.manual or last.manual) and seg.angle == last.angle:
+                joined[-1] = replace(last, end=seg.end, manual=True)
+                continue
+        joined.append(seg)
+    return joined
+
+
+def _angle_labels(grid: Grid) -> dict[str, str]:
+    """Valittavissa olevat raidat ja niiden nimilaput, kuten päätöksessä."""
+    labels = {sp.close_key: sp.name for sp in grid.speakers if sp.close_key}
+    labels.update((shot.key, shot.label) for shot in grid.groups)
+    labels.update((shot.key, shot.label) for shot in grid.shots)
+    if grid.wide_key or grid.context_key:
+        labels[grid.context_key if grid.shots else grid.wide_key] = WIDE_LABEL
+    return labels
+
+
+def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decision:
     """Leikkauslista. Tämän on pyörittävä millisekunneissa.
 
     ``marks`` on valinnainen ``(puhujia, n)`` totuustaulukko mitatuista
@@ -1041,6 +1088,7 @@ def decide(grid: Grid, g: Globals, marks=None, motion=None) -> Decision:
         segments = _merge(_without_wide(segments, grid.wide_key))
     # Viimeisenä eikä ``_merge``n jälkeen: yhdistäminen purkaisi leikkauksen.
     segments = _respect_edits(segments, grid, g, active)
+    segments = apply_angles(segments, angles, _angle_labels(grid))
 
     # Esikatselua varten: mikä kuva milläkin hetkellä.
     chosen = np.full(grid.n, WIDE, dtype=np.int32)

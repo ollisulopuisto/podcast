@@ -140,6 +140,7 @@ const VERTICAL_LAYOUTS = () => [
 let state = null;               // /api/state
 let mediaImport = null;          // valitut kamerat, mikrofonit ja synkka-arviot
 let programRange = [null, null]; // absoluuttiset ohjelman alku- ja loppuajat
+let pictureRow = null;           // esikatselun kuvarivin y-alue napautusta varten
 let rangeMode = 'in';
 let latest = null;              // viimeisin laskettu tulos
 let lastInserts = '[]';        // viimeksi piirretty insertlista
@@ -2817,6 +2818,7 @@ function drawBar() {
   });
 
   const y = 4 + preview.speakers.length * (rowHeight + gap);
+  pictureRow = { top: y, bottom: y + rowHeight };
   ctx.fillStyle = '#191c22';
   ctx.fillRect(0, y, width, rowHeight);
   for (let i = 0; i < columns; i++) {
@@ -2995,7 +2997,120 @@ function shotLabel(label) {
   return (latest && label === latest.wide_label) ? T('legend.wide') : label;
 }
 
+/* ------------------------------------------------------------ kulman valinta */
+
+/* Valittu kuva aikajanan sekunteina. Pysyy samana hetkenä, vaikka leikkaus
+   lasketaan uudestaan. */
+let selected = null;
+
+function selectedSegment() {
+  if (!selected || !latest || !latest.segments) return null;
+  const middle = (selected.start + selected.end) / 2;
+  return latest.segments.find((s) => s.start <= middle && middle < s.end) || null;
+}
+
+function selectShot(index) {
+  const seg = latest && latest.segments && latest.segments[index];
+  if (!seg) return;
+  selected = { start: seg.start, end: seg.end };
+  renderCuts();
+}
+
+function closeAnglePicker() {
+  selected = null;
+  renderCuts();
+}
+
+function stepShot(step) {
+  const seg = selectedSegment();
+  if (!seg) return false;
+  selectShot(latest.segments.indexOf(seg) + step);
+  return true;
+}
+
+function angleCameras() {
+  return (state.tracks || []).filter((t) => t.kind === 'video' && t.config.role !== 'unused');
+}
+
+/* Ajanjakso → kamera. `key` null palauttaa automaattisen. Uusi valinta
+   leikkaa aiemmat pois omalta alueeltaan. */
+function setAngle(start, end, key) {
+  const kept = [];
+  (state.angles || []).forEach(([a, b, other]) => {
+    if (a < start) kept.push([a, Math.min(b, start), other]);
+    if (b > end) kept.push([Math.max(a, end), b, other]);
+  });
+  if (key) kept.push([start, end, key]);
+  state.angles = kept.sort((x, y) => x[0] - y[0]);
+  schedule(0);
+}
+
+function chooseAngle(index) {
+  const camera = angleCameras()[index];
+  if (!camera || !selected) return false;
+  setAngle(selected.start, selected.end, camera.key);
+  renderCuts();
+  return true;
+}
+
+/* Kaikki kamerat samalta hetkeltä, kuten Final Cutin kulmavalitsin. */
+function renderAnglePicker() {
+  const box = $('angle-picker');
+  const seg = selectedSegment();
+  box.classList.toggle('hidden', !seg);
+  if (!seg) { box.textContent = ''; return; }
+  const middle = (selected.start + selected.end) / 2;
+  /* Valinta voi yhdistyä samaa kameraa näyttävään naapuriin, jolloin se
+     koskee vain osaa valitusta jaksosta. */
+  const choice = (state.angles || []).find(([a, b]) => a < selected.end && b > selected.start);
+  const current = seg.angle;
+  box.textContent = '';
+  const head = document.createElement('div');
+  head.className = 'angle-head';
+  const origin = latest.program.start;
+  head.append(Object.assign(document.createElement('strong'), {
+    textContent: `${fmtTime(selected.start - origin)}–${fmtTime(selected.end - origin)} · `
+      + `${(selected.end - selected.start).toFixed(1)} s`,
+  }));
+  if (choice) {
+    const auto = Object.assign(document.createElement('button'),
+      { type: 'button', className: 'ghost small', textContent: T('angle.auto') });
+    auto.addEventListener('click', () => {
+      setAngle(selected.start, selected.end, null);
+      renderCuts();
+    });
+    head.append(auto);
+  }
+  const close = Object.assign(document.createElement('button'),
+    { type: 'button', className: 'ghost small', textContent: '✕' });
+  close.setAttribute('aria-label', T('angle.close'));
+  close.addEventListener('click', closeAnglePicker);
+  head.append(close);
+  box.append(head);
+
+  const row = document.createElement('div');
+  row.className = 'angle-row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', T('angle.title'));
+  angleCameras().forEach((camera, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'angle';
+    button.dataset.angle = camera.key;
+    button.setAttribute('aria-pressed', String(camera.key === current));
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = `/api/angles/frame?track=${encodeURIComponent(camera.key)}&t=${Number(middle.toFixed(1))}`;
+    button.append(image, Object.assign(document.createElement('span'),
+      { textContent: `${index + 1} · ${camera.name}` }));
+    button.addEventListener('click', () => chooseAngle(index));
+    row.append(button);
+  });
+  box.append(row);
+}
+
 function renderCuts() {
+  renderAnglePicker();
   const body = document.querySelector('#cut-table tbody');
   body.textContent = '';
   if (!latest || !latest.ok) { $('cut-summary').textContent = ''; return; }
@@ -3034,8 +3149,17 @@ function renderCuts() {
        speakerIndex putoaisi nollaan ja laaja saisi ensimmäisen puhujan
        värin — eri värin kuin sama laaja selitteessä ja palkissa. */
     const index = labelIndex(seg.label, seg.angle);
+    const middle = selected ? (selected.start + selected.end) / 2 : null;
+    tr.className = ['shot', seg.manual ? 'manual' : '',
+      middle !== null && seg.start <= middle && middle < seg.end ? 'selected' : '',
+    ].filter(Boolean).join(' ');
+    tr.tabIndex = 0;
+    tr.addEventListener('click', () => selectShot(i));
+    if (tr.className.includes('selected') && tr.scrollIntoView) {
+      setTimeout(() => tr.scrollIntoView({ block: 'nearest' }), 0);
+    }
     tr.innerHTML =
-      `<td>${i + 1}</td>` +
+      `<td>${i + 1}${seg.manual ? ' ✎' : ''}</td>` +
       `<td>${fmtTime(seg.start - start)}</td>` +
       `<td>${fmtTime(seg.end - start)}</td>` +
       `<td>${seg.duration.toFixed(2)} s</td>` +
@@ -3049,6 +3173,7 @@ function renderCuts() {
     T('app.shots', { n: latest.segments.length }),
     fmtTime(latest.program.duration),
     counts,
+    (state.angles || []).length ? T('angle.changed', { n: state.angles.length }) : '',
     (latest.edits || []).length ? T('cuts.edits', { n: latest.edits.length }) : '',
     shots.length
       ? (state.globals.reactions
@@ -3070,6 +3195,7 @@ function payload() {
            package: state.package,
            dialect: state.export_dialect || 'fcp',
            preview_window: previewWindow,
+           angles: state.angles || [],
            program_range: { start: programRange[0], end: programRange[1] } };
 }
 
@@ -3110,8 +3236,8 @@ class SessionHistory {
 }
 const sessionHistories = new Map();
 function editSnapshot() {
-  const { tracks, globals, audio, package: pkg } = payload();
-  return { tracks, globals, audio, package: pkg };
+  const { tracks, globals, audio, package: pkg, angles } = payload();
+  return { tracks, globals, audio, package: pkg, angles };
 }
 function currentHistory() {
   const key = state.xml_path || '';
@@ -3142,6 +3268,7 @@ function moveHistory(action, id) {
   const restored = JSON.parse(h.nodes[h.head].value);
   state.tracks.forEach((track) => { if (restored.tracks[track.key]) track.config = restored.tracks[track.key]; });
   state.globals = restored.globals; state.audio = restored.audio;
+  state.angles = restored.angles || [];
   if (restored.package) state.package = restored.package;
   renderHeader(); renderTracks(); renderGlobals(); renderPackage(); renderInserts();
   clearTimeout(pending); send();
@@ -3630,6 +3757,13 @@ const SHORTCUTS = [
   { id: 'renderStop', group: 'output', label: 'keys.renderStop',
     combos: [{ mod: true, key: '.' }],
     scope: ['page'], run: () => pressNative('render-stop') },
+  { id: 'angle', group: 'preview', label: 'keys.angle',
+    combos: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ key: String(n) })),
+    scope: ['page'], run: (e) => chooseAngle(Number(e.key) - 1) },
+  { id: 'shotPrev', group: 'preview', label: 'keys.shotPrev', combos: [{ key: '[' }],
+    scope: ['page'], run: () => stepShot(-1) },
+  { id: 'shotNext', group: 'preview', label: 'keys.shotNext', combos: [{ key: ']' }],
+    scope: ['page'], run: () => stepShot(1) },
   { id: 'zoom', group: 'preview', label: 'keys.zoom', pointer: 'keys.wheel', scope: [] },
   /* Ikkunavalikon näppäimet hoitaa natiivi valikko (AppKit), joten sivun
      käsittelijä ei saa koskea niihin: scope jää tyhjäksi. Rivit ovat
@@ -4814,6 +4948,11 @@ $('bar').addEventListener('click', (event) => {
   const viewEnd = latest.preview && latest.preview.view_end != null
     ? latest.preview.view_end : (previewWindow ? previewWindow[1] : latest.program.end);
   const at = viewStart + (viewEnd - viewStart) * ((event.clientX - rect.left) / rect.width);
+  const y = event.clientY - rect.top;
+  if (pictureRow && y >= pictureRow.top && y <= pictureRow.bottom) {
+    const index = latest.segments.findIndex((s) => s.start <= at && at < s.end);
+    if (index >= 0) { selectShot(index); return; }
+  }
   setProgramMark(rangeMode, at);
 });
 $('open').addEventListener('click', () => openXml());
