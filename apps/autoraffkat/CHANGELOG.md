@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Fixed
+- An export or render with a programme range no longer starts with a burst of one-frame shots. Every cut before the range start used to get one frame of its own at the start of the range: from 40 minutes in, that was about 12 seconds of the picture switching every frame.
+- Ohjelma-alueella tehty vienti tai renderöinti ei enää ala yhden kehyksen kuvien sarjalla. Jokainen alueen alkua edeltänyt leikkaus sai aiemmin oman kehyksensä alueen alkuun: 40 minuutin kohdalta alkaen se oli noin 12 sekuntia joka kehyksellä vaihtuvaa kuvaa.
+
 ## [2026.12.04.3] - 2026-12-04
 
 Includes what shipped as 2026.12.04.1 and .2. / Sisältää versioina 2026.12.04.1 ja .2 julkaistun.
