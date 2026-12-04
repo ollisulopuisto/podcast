@@ -108,3 +108,9 @@ def test_language_and_shortcuts_moved_to_the_project_tab():
     found = page()
     for element in ("language", "shortcuts"):
         assert tab_of(found[element]) == "project", element
+
+
+def test_the_speakers_are_named_before_anything_asks_who_is_visible():
+    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    body = app[app.index("function renderTracks()"):app.index("function renderGlobals()")]
+    assert body.index("T('coverage.audio')") < body.index("T('coverage.title')")

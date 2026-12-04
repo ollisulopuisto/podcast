@@ -7,6 +7,18 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- The People tab starts with the microphones, where the speakers are named; cameras follow.
+- Puhujat-välilehti alkaa mikrofoneista, joissa puhujat nimetään; kamerat tulevat sen jälkeen.
+- Track cards show only who is who; file details and microphone sensitivity and gain are behind a closed "Details" line on each card.
+- Raitakortit näyttävät vain kuka on kuka; tiedoston tiedot sekä mikin herkkyys ja vahvistus ovat kortin suljetun ”Tiedot”-rivin takana.
+
+### Fixed
+- A microphone file named like "Take 1-Nyman" now suggests the speaker "Nyman", not "Take" (both microphones got the same name). Saved projects keep their names.
+- Mikkitiedosto kuten ”Take 1-Nyman” ehdottaa nyt puhujaksi ”Nyman” eikä ”Take” (molemmat mikit saivat saman nimen). Tallennettujen projektien nimet säilyvät.
+- The dark window no longer has a white scrollbar.
+- Tummassa ikkunassa ei ole enää valkoista vierityspalkkia.
+
 ## [2026.12.04.3] - 2026-12-04
 
 Includes what shipped as 2026.12.04.1 and .2. / Sisältää versioina 2026.12.04.1 ja .2 julkaistun.

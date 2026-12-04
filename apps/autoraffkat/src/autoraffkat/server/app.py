@@ -139,6 +139,21 @@ def _written_path(state: "AppState", given: object) -> str:
     return known
 
 
+# Äänittimen omat sanat, jotka eivät ole kenenkään nimi.
+_RECORDER_WORDS = frozenset(
+    {"take", "track", "tr", "mic", "audio", "rec", "combo", "ch", "channel", "zoom"})
+
+
+def speaker_from_name(name: str) -> str:
+    """Puhujaehdotus mikkitiedoston nimestä, tai tyhjä jos siinä ei ole nimeä."""
+    stem = re.sub(r"\.(wav|aiff?|mp3|m4a|flac|bwf)$", "", name, flags=re.IGNORECASE)
+    for word in re.split(r"[\s_\-.]+", stem):
+        plain = word.rstrip("0123456789")
+        if word.isalpha() and len(word) > 1 and plain.lower() not in _RECORDER_WORDS:
+            return word.capitalize()
+    return ""
+
+
 @dataclass
 class AppState:
     """Palvelimen tila. Yksi XML kerrallaan.
@@ -347,9 +362,7 @@ class AppState:
             lowered = track.name.lower()
             if track.has_audio and not track.has_video:
                 cfg.role = ROLE_MIC
-                first = track.name.split()[0] if track.name.split() else ""
-                if first.isalpha():
-                    cfg.speaker = first.capitalize()
+                cfg.speaker = speaker_from_name(track.name)
             elif track.has_video and any(
                 w in lowered for w in ("wide", "laaja", "master")
             ):
