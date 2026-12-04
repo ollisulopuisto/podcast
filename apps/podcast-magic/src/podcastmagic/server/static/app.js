@@ -361,8 +361,8 @@ const PM = {
   // globaalilla näppäimellä: sen vaikutus riippuu näkyvän lomakkeen arvoista.
   shortcuts() {
     return [
-      { key: '? / F1', label: 'app.shortcuts', matches: e => e.key === 'F1' || (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey), run: () => this.showShortcuts() },
-      { key: '⌘ / Ctrl + O', label: 'app.change', matches: e => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'o', run: () => this.pick() },
+      { id: 'help', key: '? / F1', aria: '? F1', label: 'app.shortcuts', matches: e => e.key === 'F1' || (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey), run: () => this.showShortcuts() },
+      { id: 'pick', key: '⌘ / Ctrl + O', aria: 'Meta+O Control+O', label: 'app.change', matches: e => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'o', run: () => this.pick() },
       ...(this.state?.modules || []).slice(0, 9).map((spec, index) => ({
         key: `⌘ / Ctrl + ${index + 1}`,
         label: spec.title ? (spec.title[I18N.lang] || spec.title.fi) : spec.key,
@@ -490,15 +490,15 @@ const PM = {
   },
 
   paintShortcutControls() {
-    const browse = document.getElementById('browse');
-    if (browse) {
-      browse.setAttribute('aria-keyshortcuts', 'Meta+O Control+O');
-      browse.title = `${this.t('app.change')} (⌘ / Ctrl + O)`;
-    }
-    const shortcuts = document.getElementById('shortcuts');
-    if (shortcuts) {
-      shortcuts.setAttribute('aria-keyshortcuts', '? F1');
-      shortcuts.title = `${this.t('app.shortcuts')} (? / F1)`;
+    // Painikkeen vihje luetaan rekisteristä: käsin kirjoitettu kopio jäisi
+    // näyttämään vanhaa näppäintä kun näppäin vaihtuu.
+    const registry = this.shortcuts();
+    for (const [element, id] of [['browse', 'pick'], ['shortcuts', 'help']]) {
+      const control = document.getElementById(element);
+      if (!control) continue;
+      const item = registry.find(entry => entry.id === id);
+      control.setAttribute('aria-keyshortcuts', item.aria);
+      control.title = `${this.t(item.label)} (${item.key})`;
     }
   },
 

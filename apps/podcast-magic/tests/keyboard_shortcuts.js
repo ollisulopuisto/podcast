@@ -41,4 +41,18 @@ assert.equal(registry.at(-1).key, '⌘ / Ctrl + 9');
 event = key('9',{ctrlKey:true});pm.handleShortcut(event);assert.equal(calls.at(-1),'tab-8');
 context.I18N.lang = 'fi';
 assert.equal(pm.shortcuts()[2].label, 'Työkalu 0');
+// Tooltips and aria-keyshortcuts come from the registry, not a second copy.
+const buttons = { browse: {attrs:{}, setAttribute(k,v){this.attrs[k]=v}}, shortcuts: {attrs:{}, setAttribute(k,v){this.attrs[k]=v}} };
+context.document = { getElementById: id => buttons[id] };
+const original = pm.shortcuts;
+pm.t = name => name;
+pm.shortcuts = function () {
+  return original.call(this).map(item => item.id ? { ...item, key: `KEY-${item.id}`, aria: `ARIA-${item.id}` } : item);
+};
+pm.paintShortcutControls();
+assert.equal(buttons.browse.title, 'app.change (KEY-pick)');
+assert.equal(buttons.browse.attrs['aria-keyshortcuts'], 'ARIA-pick');
+assert.equal(buttons.shortcuts.title, 'app.shortcuts (KEY-help)');
+assert.equal(buttons.shortcuts.attrs['aria-keyshortcuts'], 'ARIA-help');
+pm.shortcuts = original;
 console.log('OK keyboard shortcuts: text/native keys, help, module bounds, composition, repeats, no Run binding');

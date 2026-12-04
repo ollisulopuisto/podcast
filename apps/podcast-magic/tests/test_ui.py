@@ -187,8 +187,10 @@ def test_shortcut_controls_have_aria_keyshortcuts_and_dialog_handling():
     """Näppäinoikoteiden painikkeilla on aria-keyshortcuts ja ohjeikkunalla palautus ja sulku."""
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    assert "browse.setAttribute('aria-keyshortcuts', 'Meta+O Control+O');" in app
-    assert "shortcuts.setAttribute('aria-keyshortcuts', '? F1');" in app
+    # Näppäimet lukitaan rekisterissä; painikkeiden kytkennän tarkistaa
+    # keyboard_shortcuts.js käyttäytymisenä.
+    assert "id: 'pick', key: '⌘ / Ctrl + O', aria: 'Meta+O Control+O'" in app
+    assert "id: 'help', key: '? / F1', aria: '? F1'" in app
     assert "dialog.addEventListener('click', (e) => {" in app
     assert "e.target === dialog" in app
     assert "this.shortcutReturn" in app
