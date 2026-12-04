@@ -2448,3 +2448,58 @@ def test_square_fallback_needs_no_scale_either():
 
     text = "\n".join(fw._square_lines(1, ""))
     assert '<adjust-transform position="0 28.125"/>' in text
+
+
+class _Item:
+    def __init__(self, width, height):
+        self.width, self.height = width, height
+        self.path = "wide.mp4"
+
+
+class _Mc:
+    media_id = "r1"
+
+
+def _wide_clip_xml(item, panels, next_free=100):
+    """Kirjoittaa laajan paneelin ja palauttaa (rivit, resurssit)."""
+    from fractions import Fraction
+
+    from autoraffkat.finalcut import write as w
+
+    counter = [next_free]
+
+    def next_id():
+        counter[0] += 1
+        return f"r{counter[0]}"
+
+    return w._wide_clip(_Mc(), "angle-wide", item, panels, 0, 48,
+                        Fraction(1, 24), next_id)
+
+
+def test_a_wide_source_taller_than_its_panel_is_a_clipping_compound():
+    """Issue #253: ilman rajausta laajan paneelin pysty- tai neliölähde peittäisi
+    lähikuvan paneelia. Paneelinkokoinen yhdistelmä leikkaa sen."""
+    from autoraffkat import layout
+
+    panels = layout.panels(layout.LAYOUT_WIDE_TOP)
+    assert layout.overflows_vertically(1080, 1080, panels.wide)
+    lines, resources = _wide_clip_xml(_Item(1080, 1080), panels)
+    text = "\n".join(lines)
+    assert "<ref-clip" in text and "<mc-source" not in text
+    xml = "<r>" + "\n".join(resources) + "</r>"
+    root = ET.fromstring(xml)
+    seq = root.find("media/sequence")
+    fmt = root.find(f"format[@id='{seq.get('format')}']")
+    assert (fmt.get("width"), fmt.get("height")) == (
+        str(panels.wide.w), str(panels.wide.h))
+    assert seq.find(".//mc-source/adjust-crop") is None
+
+
+def test_a_wide_source_that_fits_its_panel_is_written_as_before():
+    from autoraffkat import layout
+
+    panels = layout.panels(layout.LAYOUT_WIDE_TOP)
+    assert not layout.overflows_vertically(1920, 1080, panels.wide)
+    lines, resources = _wide_clip_xml(_Item(1920, 1080), panels)
+    assert resources == []
+    assert "<mc-clip" in "\n".join(lines) and "<ref-clip" not in "\n".join(lines)
