@@ -3,6 +3,7 @@
 import inspect
 import subprocess
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -179,6 +180,27 @@ def test_a_fade_that_crosses_a_shot_cut_renders_and_keeps_its_ramp(tmp_path):
     assert late[0] > early[0]                          # the ramp keeps rising across the cut
     assert _is(_pixel(out, 25), "red")
     assert _pixel(out, 39)[2] > 100                    # fade-out finishes on the last frame
+
+
+@needs_ffmpeg
+def test_a_tiny_still_piece_is_padded_so_the_join_can_read_it(tmp_path):
+    """ffmpeg ei tunnista 5–10 paketin TS-tiedostoa: liitos loppui siihen.
+
+    Nähty VideoToolboxilla (ffmpeg 9.1), 2–5 ruudun paikallaan oleva pala.
+    Koko tarkistetaan, jotta testi koskee myös konetta joka koodaa x264:llä.
+    """
+    _base(tmp_path / "b.mp4")
+    work = tmp_path / "w"
+    work.mkdir()
+    parts = render.draw_parts([Shot(0, 5, str(tmp_path / "b.mp4"), 0.4, W, H)],
+                              W, H, FD, 5, str(work))
+    data = Path(parts[0]).read_bytes()
+    assert len(data) >= render.MIN_TS_PACKETS * 188
+    assert len(data) % 188 == 0
+    assert all(data[i] == 0x47 for i in range(0, len(data), 188))
+    out = tmp_path / "out.mp4"
+    render.join(parts, 5, str(out))
+    assert _is(_pixel(out, 4), "blue")
 
 
 @needs_ffmpeg

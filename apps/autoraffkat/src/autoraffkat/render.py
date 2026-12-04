@@ -598,6 +598,23 @@ def _encode(shot: Shot, pw: int, ph: int, fps: str, target: str, stop=None,
           "-an", *encoder()[1], "-r", fps, "-f", "mpegts", target], stop)
 
 
+# ffmpeg 9.1 ei tunnistanut TS-tiedostoa jossa oli 5–10 pakettia (VideoToolbox,
+# 2–5 ruutua paikallaan olevaa kuvaa), ja liitos loppui siihen palaan; 4 ja 11
+# pakettia luettiin. 64 on reilu vara, 12 kt palaa kohden.
+MIN_TS_PACKETS = 64
+_TS_NULL = b"\x47\x1f\xff\x10" + b"\xff" * 184
+
+
+def _pad_ts(path: str) -> None:
+    """Täyttää lyhyen palan tyhjillä TS-paketeilla, jotka purkaja ohittaa."""
+    import os
+
+    missing = MIN_TS_PACKETS - os.path.getsize(path) // len(_TS_NULL)
+    if missing > 0:
+        with open(path, "ab") as handle:
+            handle.write(_TS_NULL * missing)
+
+
 def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
                _total_frames: int, work: str, progress=None, workers: int = 3,
                stop=None, overlays: "list[Overlay] | None" = None) -> list[str]:
@@ -625,6 +642,7 @@ def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
             raise Stopped()
         piece, over = flat[index]
         _encode(piece, pw, ph, fps, names[index], stop, over, frame_duration)
+        _pad_ts(names[index])
         done[0] += 1
         if progress is not None:
             progress(done[0] / max(1, len(flat)))
