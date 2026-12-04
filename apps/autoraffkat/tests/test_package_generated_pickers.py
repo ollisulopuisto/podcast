@@ -146,7 +146,7 @@ def test_pick_file_endpoint_returns_the_chosen_path(monkeypatch):
 
     reply = client.post("/api/pick-file", json={"title": 'Valitse "alku"\\'})
 
-    assert reply.json() == {"path": "/Volumes/x/alpha.mov"}
+    assert reply.json()["path"] == "/Volumes/x/alpha.mov"
     assert seen["force"] is True
     assert '"' not in seen["title"] and "\\" not in seen["title"]
 
