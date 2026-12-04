@@ -1112,9 +1112,8 @@ run('puhujan nimi on kortin otsikko', () => {
       const head = all(card.children[0]);
       const input = head.find((el) => el.tagName === 'INPUT');
       if (!input || input.value !== speaker) out.push('nimikenttä ei ole otsikossa');
-      if (!head.some((el) => el.textContent === mic.name)) {
-        out.push('tiedoston nimi puuttuu kortilta: ' + speaker);
-      }
+      const named = head.some((el) => el.textContent === mic.name);
+      if (named === !!speaker) out.push('tiedoston nimi otsikossa: ' + named + ' / ' + speaker);
       if (input && input.placeholder !== T('coverage.ownerPlaceholder')) {
         out.push('paikkamerkki näyttää arvolta: ' + input.placeholder);
       }

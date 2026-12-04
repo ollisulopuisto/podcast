@@ -325,10 +325,9 @@ function trackCard(media, title) {
   const tags = document.createElement('div');
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
+  const named = title && title.value;
   if (title) meta.append(title);
-  /* Tiedoston nimi näkyy aina: siitä tietää minkä mikin kortti on. */
-  if (title) name.className = 'tags file-name';
-  meta.append(name);
+  if (!named) meta.append(name);
   const sync = trackSyncText(media.sync);
   if (sync) {
     const line = document.createElement('div');
