@@ -17,6 +17,14 @@ controls, timeline or cut list. Right: inspector with a segmented control
 (People, Cut, Sound, Package, Project). Each setting is one row (name, value,
 switch); its sliders open on demand. Media import is a sheet.
 
+## Decisions (Olli, 2026-12-04)
+
+- Redesign first; video playback later. The preview stays a still frame.
+- Inserts: a tab **and** markers on the timeline (click to edit, drop to add).
+- Mic sensitivity and gain stay under People, beside each speaker.
+- Appearance follows the system (light and dark). A light palette is drawn
+  (wireframe "A, light"); its contrast has not been checked.
+
 ## Audit against main (c7e928b)
 
 Read from `server/static/index.html`, `app.js` (including `SHORTCUTS`) and the
