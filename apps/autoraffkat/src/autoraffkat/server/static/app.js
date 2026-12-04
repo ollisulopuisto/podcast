@@ -289,7 +289,8 @@ function speakerIndex(name) {
 
 const OPEN_CARDS = new Set();
 
-function trackCard(media) {
+/* `title` korvaa tiedoston nimen otsikossa (mikin puhujan nimikenttä). */
+function trackCard(media, title) {
   const card = document.createElement('div');
   card.className = `card card-${media.kind}`;
   card.dataset.track = media.key;
@@ -324,7 +325,9 @@ function trackCard(media) {
   const tags = document.createElement('div');
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
-  meta.append(name);
+  const named = title && title.value;
+  if (title) meta.append(title);
+  if (!named) meta.append(name);
   const sync = trackSyncText(media.sync);
   if (sync) {
     const line = document.createElement('div');
@@ -344,8 +347,15 @@ function trackCard(media) {
     if (details.open) OPEN_CARDS.add(media.key);
     else OPEN_CARDS.delete(media.key);
   });
-  details.append(Object.assign(document.createElement('summary'),
-    { textContent: T('card.details') }), tags);
+  const summary = Object.assign(document.createElement('summary'),
+    { textContent: 'ⓘ', title: T('card.details') });
+  summary.setAttribute('aria-label', `${media.name}: ${T('card.details')}`);
+  details.append(summary);
+  if (title) {
+    details.append(Object.assign(document.createElement('div'),
+      { className: 'tags', textContent: media.name }));
+  }
+  details.append(tags);
   card.append(details);
 
   if (media.config.role === 'mic') {
@@ -542,12 +552,8 @@ function shotCoverage(media, speakers) {
 }
 
 function micOwnerField(media, speakers) {
-  const label = document.createElement('label');
-  label.className = 'mic-owner';
-  label.append(Object.assign(document.createElement('span'), {
-    className: 'muted small', textContent: T('coverage.owner'),
-  }));
   const field = document.createElement('input');
+  field.className = 'mic-owner';
   field.type = 'text';
   field.value = media.config.role === 'mic' ? media.config.speaker || '' : '';
   field.placeholder = speakers.length ? speakers.join(', ') : T('coverage.ownerPlaceholder');
@@ -571,8 +577,7 @@ function micOwnerField(media, speakers) {
     schedule(0);
     renderTracks();
   });
-  label.append(field);
-  return label;
+  return field;
 }
 
 function renderTracks() {
@@ -596,16 +601,13 @@ function renderTracks() {
     audios.forEach((media) => {
       const row = document.createElement('article');
       row.className = 'coverage-audio';
-      row.append(trackCard(media), micOwnerField(media, speakers));
+      row.append(trackCard(media, micOwnerField(media, speakers)));
       host.append(row);
     });
   }
 
   host.append(Object.assign(document.createElement('h3'), {
     className: 'group', textContent: T('coverage.title'),
-  }));
-  host.append(Object.assign(document.createElement('p'), {
-    className: 'muted small coverage-hint', textContent: T('coverage.hint'),
   }));
 
   const videos = tracks.filter((track) => track.kind === 'video');
@@ -680,8 +682,10 @@ function renderGlobals() {
   /* Pitkä puheenvuoro ja päällekkäispuhe riveinä: kumpikin on yksi sääntö
      ja pari ajoitusta, eikä sääntöä tarvitse lukea rivi riviltä nähdäkseen
      mikä on valittuna — se on rivin arvona. */
-  const rows = $('cut-rows');
-  rows.textContent = '';
+  const cutHost = $('cut-rows');
+  cutHost.textContent = '';
+  const rows = moreCard('cut', changedCuts());
+  cutHost.append(rows);
 
   const longChosen = LONGTAKE_RULES()
     .find(([value]) => value === state.globals.long_take_rule);
@@ -849,7 +853,7 @@ function renderGlobals() {
   renderAudio();
   renderPackage();
 
-  host.append(resetButton('globals', T('app.reset')));
+  rows.append(resetButton('globals', T('app.reset')));
 
   const title = $('project-title');
   title.value = state.globals.project_name;
@@ -1343,6 +1347,49 @@ function movedKeys(keys) {
   return keys.filter((k) => (k in base) && !nearDefault(audio[k], base[k]));
 }
 
+/* Suljettu «lisäasetukset»-kortti. Otsikko kertoo montako sen sisällä
+   poikkeaa tehdasasetuksesta, jottei piilossa oleva säädin muuta tulosta
+   huomaamatta. Avattu pysyy auki uudelleenpiirrossa. */
+function moreCard(key, changed) {
+  const card = document.createElement('details');
+  card.className = 'more';
+  const id = `more:${key}`;
+  card.open = OPEN_CARDS.has(id);
+  card.addEventListener('toggle', () => {
+    if (card.open) OPEN_CARDS.add(id);
+    else OPEN_CARDS.delete(id);
+  });
+  card.append(Object.assign(document.createElement('summary'), {
+    textContent: T('more.title')
+      + (changed ? ` · ${T('more.changed', { n: changed })}` : ''),
+  }));
+  return card;
+}
+
+/* `skip`: näkyvissä olevat asetukset, joita ei lasketa. */
+function changedCount(values, base, skip) {
+  return Object.keys(base || {}).filter((k) => !skip.has(k) && k in (values || {})
+    && JSON.stringify(values[k]) !== JSON.stringify(base[k])).length;
+}
+
+function changedCuts() {
+  const rhythm = state.globals.rhythm || 'broadcast';
+  /* Esiasetuksen luvut verrataan esiasetukseen; mukautetun säätimet ovat
+     näkyvissä rytmin alla. */
+  const skip = new Set(['rhythm', 'project_name', 'name_tags']);
+  if (rhythm === 'custom') {
+    GLOBAL_KNOBS().forEach((spec) => skip.add(spec.key));
+  }
+  return changedCount(state.globals,
+    { ...state.global_defaults, ...PRESET_VALUES[rhythm] }, skip);
+}
+
+function changedAudio() {
+  const skip = new Set(['enabled', 'plugin_state', 'program_target',
+                        ...AUDIO_KNOBS().map((k) => k.key)]);
+  return changedCount(state.audio, state.audio_defaults, skip);
+}
+
 function settingRow(spec) {
   const row = document.createElement('div');
   row.className = 'arow';
@@ -1737,10 +1784,10 @@ function renderPackage() {
     toggle.className = 'check';
     const box = document.createElement('input');
     box.type = 'checkbox';
-    box.checked = !!pk.beds.keep_music_level;
-    box.addEventListener('change', () => { pk.beds.keep_music_level = box.checked; schedule(0); });
+    box.checked = !pk.beds.keep_music_level;
+    box.addEventListener('change', () => { pk.beds.keep_music_level = !box.checked; schedule(0); });
     toggle.append(box, Object.assign(document.createElement('span'),
-      { textContent: T('package.keepLevel') }));
+      { textContent: T('package.matchLevel') }));
     bedsBox.append(toggle);
   }
   host.append(bedsBox);
@@ -1772,8 +1819,10 @@ function renderAudio() {
     { textContent: T('audio.enable') }));
   host.append(toggle);
 
+  const more = moreCard('audio', changedAudio());
+
   const silenceKeys = SILENCE_KNOBS().map((k) => k.key);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'silence-pass',
     label: T('audio.silenceRow'),
     hint: T('audio.silenceHint'),
@@ -1789,7 +1838,10 @@ function renderAudio() {
     },
   }).row);
 
-  if (!audio.enabled) return;
+  if (!audio.enabled) {
+    host.append(more);
+    return;
+  }
 
   /* Rivit. Ensinäkymässä nimi, tila ja se yksi luku joka kertoo mitä rivi
      tekee; loput avautuvat. Ks. `audioRow`. */
@@ -1797,7 +1849,7 @@ function renderAudio() {
   /* Palautusliitännäinen. Ketjun ensimmäinen vaihe ja ainoa paikka josta
      meillä ei ole mielipidettä: kohinanpoistoa ja restaurointia omassa
      ketjussa ei ole, eikä mallia voi toimittaa mukana. */
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'plugin',
     label: T('audio.pluginRow'),
     hint: T('audio.pluginRowHint'),
@@ -1858,7 +1910,7 @@ function renderAudio() {
       debleedValue = `-${avg.toFixed(1)}${T('unit.db')}`;
     }
   }
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'debleed',
     label: T('audio.debleedRow'),
     hint: T('audio.debleedRowHint'),
@@ -1893,7 +1945,7 @@ function renderAudio() {
      loput seitsemän ovat mitattuja ajoituksia. Ohjaus tulee samasta
      puheentunnistuksesta kuin esikatselupalkin värit. */
   const duckKeys = DUCK_KNOBS().map((k) => k.key);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'duck',
     label: T('audio.duckRow'),
     hint: T('audio.duckRowHint'),
@@ -1915,7 +1967,7 @@ function renderAudio() {
   /* Naksunpoisto. Kynnys on kalibroitu siitä montako löydöstä sekunnissa
      syntyy, ei tuntumasta — ks. audio/chain.py. */
   const declickKeys = DECLICK_KNOBS().map((k) => k.key);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'declick',
     label: T('audio.declickRow'),
     hint: T('audio.declickRowHint'),
@@ -2008,7 +2060,7 @@ function renderAudio() {
   /* Tilaääni: kameran oma mikki matalalla omalla roolillaan. Valittavana
      ovat vain raidat joissa on ääntä. */
   const roomTrack = state.tracks.find((t) => t.key === audio.room_track);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'room',
     label: T('audio.room'),
     hint: T('audio.roomRowHint'),
@@ -2043,7 +2095,8 @@ function renderAudio() {
     },
   }).row);
 
-  host.append(resetButton('audio', T('app.reset.audio')));
+  more.append(resetButton('audio', T('app.reset.audio')));
+  host.append(more);
 
   const busy = !!(info.progress && info.progress.running);
   const note = document.createElement('p');
@@ -2701,6 +2754,20 @@ function drawBar() {
   const height = (rows - (hasShots ? 1 : 0)) * rowHeight
     + (hasShots ? shotHeight : 0) + (rows - 1) * gap + 8;
   canvas.style.height = height + 'px';
+  /* Rivien nimet HTML:nä palkin päälle: kankaalla teksti venyisi zoomatessa. */
+  const labels = $('lane-labels');
+  labels.textContent = '';
+  if (preview) {
+    const names = preview.speakers.map((sp) => T('lane.speaks', { name: sp.name }))
+      .concat(T('lane.picture'), hasSilence ? T('lane.silence') : [],
+              hasPackage ? T('lane.package') : [], hasShots ? T('lane.reactions') : []);
+    names.forEach((name, row) => {
+      const label = document.createElement('span');
+      label.textContent = name;
+      label.style.top = `${4 + row * (rowHeight + gap)}px`;
+      labels.append(label);
+    });
+  }
   canvas.width = Math.max(1, Math.round(width * ratio));
   canvas.height = Math.round(height * ratio);
   bindZoom(canvas);
@@ -2718,7 +2785,9 @@ function drawBar() {
     ctx.fillRect(0, y, width, rowHeight);
     ctx.fillStyle = colorFor(sp.index);
     for (let i = 0; i < columns; i++) {
-      if (sp.active[i]) ctx.fillRect(i * step, y, Math.max(step, 1), rowHeight);
+      /* Korkeus = kuinka suuren osan sarakkeesta puhuja puhui. */
+      const tall = sp.active[i] ? Math.max(2, sp.active[i] * rowHeight) : 0;
+      if (tall) ctx.fillRect(i * step, y + rowHeight - tall, Math.max(step, 1), tall);
     }
   });
 
@@ -3353,7 +3422,13 @@ async function watchRender(button) {
 
 /* ------------------------------------------------------------ käynnistys */
 
+/* Palvelin lähettää tyhjän xml_pathin, kun mitään ei ole avattu. */
+function noProject() {
+  return 'xml_path' in state && !state.xml_path;
+}
+
 function renderHeader() {
+  document.body.classList.toggle('empty', noProject());
   if (typeof Shell !== 'undefined') Shell.page.project(state);
   renderHistory();
   renderExportDest();
@@ -3389,7 +3464,7 @@ function renderHeader() {
    valmistuu, ajetaan päätös kerran automaattisesti. */
 function watchProgress() {
   clearInterval(progressTimer);
-  if (state.progress && state.progress.ready) {
+  if (noProject() || (state.progress && state.progress.ready)) {
     $('status').textContent = '';
     setBusy($('reload'), false);
     return;
@@ -4101,9 +4176,29 @@ async function pickMediaPaths() {
   return paths || [];
 }
 
-async function openMedia(paths) {
-  if (!paths) paths = await pickMediaPaths();
-  if (!paths || paths.length === 0) return;
+/* Tiedostojen lukeminen (ffprobe tiedosto kerrallaan) kestää verkkolevyltä
+   sekunteja, joten paneeli ja palkki näkyvät heti. `mediaReading` on kesken
+   oleva luku; sulkeminen kasvattaa `mediaEpoch`ia, jolloin myöhästyvä vastaus
+   hylätään. */
+let mediaDrops = Promise.resolve();   // pudotukset yksi kerrallaan
+let mediaEpoch = 0;
+let mediaClosed = 0;
+
+function showMediaBar(fraction) {
+  const bar = $('media-sync-bar');
+  bar.textContent = '';
+  if (fraction !== undefined) bar.append(progressBar(fraction));
+}
+
+async function inspectMedia(paths) {
+  const add = $('media-sync-add');
+  const gated = ['media-sync-estimate', 'media-sync-import', 'media-sync-listen']
+    .map((id) => $(id));
+  const before = gated.map((button) => button.disabled);
+  add.disabled = true;
+  gated.forEach((button) => { button.disabled = true; });
+  $('media-sync-progress').textContent = T('sync.reading', { count: paths.length });
+  showMediaBar(null);
   try {
     const response = await fetch('/api/media/inspect', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -4111,12 +4206,33 @@ async function openMedia(paths) {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Could not inspect media.');
+    return data;
+  } finally {
+    add.disabled = false;
+    gated.forEach((button, i) => { button.disabled = before[i]; });
+    $('media-sync-progress').textContent = '';
+    showMediaBar();
+  }
+}
+
+async function openMedia(paths) {
+  if (!paths) paths = await pickMediaPaths();
+  if (!paths || paths.length === 0) return;
+  const epoch = ++mediaEpoch;
+  ['media-sync-reference', 'media-sync-timeline', 'media-sync-sources']
+    .forEach((id) => $(id).replaceChildren());
+  $('media-sync').classList.remove('hidden');
+  try {
+    const data = await inspectMedia(paths);
+    if (epoch !== mediaEpoch) return;
     mediaImport = { paths, sources: data.sources, references: data.references,
                     reference: data.references[0] || null, result: null };
     $('media-sync').classList.remove('hidden');
     banner('');
     renderMediaSync();
   } catch (err) {
+    if (epoch !== mediaEpoch) return;
+    $('media-sync').classList.add('hidden');
     banner(err.message || T('app.readFailed', { error: err.message }), true);
   }
 }
@@ -4134,13 +4250,10 @@ async function addMediaFiles(dropped) {
   $('media-sync-sources').querySelectorAll('input[data-media-path]').forEach((input) => {
     manual[input.dataset.mediaPath] = input.value;
   });
+  const epoch = mediaEpoch;
   try {
-    const response = await fetch('/api/media/inspect', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: merged }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || 'Could not inspect media.');
+    const data = await inspectMedia(merged);
+    if (epoch !== mediaEpoch || !mediaImport) return;
     mediaImport.paths = merged;
     mediaImport.sources = data.sources;
     mediaImport.references = data.references;
@@ -4163,9 +4276,21 @@ async function addMediaFiles(dropped) {
   }
 }
 
+/* Sininen nappi on seuraava askel. Jatkaa saa aina (valmiiksi synkattu
+   aineisto), mutta sitä ei tarjota ennen arviota tai käsin annettua siirtoa. */
+function paintSyncPrimary() {
+  const done = !!(mediaImport.result
+    || Object.keys(mediaImport.edited || {}).length);
+  [['media-sync-estimate', !done], ['media-sync-import', done]].forEach(([id, on]) => {
+    $(id).classList.toggle('primary', on);
+    $(id).classList.toggle('ghost', !on);
+  });
+}
+
 function renderSyncTimeline() {
   const box = $('media-sync-timeline');
   if (!box || !mediaImport) return;
+  paintSyncPrimary();
   box.replaceChildren();
   const list = $('media-sync-sources');
   const inputs = list.querySelectorAll ? list.querySelectorAll('input[data-media-path]') : [];
@@ -4282,7 +4407,7 @@ function renderMediaSync() {
     shiftLabel.append(input);
     const kind = document.createElement('span');
     kind.className = 'muted';
-    kind.textContent = source.has_video ? T('sync.camera') : source.name;
+    kind.textContent = T(source.has_video ? 'sync.camera' : 'sync.mic');
     row.append(name, shiftLabel, kind);
     if (source.has_audio) {
       const listen = document.createElement('button');
@@ -4350,6 +4475,7 @@ async function estimateMediaSync() {
       }
       pollFailures = 0;
       if (job.current) {
+        showMediaBar(job.fraction);
         $('media-sync-progress').textContent = T('sync.progress', {
           name: job.current, percent: Math.round(job.fraction * 100),
         });
@@ -4372,6 +4498,7 @@ async function estimateMediaSync() {
     $('media-sync-reference').disabled = false;
     $('media-sync-add').disabled = false;
     $('open-media').disabled = false;
+    showMediaBar();
     setBusy(button, false);
   }
 }
@@ -4550,6 +4677,8 @@ $('bar').addEventListener('click', (event) => {
   setProgramMark(rangeMode, at);
 });
 $('open').addEventListener('click', () => openXml());
+$('start-import').addEventListener('click', () => openMedia());
+$('start-open').addEventListener('click', () => openXml());
 /* Päänäkymän Tuo media -nappi on sama toiminto kuin paneelin Lisää
    tiedostoja -nappi: auki olevaan synkkausvalintaan se YHDISTÄÄ uudet
    tiedostot, ei aloita alusta. Kamerat ja mikrofonit ovat usein eri
@@ -4562,6 +4691,9 @@ $('media-sync-close').addEventListener('click', () => {
   /* Sulkeminen hylkää koko tuontivalinnan: Tuo media yhdistää auki olevaan
      valintaan, joten aloitus alusta tapahtuu sulkemalla paneeli ensin. */
   mediaImport = null;
+  mediaEpoch += 1;
+  mediaClosed += 1;
+  showMediaBar();
   $('media-sync').classList.add('hidden');
 });
 $('media-sync-reference').addEventListener('change', (event) => {
@@ -4648,11 +4780,16 @@ window.__autoraffkatDropped = (plan) => {
      katosivat kun mikit pudotettiin perään. Arvioinnin ajan lisäys on pois
      käytöstä, joten pudotuskin ohitetaan. */
   if (plan.media && plan.media.length) {
-    if (mediaImport && !$('media-sync').classList.contains('hidden')) {
-      if (!$('media-sync-add').disabled) addMediaFiles(plan.media);
-    } else {
-      openMedia(plan.media);
-    }
+    /* Lukemisen aikana pudotetut odottavat vuoroaan ja lisätään perään.
+       Paneelin sulkeminen hylkää myös jonossa olevat. */
+    const closed = mediaClosed;
+    mediaDrops = mediaDrops.then(() => {
+      if (closed !== mediaClosed) return null;
+      if (mediaImport && !$('media-sync').classList.contains('hidden')) {
+        return $('media-sync-add').disabled ? null : addMediaFiles(plan.media);
+      }
+      return openMedia(plan.media);
+    });
   }
   else if (plan.project) openXml(plan.project);
 };

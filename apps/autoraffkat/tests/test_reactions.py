@@ -232,6 +232,7 @@ def test_the_preview_lane_lines_up_with_the_speech_rows():
         def __init__(self, name, on):
             self.name, self.on = name, np.asarray(on, dtype=bool)
             self.close_key = "cam"
+            self.level = np.zeros(len(on), dtype=np.float32)
 
     class Grid:
         n = 200

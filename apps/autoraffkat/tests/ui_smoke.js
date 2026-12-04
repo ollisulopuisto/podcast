@@ -171,6 +171,7 @@ function fireAll(report) {
 }
 
 const document = {
+  body: makeElement('body'),
   createElement: (tag) => makeElement(tag),
   createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
   getElementById(id) {
@@ -182,7 +183,7 @@ const document = {
     // renderStatic kysyy [data-t]-elementit; palautetaan muutama.
     if (selector === '[data-t]') {
       return [
-        Object.assign(makeElement('h2'), { dataset: { t: 'app.tracks' } }),
+        Object.assign(makeElement('h2'), { dataset: { t: 'app.globals' } }),
         Object.assign(makeElement('h3'), { dataset: { t: 'app.audio' } }),
       ];
     }
@@ -669,6 +670,79 @@ async function asyncPaths() {
       throw new Error(`käsin syötetty siirto ei säilynyt lisäyksessä: ${kept && kept.value}`);
     }
   });
+  /* Pudotuksen jälkeen ffprobe lukee jokaisen tiedoston, verkkolevyltä
+     sekunteja: paneeli ja palkki näkyvät heti, ei vasta vastauksen jälkeen.
+     Lukemisen aikana pudotetut lisätään perään, eivätkä korvaa valintaa. */
+  await step('openMedia näyttää edistymisen', async () => {
+    const original = routes['/api/media/inspect'];
+    const waiting = [];
+    routes['/api/media/inspect'] = (body) => new Promise((resolve) => {
+      waiting.push(() => resolve(original(body)));
+    });
+    const sheet = registry.get('media-sync');
+    const bar = () => registry.get('media-sync-bar').children.length;
+    const tick = () => new Promise((resolve) => setImmediate(resolve));
+    try {
+      registry.get('media-sync-close')._handlers.click[0]();
+      context.window.__autoraffkatDropped({ media: ['/x/camera.mp4'] });
+      await tick();
+      if (sheet.classList.contains('hidden')) throw new Error('paneeli ei auennut heti');
+      if (!bar()) throw new Error('edistymispalkki puuttuu lukemisen ajalta');
+      if (!registry.get('media-sync-import').disabled) throw new Error('tuonti ei ole estetty');
+      context.window.__autoraffkatDropped({ media: ['/x/mic.wav'] });
+      while (waiting.length) { waiting.shift()(); await tick(); await tick(); }
+      const count = vm.runInContext('mediaImport.paths.length', context);
+      if (count !== 2) throw new Error(`lukemisen aikainen pudotus katosi: ${count}`);
+      if (bar()) throw new Error('palkki jäi näkyviin');
+
+      /* Sulje kesken lukemisen: myöhästyvä vastaus ei avaa paneelia. */
+      registry.get('media-sync-close')._handlers.click[0]();
+      const late = context.openMedia(['/x/camera.mp4']);
+      await tick();
+      registry.get('media-sync-close')._handlers.click[0]();
+      while (waiting.length) waiting.shift()();
+      await late;
+      if (!sheet.classList.contains('hidden')) throw new Error('suljettu paneeli aukesi uudestaan');
+    } finally {
+      routes['/api/media/inspect'] = original;
+    }
+  });
+  await step('openMedia (täysi valinta takaisin)', async () => {
+    await context.openMedia(['/x/camera.mp4', '/x/mic.wav']);
+  });
+  /* Ilman projektia näkyy vain aloitusnäkymä: tyhjä työtila näytti nollia,
+     «kind.»-avaimen ja ikuisen «envelopes 0/0» -palkin. */
+  await step('tyhjä aloitusnäkymä', () => {
+    const body = context.document.body;
+    vm.runInContext("state.xml_path = ''; renderHeader(); watchProgress();", context);
+    if (!body.classList.contains('empty')) throw new Error('body.empty puuttuu');
+    if (registry.get('status').children.length) throw new Error('edistymisrivi näkyy tyhjänä');
+    vm.runInContext("state.xml_path = '/x/a.fcpxml'; renderHeader();", context);
+    if (body.classList.contains('empty')) throw new Error('body.empty jäi päälle');
+    vm.runInContext('delete state.xml_path;', context);
+  });
+  /* Sininen nappi on seuraava askel: ennen arviota Arvioi synkka, vasta
+     arvion tai käsin annetun siirron jälkeen Jatka. */
+  await step('synkan ensisijainen nappi', () => {
+    const primary = (id) => registry.get(id).classList.contains('primary');
+    const expect = (estimate, when) => {
+      if (primary('media-sync-estimate') !== estimate
+          || primary('media-sync-import') === estimate) {
+        throw new Error(`väärä ensisijainen nappi: ${when}`);
+      }
+    };
+    vm.runInContext('mediaImport.result = null; mediaImport.edited = {}; renderMediaSync();', context);
+    expect(true, 'ennen arviota');
+    vm.runInContext("mediaImport.edited = { '/x/mic.wav': true }; renderSyncTimeline();", context);
+    expect(false, 'käsin annetun siirron jälkeen');
+    vm.runInContext(`mediaImport.edited = {}; mediaImport.result = { tracks: [
+      { path: '/x/mic.wav', shift_seconds: 0.25, correlation: 0.9 }] }; renderMediaSync();`, context);
+    expect(false, 'arvion jälkeen');
+    vm.runInContext('mediaImport.result = null; renderMediaSync();', context);
+    const mic = registry.get('media-sync-sources').children
+      .flatMap((row) => row.children).filter((el) => el.className === 'muted');
+    if (mic.some((el) => el.textContent === '/x/mic.wav')) throw new Error('mikin nimi toistuu rivillä');
+  });
   await step('estimateMediaSync', async () => {
     const originalTimeout = context.setTimeout;
     context.setTimeout = (fn) => { fn(); return 0; };
@@ -968,6 +1042,117 @@ run('kortin tiedot suljettuina', () => {
     return out.join(', ');
   })()`, context);
   if (bad) throw new Error('kortti näyttää liikaa: ' + bad);
+});
+
+/* Mikkikortin otsikko on puhujan nimikenttä; tiedoston nimi ja tiedot ovat
+   kuvakkeen takana. Nimettömällä mikillä tiedoston nimi näkyy, muuten
+   mikkejä ei erota. */
+run('puhujan nimi on kortin otsikko', () => {
+  const bad = vm.runInContext(`(() => {
+    const out = [];
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const mic = state.tracks.find((t) => t.kind === 'audio');
+    const before = { ...mic.config };
+    for (const speaker of ['Nyman', '']) {
+      Object.assign(mic.config, { role: speaker ? 'mic' : 'unused', speaker });
+      renderTracks();
+      const card = all($('patch')).find((el) => el.dataset && el.dataset.track === mic.key
+        && String(el.className).startsWith('card '));
+      const head = all(card.children[0]);
+      const input = head.find((el) => el.tagName === 'INPUT');
+      if (!input || input.value !== speaker) out.push('nimikenttä ei ole otsikossa');
+      const named = head.some((el) => el.textContent === mic.name);
+      if (named === !!speaker) out.push('tiedoston nimi otsikossa: ' + named + ' / ' + speaker);
+      const details = card.children.find((c) => c.className === 'card-details');
+      const summary = details.children[0];
+      if (summary.textContent !== 'ⓘ' || !summary.getAttribute('aria-label')) {
+        out.push('tiedot eivät ole nimetty kuvake');
+      }
+      if (!all(details).some((el) => el.textContent === mic.name)) {
+        out.push('tiedoston nimi puuttuu tiedoista');
+      }
+    }
+    Object.assign(mic.config, before);
+    renderTracks();
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
+/* Leikkaus ja Ääni: yksi valinta näkyvissä, loput suljetussa kortissa, jonka
+   otsikko kertoo jos jokin siellä poikkeaa tehdasasetuksesta. */
+run('lisäasetukset suljettuina', () => {
+  const bad = vm.runInContext(`(() => {
+    const out = [];
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const more = (id) => all($(id)).find((el) => el.className === 'more');
+    const title = (id) => more(id).children[0].textContent;
+    const savedAudio = { ...state.audio };
+    const savedGlobals = { ...state.globals };
+    state.audio = { ...state.audio_defaults, enabled: true };
+    state.globals = { ...state.global_defaults,
+                      project_name: savedGlobals.project_name };
+    renderGlobals();
+    for (const id of ['cut-rows', 'audio-panel']) {
+      if (!more(id)) return 'kortti puuttuu: ' + id;
+      if (more(id).open) out.push(id + ' auki');
+      if (/[0-9]/.test(title(id))) out.push(id + ' väittää muutoksia: ' + title(id));
+    }
+    /* Äänekkyysrivi näkyy kortin ulkopuolella. */
+    const inside = all(more('audio-panel')).filter((el) => el.tagName === 'B')
+      .map((el) => el.textContent);
+    if (inside.includes(T('audio.loudnessRow'))) out.push('äänekkyys piilossa');
+    if (!inside.includes(T('audio.duckRow'))) out.push('vaimennus näkyvissä');
+    /* Esiasetuksen vaihto ei ole piilossa oleva muutos. */
+    state.globals.rhythm = 'mellow';
+    Object.assign(state.globals, PRESET_VALUES.mellow);
+    state.audio.duck = !state.audio.duck;
+    state.globals.panning = !state.globals.panning;
+    renderGlobals();
+    for (const id of ['cut-rows', 'audio-panel']) {
+      if (!title(id).includes('1')) out.push(id + ' ei kerro muutosta: ' + title(id));
+    }
+    state.audio = savedAudio;
+    state.globals = savedGlobals;
+    renderGlobals();
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
+/* Musiikin tasoruutu kertoo mitä tekee, ja on oletuksena päällä. */
+run('musiikin tasoruutu', () => {
+  const bad = vm.runInContext(`(() => {
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const saved = JSON.stringify(state.package || null);
+    renderPackage();
+    state.package.beds.mode = 'intro_outro';
+    state.package.beds.keep_music_level = false;
+    renderPackage();
+    const label = all($('package-panel')).find((el) => el.tagName === 'LABEL'
+      && all(el).some((c) => c.textContent === T('package.matchLevel')));
+    if (!label) return 'ruutu puuttuu';
+    return label.children[0].checked ? '' : 'ei ole oletuksena päällä';
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
+/* Esikatselun rivit on nimetty: väri yksin ei kertonut mitä rivi on. */
+run('esikatselun rivien nimet', () => {
+  vm.runInContext(`(() => { const saved = latest;
+    latest = { preview: { columns: 2, wide_value: -1, view_start: 0, view_end: 2,
+      speakers: [{ name: 'Nyman', index: 0, active: [0.2, 0] }], chosen: [0, 0] } };
+    drawBar(); latest = saved; })()`, context);
+  const names = (registry.get('lane-labels').children || []).map((c) => c.textContent);
+  if (names.length !== 2 || !names[0].includes('Nyman')) {
+    throw new Error(`rivien nimet: ${JSON.stringify(names)}`);
+  }
 });
 
 run('esiasetuksen säätimet', () => {

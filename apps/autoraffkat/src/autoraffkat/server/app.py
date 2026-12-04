@@ -2089,6 +2089,7 @@ def _state_json(state: AppState) -> dict:
         # arvot itse — JavaScriptiin kirjoitettu kopio ajautuisi erilleen
         # hiljaa, ja silloin merkki näyttäisi väärää tai ei mitään.
         "audio_defaults": AudioSettings().to_json(),
+        "global_defaults": Globals().to_json(),
         "video": _video_json(state),
         # Puhe kuvasta: kuka odottaa mittausta, kuinka pitkällä se on.
         "speech": state.speech_status(),

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .decide import WIDE, Decision, Grid
+from .decide import WIDE, Decision, Grid, voices
 
 
 def _bucket_bounds(n: int, columns: int) -> np.ndarray:
@@ -50,18 +50,22 @@ def build(grid: Grid, decision: Decision, columns: int = 1400,
     bounds = _bucket_bounds(span, columns) + first
     mids = np.clip((bounds[:-1] + bounds[1:]) // 2, 0, max(0, n - 1))
 
+    speaking = voices(grid)[0]
     speakers = []
     for index, lane in enumerate(grid.speakers):
         # Sarake on "äänessä", jos puhuja on äänessä missä tahansa sen sisällä:
         # muuten lyhyet repliikit katoaisivat tiivistyksessä.
-        cumulative = np.concatenate(([0], np.cumsum(lane.on, dtype=np.int64)))
+        cumulative = np.concatenate(([0], np.cumsum(speaking[index], dtype=np.int64)))
         hits = cumulative[bounds[1:]] - cumulative[bounds[:-1]]
+        # Osuus sarakkeesta: pitkässä jaksossa sarake on sekunteja, ja pelkkä
+        # päällä/pois näytti koko rivin yhtenäisenä.
+        share = np.round(hits / np.maximum(1, np.diff(bounds)), 2)
         speakers.append(
             {
                 "name": lane.name,
                 "index": index,
                 "has_close": bool(lane.close_key),
-                "active": (hits > 0).astype(np.uint8).tolist(),
+                "active": share.tolist(),
             }
         )
 
