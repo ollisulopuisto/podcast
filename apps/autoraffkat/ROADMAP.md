@@ -404,7 +404,7 @@ One window with a tabbed inspector; defaults first. Design and control audit:
 [`docs/plans/2026-12-04-autoraffkat-gui-redesign.md`](../../docs/plans/2026-12-04-autoraffkat-gui-redesign.md).
 
 - **Done:** wireframe, audit against main.
-- **Open:** placement for the missing controls (Inserts first), prior-art
+- **Open:** Trailer page, prior-art
   search, implementation plan, code. Nothing built. Finnish translation of
   this section.
 

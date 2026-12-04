@@ -22,46 +22,48 @@ switch); its sliders open on demand. Media import is a sheet.
 Read from `server/static/index.html`, `app.js` (including `SHORTCUTS`) and the
 setting dataclasses. "OK" = has a place in the wireframe. "Partial" = a
 stand-in or incomplete. "Missing" = no place yet.
+"Placed (v4)" = added 2026-12-04, often as a labelled stand-in rather than the
+finished control.
 
 | Area | Control | In A |
 |---|---|---|
 | Toolbar | Import media, Open XML, Reload, Find files | OK (File menu) |
 | Toolbar | Undo, redo, history branches, Trailer | OK |
 | Toolbar | Render, export target, Export XML | OK |
-| Toolbar | Stop render, render progress | Missing |
-| Global | Command palette (Cmd+K) | Missing |
-| Global | Status line, error banner, exported path | Missing (only the missing-files banner) |
-| Global | Open in Final Cut, reveal in Finder | Missing |
-| Global | Drop files on the window | Missing |
+| Toolbar | Stop render, render progress | Placed (v4) |
+| Global | Command palette (Cmd+K) | Placed (v4) |
+| Global | Status line, error banner, exported path | Placed (v4) |
+| Global | Open in Final Cut, reveal in Finder | Placed (v4) |
+| Global | Drop files on the window | Placed (v4) |
 | Global | Language, keyboard shortcuts | OK (Project tab) |
 | Import | Reference, window, add, estimate, listen, import | OK |
-| Import | Offset fields, per-mic listen, sync timeline, video preview, progress | Partial |
+| Import | Offset fields, per-mic listen, sync timeline, video preview, progress | Placed (v4) |
 | People | Who is visible, context shot, seating order and reset | OK |
-| People | Add a person without a mic (per camera) | Partial |
+| People | Add a person without a mic (per camera) | Placed (v4) |
 | People | Speaker name, sensitivity, gain | OK |
-| People | Thumbnails, media details, track roles, missing-file notes per track | Missing |
-| People | Sync result on track cards (#311, open) | Missing |
+| People | Thumbnails, media details, track roles, missing-file notes per track | Placed (v4) |
+| People | Sync result on track cards (#311, open) | Placed (v4) |
 | Cut | Rhythm; min shot, lead, hang, confirm; reset | OK |
 | Cut | Long turn, overlapping speech (rules and sliders) | OK |
 | Cut | Speech from picture, cut on movement, panning | OK |
 | Cut | Reaction shots and sliders, micro-movement style | OK |
 | Cut | Vertical, layout, wide in reactions | OK |
-| Cut | Measurement progress and results text | Missing |
+| Cut | Measurement progress and results text | Placed (v4) |
 | Sound | Process mics; silence (3), ducking (9), de-click, room tone | OK |
-| Sound | Run, stop, cancel, stale/running states | Partial |
-| Sound | Plug-in: choose, parameters, own window, workers | Partial |
-| Sound | De-bleed measured results | Partial |
-| Sound | Loudness: preset or custom, programme target, trim preview | Partial |
+| Sound | Run, stop, cancel, stale/running states | Placed (v4) |
+| Sound | Plug-in: choose, parameters, own window, workers | Placed (v4) |
+| Sound | De-bleed measured results | Placed (v4) |
+| Sound | Loudness: preset or custom, programme target, trim preview | Placed (v4) |
 | Sound | High-pass, peak, leveler, gain trim | OK |
-| Sound | Per-row reset | Missing (one Restore Defaults) |
+| Sound | Per-row reset | Placed (v4) |
 | Package | Intro, outro, credits: mode and file | OK |
-| Package | Intro, outro, credits: text and duration | Missing |
+| Package | Intro, outro, credits: text and duration | Placed (v4) |
 | Package | Credits placement, keep music level | OK |
-| Package | Beds: "throughout" mode and file | Missing |
-| Inserts | The whole panel: add image/video, time, duration, status, remove | Missing |
+| Package | Beds: "throughout" mode and file | Placed (v4) |
+| Inserts | The whole panel: add image/video, time, duration, status, remove | Placed (v4) |
 | Timeline | Mark in/out, numeric range, clear, shot count | OK |
-| Timeline | Zoom, pan, whole programme, zoom note, legend | Missing |
-| Timeline | Cut list | Partial (no end column) |
+| Timeline | Zoom, pan, whole programme, zoom note, legend | Placed (v4) |
+| Timeline | Cut list | Placed (v4) |
 | Project | Name, settings in file name, paths | OK |
 
 Setting fields with no control in `app.js` today, so none is needed:
@@ -71,7 +73,9 @@ other `program_*` limits. (Checked by name only.)
 
 ## Open
 
-- Place the Missing and finish the Partial rows. Inserts is the largest.
+- Turn the stand-ins into real controls at implementation time: plug-in
+  parameters, package mode/file/text pickers, sync timeline.
+- The Trailer page (`trailer.html`) is a separate page and is not redesigned.
 - Check the window at 1280x800 and smaller; check the sheet and menus.
 - Prior-art search before building.
 - Issues to design around: #296 (menu closes on poll redraw), #297 (stuck
