@@ -190,6 +190,11 @@ ylikirjoituksesta.
 
 ### Media sync: wider search, listen-before-import, drift (phase 2)
 
+- **Unverified (pp 60):** the short-overlap fix needs a run on the failing
+  recordings; the FCP-synced export gives cameras 31.12 s after the mics.
+- A full search now needs 25 % of the shorter file (max 300 s) to overlap;
+  smaller real overlaps need a manual offset.
+
 From the 2026-11-12 spec and Olli's decisions. **Phase 1 is implemented
 on `feature/sync-window-preview`** (confidence-gated auto-expansion and
 listen-before-import, on top of the vectorized scorer merged in #219).
