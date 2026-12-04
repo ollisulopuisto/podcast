@@ -25,6 +25,11 @@ switch); its sliders open on demand. Media import is a sheet.
 - Appearance follows the system (light and dark). A light palette is drawn
   (wireframe "A, light"); its contrast has not been checked.
 
+- Must fit 1280x800 without page scrolling; below that the inspector can hide.
+- No project open: a drop zone for files or XML, plus recent projects.
+- First tab: People until every mic and camera is assigned, then Cut.
+- Build in slices in place; every PR leaves a working app. Shell first.
+
 ## Audit against main (c7e928b)
 
 Read from `server/static/index.html`, `app.js` (including `SHORTCUTS`) and the
