@@ -150,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
         print(state.load_error, file=sys.stderr)
         # Käyttöliittymä avataan silti, jotta virhe näkyy ja XML:n voi vaihtaa.
 
-    app = create_app(state)
+    app = create_app(state, host=args.host)
     url = f"http://{args.host}:{args.port}/"
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

@@ -168,7 +168,7 @@ def run_edit(argv: list[str]) -> int:
 
         from .server.app import create_app
 
-        client = TestClient(create_app(state))
+        client = TestClient(create_app(state), base_url="http://localhost")
         export_payload: dict = {"render": args.render}
         res = client.post("/api/v1/project/export", json=export_payload)
         if res.status_code != 200:

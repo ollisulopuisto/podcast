@@ -16,6 +16,17 @@ HAS_FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is n
 needs_ffmpeg = pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg puuttuu")
 
 
+@pytest.fixture(scope="session", autouse=True)
+def test_client_host():
+    """``TestClient``in oletusnimi: tuotannossa sitä ei hyväksytä.
+
+    Ei ``monkeypatch``illa: testin oma ``monkeypatch.undo()`` peruisi tämänkin.
+    """
+    from autoraffkat.server import app as server
+
+    server.EXTRA_HOSTS.add("testserver")
+
+
 @pytest.fixture(autouse=True)
 def pinned_language(monkeypatch):
     """Kielten väitteet ovat samoja joka koneella.
