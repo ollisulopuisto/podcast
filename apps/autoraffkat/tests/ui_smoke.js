@@ -1112,8 +1112,9 @@ run('puhujan nimi on kortin otsikko', () => {
       const head = all(card.children[0]);
       const input = head.find((el) => el.tagName === 'INPUT');
       if (!input || input.value !== speaker) out.push('nimikenttä ei ole otsikossa');
-      const named = head.some((el) => el.textContent === mic.name);
-      if (named === !!speaker) out.push('tiedoston nimi otsikossa: ' + named + ' / ' + speaker);
+      if (!head.some((el) => el.textContent === mic.name)) {
+        out.push('tiedoston nimi puuttuu kortilta: ' + speaker);
+      }
       if (input && input.placeholder !== T('coverage.ownerPlaceholder')) {
         out.push('paikkamerkki näyttää arvolta: ' + input.placeholder);
       }
@@ -1218,6 +1219,9 @@ run('aikajana vasta merkinnän jälkeen', () => {
     const hidden = () => $('stage').classList.contains('untagged');
     state.tracks = [mic, cam({ role: 'unused', covers: [] })]; paintStage();
     if (!hidden()) out.push('näkyy ilman kameraa');
+    /* Kuvaksi nimetty mutta tyhjä kamera ei ole merkitty. */
+    state.tracks = [mic, cam({ role: 'shot', covers: [], context: false })]; paintStage();
+    if (!hidden()) out.push('näkyy tyhjällä kameralla');
     state.tracks = [cam({ role: 'shot', covers: ['A'] })]; paintStage();
     if (!hidden()) out.push('näkyy ilman mikkiä');
     state.tracks = [mic, cam({ role: 'shot', covers: ['A'] })]; paintStage();

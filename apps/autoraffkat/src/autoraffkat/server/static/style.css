@@ -1015,3 +1015,4 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 .stage-empty { display: none; text-align: center; padding: 32px 24px; }
 .stage.untagged > * { display: none; }
 .stage.untagged > .stage-empty { display: block; }
+.card .file-name { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -423,6 +423,11 @@ control audit:
   import (mic sample button, camera thumbnails), Cut is the first tab. Checked
   in headless Chrome with generated media, not with a real episode or in the
   packaged app.
+  Also in .8: unnamed-microphone and unseen-speaker warnings, context shot for a
+  speaker in no camera, timeline hidden until tagged (from the pp 60 session).
+- **Open:** the "no close-ups" warning still speaks of a "Lähikuva" role that
+  the interface no longer has. `test_a_slow_zoom_moves_smoothly_without_wobble`
+  fails now and then under a parallel run.
 - **Open (editing the edit, not approved yet):** per-shot camera overrides in
   the GUI with a short clip around the shot; picture only.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on

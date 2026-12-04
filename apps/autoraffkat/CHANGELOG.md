@@ -24,8 +24,8 @@ and this project adheres to Calendar Versioning (CalVer).
 - Henkilöt annetaan jo tuonnissa: mikillä on puhujan nimi ja kuuntelunappi, kameralla kuva ja ruudut siitä ketkä näkyvät. Projekti avautuu sitten Leikkaukseen.
 
 ### Changed
-- People tab: an empty microphone name field no longer shows another speaker as grey text. Adding a person without a microphone is a + beside the tick boxes.
-- Puhujat-välilehti: mikin tyhjä nimikenttä ei enää näytä toista puhujaa harmaana tekstinä. Mikittömän henkilön lisäys on + ruutujen vieressä.
+- People tab: a microphone's file name is always shown, and an empty name field no longer shows another speaker as grey text. Adding a person without a microphone is a + beside the tick boxes.
+- Puhujat-välilehti: mikin tiedostonimi näkyy aina, eikä tyhjä nimikenttä näytä toista puhujaa harmaana tekstinä. Mikittömän henkilön lisäys on + ruutujen vieressä.
 - Media import lists each file on one row; the offset box opens from its sync bar, and "Listen" is now "Check sync".
 - Tuonnissa jokainen tiedosto on yhdellä rivillä; siirtokenttä aukeaa synkkapalkista, ja ”Kuuntele” on nyt ”Tarkista synkka”.
 - Cut is the first tab.

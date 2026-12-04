@@ -325,9 +325,10 @@ function trackCard(media, title) {
   const tags = document.createElement('div');
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
-  const named = title && title.value;
   if (title) meta.append(title);
-  if (!named) meta.append(name);
+  /* Tiedoston nimi näkyy aina: siitä tietää minkä mikin kortti on. */
+  if (title) name.className = 'tags file-name';
+  meta.append(name);
   const sync = trackSyncText(media.sync);
   if (sync) {
     const line = document.createElement('div');
@@ -594,7 +595,8 @@ function paintStage() {
   const tracks = state.tracks || [];
   const tagged = tracks.some((t) => t.kind === 'audio' && t.config.role === 'mic'
       && (t.config.speaker || '').trim())
-    && tracks.some((t) => t.kind === 'video' && t.config.role !== 'unused');
+    && tracks.some((t) => t.kind === 'video' && t.config.role !== 'unused'
+      && ((t.config.covers || []).length || t.config.context));
   const stage = $('stage');
   const was = stage.classList.contains('untagged');
   stage.classList.toggle('untagged', !tagged);
