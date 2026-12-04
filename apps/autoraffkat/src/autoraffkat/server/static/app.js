@@ -3337,6 +3337,7 @@ async function watchRender(button) {
 /* ------------------------------------------------------------ käynnistys */
 
 function renderHeader() {
+  if (typeof Shell !== 'undefined') Shell.page.project(state);
   renderHistory();
   renderExportDest();
   $('project-name').textContent = state.name || '—';
