@@ -12,38 +12,37 @@
 </head>
 <body>
 <header>
-  <div class="header-top">
-    <div class="titles">
-      <h1 id="project-name">—</h1>
-      <p id="project-meta" class="muted"></p>
-    </div>
-    <div class="header-utilities">
-      <a href="/trailer" class="ghost" data-t="trailer.nav">Trailer</a>
-      <span id="language" class="langs"></span>
-      <button id="shortcuts" type="button" class="ghost keys-open" aria-haspopup="dialog">Pikanäppäimet <kbd>?</kbd></button>
-    </div>
+  <div class="titles">
+    <h1 id="project-name">—</h1>
+    <p id="project-meta" class="muted"></p>
   </div>
-  <div class="toolbar">
-    <div id="document-controls" class="toolbar-group" role="group">
-      <button id="open-media" class="ghost">Tuo media…</button>
-      <button id="open" class="ghost">Avaa XML…</button>
-      <button id="reload" class="ghost">Lue uudestaan</button>
-      <button id="relink" class="ghost hidden">Etsi tiedostot…</button>
-    </div>
-    <div id="history-controls" class="toolbar-group" role="group">
-      <button id="history-undo" class="ghost" data-t="history.undo">Kumoa</button>
-      <button id="history-redo" class="ghost" data-t="history.redo">Tee uudelleen</button>
-      <select id="history-branches" aria-label="Muokkaushaarat"></select>
-    </div>
-    <div id="output-controls" class="toolbar-group" role="group">
-      <span id="mix-host"></span>
-      <span class="render-controls">
-        <button id="render" class="ghost">Renderöi video</button>
-        <button id="render-stop" class="ghost hidden">Pysäytä</button>
-      </span>
-      <span id="export-dest" class="export-dest" role="radiogroup"></span>
-      <button id="export" class="primary">Vie XML</button>
-    </div>
+  <div id="document-controls" class="toolbar-group" role="group">
+    <details id="file-menu" class="menu">
+      <summary data-t="toolbar.file">Tiedosto</summary>
+      <div class="menu-items">
+        <button id="open-media" class="ghost">Tuo media…</button>
+        <button id="open" class="ghost">Avaa XML…</button>
+        <button id="reload" class="ghost">Lue uudestaan</button>
+        <button id="relink" class="ghost hidden">Etsi tiedostot…</button>
+      </div>
+    </details>
+  </div>
+  <div id="history-controls" class="toolbar-group" role="group">
+    <button id="history-undo" class="ghost" data-t="history.undo">Kumoa</button>
+    <button id="history-redo" class="ghost" data-t="history.redo">Tee uudelleen</button>
+    <select id="history-branches" aria-label="Muokkaushaarat"></select>
+  </div>
+  <div class="header-utilities">
+    <a href="/trailer" class="ghost" data-t="trailer.nav">Trailer</a>
+  </div>
+  <div id="output-controls" class="toolbar-group" role="group">
+    <span id="mix-host"></span>
+    <span class="render-controls">
+      <button id="render" class="ghost">Renderöi video</button>
+      <button id="render-stop" class="ghost hidden">Pysäytä</button>
+    </span>
+    <span id="export-dest" class="export-dest" role="radiogroup"></span>
+    <button id="export" class="primary">Vie XML</button>
   </div>
 </header>
 
@@ -171,6 +170,10 @@
       </label>
       <div id="name-tags"></div>
       <p class="muted small" id="paths"></p>
+      <div class="app-prefs">
+        <span id="language" class="langs"></span>
+        <button id="shortcuts" type="button" class="ghost keys-open" aria-haspopup="dialog">Pikanäppäimet <kbd>?</kbd></button>
+      </div>
     </section>
     </div>
   </aside>

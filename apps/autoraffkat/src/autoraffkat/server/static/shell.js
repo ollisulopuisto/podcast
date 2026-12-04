@@ -25,6 +25,15 @@
     }
 
     radios().forEach((radio) => radio.addEventListener('change', () => select(radio.value)));
+
+    /* Tiedostovalikko sulkeutuu valinnan jälkeen ja muualle napsautettaessa;
+     * otsikon oma napsautus jää selaimen avattavaksi. */
+    const menu = doc.getElementById && doc.getElementById('file-menu');
+    if (menu) {
+      doc.addEventListener('click', (e) => {
+        if (e.target !== menu.querySelector('summary')) menu.open = false;
+      });
+    }
     select('people');
 
     return {

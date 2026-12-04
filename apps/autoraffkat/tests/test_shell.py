@@ -87,3 +87,24 @@ def test_tabs_open_where_the_work_is():
     )
     assert done.returncode == 0, done.stderr or done.stdout
     assert "OK shell" in done.stdout
+
+
+def ids_above(chain):
+    return {a.get("id") for _, a in chain}
+
+
+def test_file_actions_sit_in_one_menu_so_the_toolbar_fits_one_row():
+    found = page()
+    for button in ("open-media", "open", "reload", "relink"):
+        assert "file-menu" in ids_above(found[button]), button
+        assert "document-controls" in ids_above(found[button]), button
+    text = (STATIC / "index.html").read_text(encoding="utf-8")
+    assert "header-top" not in text
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert "header { flex-wrap: nowrap" in css
+
+
+def test_language_and_shortcuts_moved_to_the_project_tab():
+    found = page()
+    for element in ("language", "shortcuts"):
+        assert tab_of(found[element]) == "project", element

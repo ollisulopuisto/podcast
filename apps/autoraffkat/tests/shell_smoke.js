@@ -36,4 +36,19 @@ shell.project(ready);
 assert.deepEqual(shown(), ['package'], 'a refresh must not move the user');
 shell.project({ xml_path: '/b', tracks: [track('unused')] });
 assert.deepEqual(shown(), ['people']);
+// The File menu closes after a choice and on a click elsewhere.
+const clicks = [];
+const inside = {};
+const summary = {};
+const menu = { open: true, contains: (t) => t === inside || t === summary,
+               querySelector: () => summary };
+Shell.create({ ...doc, getElementById: () => menu,
+               addEventListener: (type, fn) => clicks.push(fn) });
+clicks[0]({ target: summary });
+assert.equal(menu.open, true, 'the summary toggles natively');
+clicks[0]({ target: inside });
+assert.equal(menu.open, false);
+menu.open = true;
+clicks[0]({ target: {} });
+assert.equal(menu.open, false);
 console.log('OK shell');
