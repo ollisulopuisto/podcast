@@ -1032,6 +1032,18 @@ run('komentopaletti', () => {
                   context);
 });
 
+run('kulman näppäimet', () => {
+  vm.runInContext(`(() => { const saved = { latest, angles: state.angles };
+    latest = { ok: true, program: { start: 0, duration: 9 }, counts: {}, segments: [
+      { start: 0, end: 5, angle: 'a', label: 'A', duration: 5 },
+      { start: 5, end: 9, angle: 'b', label: 'B', duration: 4 }] };
+    state.angles = []; selectShot(0);
+    if (!stepShot(1) || selected.start !== 5) throw new Error('seuraava kuva');
+    setAngle(5, 9, 'a'); setAngle(5, 9, null);
+    if (state.angles.length) throw new Error('valinta jäi');
+    selected = null; latest = saved.latest; state.angles = saved.angles; })()`, context);
+});
+
 const never = [...calls.entries()].filter(([n, c]) => c === 0 && !NEVER_CALLED_OK.has(n))
   .map(([n]) => n);
 if (never.length) {
@@ -1228,6 +1240,46 @@ run('aikajana vasta merkinnän jälkeen', () => {
     if (hidden()) out.push('piilossa merkinnän jälkeen');
     state.tracks = saved; paintStage();
     return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
+/* Kulman valinta: rivi tai kuvarivin napautus avaa kaikki kamerat samalta
+   hetkeltä; valinta lähtee asetuksissa ja on kumottavissa. */
+run('kulman valinta', () => {
+  const bad = vm.runInContext(`(() => {
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const saved = { latest, tracks: state.tracks, angles: state.angles };
+    state.angles = [];
+    state.tracks = [
+      { key: 'a', name: 'CAM A', kind: 'video', config: { role: 'shot', covers: ['A'] } },
+      { key: 'w', name: 'WIDE', kind: 'video', config: { role: 'shot', covers: [], context: true } },
+    ];
+    latest = { ok: true, program: { start: 100, duration: 20 }, counts: {}, segments: [
+      { start: 100, end: 110, angle: 'a', label: 'A', duration: 10 },
+      { start: 110, end: 120, angle: 'w', label: 'Wide', duration: 10 }] };
+    selectShot(0);
+    const picker = $('angle-picker');
+    if (picker.classList.contains('hidden')) return 'valitsin ei auennut';
+    const cams = () => all(picker).filter((el) => el.tagName === 'BUTTON' && el.dataset.angle);
+    if (cams().length !== 2) return 'kameroita ' + cams().length;
+    if (!all(cams()[0]).some((el) => el.tagName === 'IMG'
+        && el.src.includes('/api/angles/frame?track=a&t=105'))) return 'ruutu samalta hetkeltä puuttuu';
+    chooseAngle(1);
+    if (JSON.stringify(state.angles) !== '[[100,110,"w"]]') return JSON.stringify(state.angles);
+    if (JSON.stringify(payload().angles) !== JSON.stringify(state.angles)) return 'ei payloadissa';
+    if (!('angles' in editSnapshot())) return 'ei kumottavissa';
+    setAngle(103, 106, 'a');
+    if (JSON.stringify(state.angles) !== '[[100,103,"w"],[103,106,"a"],[106,110,"w"]]') {
+      return 'päällekkäisyys: ' + JSON.stringify(state.angles);
+    }
+    setAngle(100, 110, null);
+    if (state.angles.length) return 'automaattiseksi ei palaudu';
+    closeAnglePicker();
+    latest = saved.latest; state.tracks = saved.tracks; state.angles = saved.angles;
+    return '';
   })()`, context);
   if (bad) throw new Error(bad);
 });

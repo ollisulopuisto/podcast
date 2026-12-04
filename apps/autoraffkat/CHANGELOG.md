@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.05.1] - 2026-12-05
+
+### Added
+- Change the camera of a shot: click it in the cut list or on the Picture row, then pick from all cameras at that moment (or press 1–9; [ and ] step between shots). Your choices are saved with the project, survive a new cut and other settings, work with undo, and go into the export and render.
+- Kuvan kameran voi vaihtaa: napsauta sitä leikkauslistassa tai Kuva-rivillä ja valitse kaikista kameroista samalta hetkeltä (tai paina 1–9; [ ja ] siirtävät kuvasta toiseen). Valinnat tallentuvat projektiin, säilyvät uudessa leikkauksessa ja asetusten muuttuessa, toimivat kumoamisen kanssa ja menevät vientiin ja renderöintiin.
+
 ## [2026.12.04.8] - 2026-12-04
 
 ### Fixed

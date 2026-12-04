@@ -68,6 +68,7 @@ from ..finalcut.write import (
     write_fcpxml,
 )
 from ..i18n import LANGUAGES, t
+from ..i18n import t as tr
 from ..model import (
     DEFAULT_PROJECT_NAME,
     HOP,
@@ -864,7 +865,8 @@ class AppState:
             found = reactions.find(grid, roles, self.timeline, self.video_tables,
                                    wanted, float(program_start),
                                    decision=decision
-                                   or decide(grid, self.settings.globals))
+                                   or decide(grid, self.settings.globals,
+                                             angles=self.settings.angles))
         except (ValueError, KeyError):
             return []
         # -2 = laaja, kuten päätösrivillä: reaktiokuva ei aina näytä sitä
@@ -1038,6 +1040,8 @@ class AppState:
                     (float(window[0]), float(window[1])) if window else None)
             except (TypeError, ValueError, IndexError):
                 self.preview_window = None
+        if "angles" in payload:
+            self.settings.angles = project.angles_from_json(payload.get("angles"))
         if payload.get("dialect") in ("fcp", "resolve"):
             self.settings.export_dialect = payload["dialect"]
         if "program_range" in payload:
@@ -1550,7 +1554,7 @@ class AppState:
         marks = self.reaction_marks(grid, roles, program_start)
         motion = self.motion_marks(grid, program_start)
         decision = decide(grid, self.settings.globals, marks=marks,
-                          motion=motion)
+                          motion=motion, angles=self.settings.angles)
         lane = self.reaction_lane(grid, roles, program_start, decision)
         names = [speaker.name for speaker in grid.speakers]
         seats_view = self.seats_view(grid, roles)
@@ -1581,6 +1585,7 @@ class AppState:
                     "duration": s.duration,
                     "label": s.label,
                     "angle": s.angle,
+                    "manual": s.manual,
                 }
                 for s in decision.segments
             ],
@@ -1888,7 +1893,8 @@ def _video_json(state: AppState) -> dict:
             placed = len(reactions.find(
                 grid, roles, state.timeline, state.video_tables,
                 wanted, float(program_start),
-                decision=decide(grid, state.settings.globals)))
+                decision=decide(grid, state.settings.globals,
+                                angles=state.settings.angles)))
         except (AnalysisError, ValueError, KeyError):
             candidates = placed = None
 
@@ -2089,6 +2095,7 @@ def _state_json(state: AppState) -> dict:
         # puutteesta heti eikä vasta vientivaroituksena.
         "generated_available": generated_source_available_cached(),
         "export_dialect": state.settings.export_dialect,
+        "angles": [list(a) for a in state.settings.angles],
         # Mitatut oletukset käyttöliittymälle. Se merkitsee poikkeaman
         # suljetulle riville, ja poikkeaman on tultava samasta paikasta kuin
         # arvot itse — JavaScriptiin kirjoitettu kopio ajautuisi erilleen
@@ -2393,6 +2400,22 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             # Palvelimen tallentama merkkijono, ei pyynnön (CodeQL).
             raise HTTPException(400, t("media.inspect_first"))
         return real
+
+    @app.get("/api/angles/frame")
+    def angle_frame(track: str, t: float):
+        """Yhden kameran ruutu aikajanan hetkellä ``t``: kulman valintaa varten."""
+        timeline = state.timeline
+        found = next((x for x in (timeline.tracks if timeline else [])
+                      if x.key == track and x.has_video), None)
+        if found is not None:
+            for item in timeline.track_media(found.key):
+                for p in item.placements:
+                    if p.offset <= t < p.end:
+                        at = float(p.start - item.asset_start - p.offset) + t
+                        image = thumbs.frame(item.path, at)
+                        if image:
+                            return FileResponse(image, media_type="image/jpeg")
+        raise HTTPException(404, tr("media.preview_not_found"))
 
     @app.get("/api/media/thumb")
     def media_thumb(path: str):

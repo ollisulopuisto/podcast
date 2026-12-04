@@ -277,6 +277,9 @@ class ProjectSettings:
     # Mediatuonnin synkkatulos lähdepoluittain (``media_sync_from_json``).
     # Ei peritä: siirrot kuuluvat juuri näihin tiedostoihin.
     media_sync: dict = field(default_factory=dict)
+    # Käyttäjän kulmavalinnat ``(alku, loppu, raita)`` aikajanan sekunteina,
+    # järjestyksessä eikä päällekkäin. Ei peritä: hetket ovat tämän jakson.
+    angles: list = field(default_factory=list)
 
     def config_for(self, key: str) -> TrackConfig:
         """Raidan asetukset, oletuksilla luotuna jos raitaa ei ole ennen nähty."""
@@ -293,6 +296,8 @@ class ProjectSettings:
             out["inserts"] = [i.to_json() for i in self.inserts]
         if self.media_sync:
             out["media_sync"] = self.media_sync
+        if self.angles:
+            out["angles"] = [list(a) for a in self.angles]
         return out
 
     def _base_json(self) -> dict:
@@ -347,7 +352,27 @@ class ProjectSettings:
             ),
             inserts=inserts_from_json(data.get("inserts")),
             media_sync=media_sync_from_json(data.get("media_sync")),
+            angles=angles_from_json(data.get("angles")),
         )
+
+
+def angles_from_json(data) -> list[tuple[float, float, str]]:
+    """Kelvolliset kulmavalinnat. Myöhempi voittaa päällekkäisen osan."""
+    out: list[tuple[float, float, str]] = []
+    for item in data if isinstance(data, list) else []:
+        if not isinstance(item, (list, tuple)) or len(item) != 3:
+            continue
+        start, end, key = _finite(item[0]), _finite(item[1]), item[2]
+        if start is None or end is None or end <= start or not isinstance(key, str) or not key:
+            continue
+        kept = []
+        for a, b, other in out:
+            if a < start:
+                kept.append((a, min(b, start), other))
+            if b > end:
+                kept.append((max(a, end), b, other))
+        out = [*kept, (start, end, key)]
+    return sorted(out)
 
 
 def _finite(value) -> float | None:

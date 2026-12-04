@@ -427,6 +427,8 @@ class Segment:
     focus: str = ""
     # Shorts-tyylin punch-in: saman kameran pala painotuksessa, zoomattuna.
     punch: bool = False
+    # Käyttäjän valitsema kulma (``decide.apply_angles``).
+    manual: bool = False
 
     @property
     def duration(self) -> float:

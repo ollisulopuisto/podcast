@@ -428,8 +428,13 @@ control audit:
 - **Open:** the "no close-ups" warning still speaks of a "Lähikuva" role that
   the interface no longer has. `test_a_slow_zoom_moves_smoothly_without_wobble`
   fails now and then under a parallel run.
-- **Open (editing the edit, not approved yet):** per-shot camera overrides in
-  the GUI with a short clip around the shot; picture only.
+- **Done (2026.12.05.1), editing the edit step 1:** change a shot's camera from
+  stills of every camera at that moment; choices saved with the project, kept
+  over re-cuts. Checked in headless Chrome on a synthetic project; not on a real
+  episode, in the packaged app or in an exported file opened in Final Cut.
+- **Open, step 2:** play a short clip of the shot with sound (time the clip
+  render from the video disk first). **Step 3:** drag cut edges, split a shot.
+  Picture only; no removing time or audio edits.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, light appearance, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in
