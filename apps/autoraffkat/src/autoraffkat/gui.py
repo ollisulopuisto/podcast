@@ -252,7 +252,7 @@ def launch_gui(
     if xml_path:
         state.load()
 
-    app = create_app(state)
+    app = create_app(state, host=host)
     free_port = find_free_port(port)
     server = DesktopServer(app, host=host, port=free_port)
     server.start()

@@ -9,9 +9,11 @@ ffmpegiä.
 from __future__ import annotations
 
 import contextlib
+import ipaddress
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -21,6 +23,7 @@ import uuid
 from dataclasses import dataclass, field
 from dataclasses import replace as dataclasses_replace
 from fractions import Fraction
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -2116,7 +2119,31 @@ def _state_json(state: AppState) -> dict:
     }
 
 
-def create_app(state: AppState) -> FastAPI:
+# Testit lisäävät tähän testiasiakkaan nimen; tuotannossa tyhjä.
+EXTRA_HOSTS: set[str] = set()
+
+
+def _own_host(header: str, configured: str) -> bool:
+    """Osoittaako pyynnön ``Host`` tänne tavalla jota vieras ei voi väärentää.
+
+    Uudelleensidonta tarvitsee julkisen verkkonimen, joten IP-osoite,
+    ``localhost``, mDNS:n ``.local`` ja käynnistäjän antama nimi kelpaavat.
+    """
+    try:
+        name = (urlsplit("//" + header).hostname or "").lower()
+    except ValueError:
+        return False
+    if not name:
+        return False
+    with contextlib.suppress(ValueError):
+        ipaddress.ip_address(name)
+        return True
+    return (name == "localhost" or name.endswith((".localhost", ".local"))
+            or name in {configured.lower(), socket.gethostname().lower()}
+            or name in EXTRA_HOSTS)
+
+
+def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
     """Rakentaa sovelluksen annetun tilan ympärille.
 
     Tila annetaan ulkoa, jotta testit voivat ajaa saman rajapinnan ilman
@@ -2130,6 +2157,18 @@ def create_app(state: AppState) -> FastAPI:
         i18n.set_language(state.language)
         return await call_next(request)
 
+    @app.middleware("http")
+    async def only_own_page(request, call_next):
+        """Vain oma sivu ja paikalliset asiakkaat: rajapinta koskee levyyn."""
+        asked = request.headers.get("host", "")
+        origin = request.headers.get("origin")
+        foreign_write = (
+            request.method not in ("GET", "HEAD", "OPTIONS")
+            and origin is not None and urlsplit(origin).netloc != asked)
+        if foreign_write or not _own_host(asked, host):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+        return await call_next(request)
+
     @app.post("/api/language")
     def set_language(payload: dict):
         """Käyttöliittymän kieli. Tallentuu asetuksiin ja periytyy jaksosta
@@ -2138,9 +2177,11 @@ def create_app(state: AppState) -> FastAPI:
         i18n.set_language(state.language)
         with state.lock:
             state.settings.language = state.language
-            # Kieli ei ole tallentamisen arvoinen virhe.
-            with contextlib.suppress(OSError):
-                project.save(state.xml_path, state.settings)
+            # Kieli ei ole tallentamisen arvoinen virhe. Ilman projektia ei
+            # ole mihin tallentaa: kielinappi kaatui tyhjässä sovelluksessa.
+            if state.xml_path:
+                with contextlib.suppress(OSError):
+                    project.save(state.xml_path, state.settings)
         return {"language": state.language, "languages": list(LANGUAGES)}
 
     @app.get("/")

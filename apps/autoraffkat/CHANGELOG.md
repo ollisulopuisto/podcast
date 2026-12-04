@@ -7,6 +7,14 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Fixed
+- Changing the language with no project open no longer fails.
+- Kielen vaihto ilman avointa projektia ei enää epäonnistu.
+
+### Security
+- The local server now refuses requests addressed to a foreign host name and writes coming from another web origin, so a page open in your browser cannot drive it. Reaching it by IP address, `localhost`, a `.local` name or the `--host` name works as before.
+- Paikallinen palvelin torjuu vieraalle verkkonimelle osoitetut pyynnöt ja toisesta originista tulevat kirjoitukset, joten selaimessa auki oleva sivu ei voi ohjata sitä. IP-osoite, `localhost`, `.local`-nimi ja `--host`-nimi toimivat kuten ennen.
+
 ## [2026.12.04.4] - 2026-12-04
 
 ### Changed
