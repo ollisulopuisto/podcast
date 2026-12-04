@@ -67,16 +67,9 @@ jobs:
       - run: uv sync --locked --inexact --package speechmix --package autoraffkat --package automixer --group dev
       # speechmix fixtures import autoraffkat.model/audio; Metal is optional
       # in speechmix but supplied by automixer for the memory/peak path.
-      # Pitkät (``long``) jäävät vain pull requestista pois; main ajaa kaiken.
+      # Pitkät (``long``) ajetaan long-tests.yml:ssä: öisin ja ennen levykuvia.
       - name: speechmix
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT_NAME" = pull_request ]; then
-            uv run --directory packages/speechmix pytest -q -m "not long"
-          else
-            uv run --directory packages/speechmix pytest -q
-          fi
+        run: uv run --directory packages/speechmix pytest -q -m "not long"
 
   autoraffkat:
     needs: [select]

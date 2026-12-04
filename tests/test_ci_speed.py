@@ -27,14 +27,38 @@ def job(text: str, name: str) -> str:
 
 
 @pytest.mark.parametrize("workflow", ["tests.yml", "tests-linux.yml"])
-def test_only_a_pull_request_leaves_the_long_tests_out(workflow):
+def test_pull_requests_and_main_leave_the_long_tests_out(workflow):
+    lines = [
+        line for line in read(workflow).splitlines()
+        if "--directory packages/speechmix pytest" in line
+    ]
+    assert lines and all('-m "not long"' in line for line in lines), lines
+
+
+def test_the_long_tests_run_nightly_by_hand_and_for_releases():
+    text = read("long-tests.yml")
+    assert re.search(r"schedule:\n\s+- cron:", text)
+    assert "workflow_call:" in text and "workflow_dispatch:" in text
+    assert "runs-on: macos-latest" in text
+    assert "--directory packages/speechmix pytest -q -m long" in text
+    assert 'grep -q "skipped"' in text
+
+
+@pytest.mark.parametrize(
+    "workflow, builder",
+    [
+        ("build-autoraffkat.yml", "macos"),
+        ("build-podcast-magic.yml", "build"),
+        ("build-automixer-macos.yml", "release"),
+    ],
+)
+def test_a_disk_image_is_not_built_before_the_long_tests_pass(workflow, builder):
     text = read(workflow)
-    assert text.count('-m "not long"') == 1
-    assert re.search(
-        r'if \[ "\$EVENT_NAME" = pull_request \]; then\n[^\n]*-m "not long"\n'
-        r"\s+else\n(?![^\n]*not long)[^\n]*--directory packages/speechmix pytest",
-        text,
-    ), "pitkät testit on ajettava aina muulloin kuin pull requestissa"
+    assert "uses: ./.github/workflows/long-tests.yml" in job(text, "long")
+    built = job(text, builder)
+    assert re.search(r"^    needs: \[?long\]?$", built, re.M)
+    # Ei always()/!cancelled(): kaatunut pitkä ajo pysäyttää käännöksen.
+    assert not re.search(r"^    if: .*(always\(\)|cancelled\(\))", built, re.M)
 
 
 def test_the_ten_minute_memory_test_still_runs_on_pull_requests():
