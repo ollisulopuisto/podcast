@@ -11,6 +11,16 @@ and this project adheres to Calendar Versioning (CalVer).
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
 - Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
 
+## [2026.12.04.1] - 2026-12-04
+
+### Fixed
+- Plugin parameters are queried in a child process so a crashing plugin no longer kills the app; instruments are refused (#294).
+- Liitännäisen parametrit kysellään lapsiprosessissa, jotta kaatuva liitännäinen ei kaada koko sovellusta; instrumentit ohitetaan (#294).
+- Polls no longer rebuild the focused audio panel or drop reaction measurement state (#296, #297).
+- Äänipaneelin ja reaktiomittauksen tila säilyy pollausten yli (#296, #297).
+- Sync estimate keeps the real error and shows it per row (#301); video drop handling (#303).
+- Synkka-arvion oikea virhe näkyy rivikohtaisesti (#301); videon pudotuksen käsittely (#303).
+
 ## [2026.12.03.2] - 2026-12-03
 
 ### Added
