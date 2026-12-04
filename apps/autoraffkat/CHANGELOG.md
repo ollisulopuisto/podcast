@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.8] - 2026-12-04
+
 ### Added
 - People are assigned while importing: each microphone has a speaker name and a play button, each camera a picture and ticks for who is in it. The project then opens on Cut.
 - Henkilöt annetaan jo tuonnissa: mikillä on puhujan nimi ja kuuntelunappi, kameralla kuva ja ruudut siitä ketkä näkyvät. Projekti avautuu sitten Leikkaukseen.
