@@ -1010,3 +1010,8 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 
 .sync-covers .check { white-space: nowrap; margin: 0; gap: 6px; }
 #media-sync-timeline { border: 0; padding: 0; margin: 0; }
+
+/* Merkitsemättömänä näkyy vain ohje. */
+.stage-empty { display: none; text-align: center; padding: 32px 24px; }
+.stage.untagged > * { display: none; }
+.stage.untagged > .stage-empty { display: block; }

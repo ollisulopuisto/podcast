@@ -588,7 +588,22 @@ function micOwnerField(media, speakers) {
   return field;
 }
 
+/* Aikajana ja leikkauslista vasta kun yksi mikki on nimetty ja yksi kamera
+   merkitty. */
+function paintStage() {
+  const tracks = state.tracks || [];
+  const tagged = tracks.some((t) => t.kind === 'audio' && t.config.role === 'mic'
+      && (t.config.speaker || '').trim())
+    && tracks.some((t) => t.kind === 'video' && t.config.role !== 'unused');
+  const stage = $('stage');
+  const was = stage.classList.contains('untagged');
+  stage.classList.toggle('untagged', !tagged);
+  /* Piilossa kankaalla ei ollut leveyttä: piirretään uudestaan näkyviin tullessa. */
+  if (was && tagged) { drawBar(); renderRuler(); }
+}
+
 function renderTracks() {
+  paintStage();
   const host = $('patch');
   host.textContent = '';
   const tracks = state.tracks || [];
@@ -3191,8 +3206,9 @@ async function sendSettings(body, revision, projectPath) {
       mixConfirm = false;
       swapMixButton();
     }
+    paintStage();
     if (data.ok) {
-      banner('');
+      banner((data.notices || []).join('\n'));
       drawBar(); renderRuler(); renderLegend(); renderCuts(); renderProgramRange();
       const insertsNow = JSON.stringify(data.inserts || []);
       if (insertsNow !== lastInserts) { lastInserts = insertsNow; renderInserts(); }

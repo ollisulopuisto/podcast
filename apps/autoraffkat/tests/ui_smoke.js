@@ -1207,6 +1207,27 @@ run('esikatselun rivien nimet', () => {
   }
 });
 
+/* Aikajana ja leikkauslista näytetään vasta kun yksi mikki on nimetty ja
+   yksi kamera merkitty: puolikas merkintä piirsi harhaanjohtavan leikkauksen. */
+run('aikajana vasta merkinnän jälkeen', () => {
+  const bad = vm.runInContext(`(() => {
+    const saved = state.tracks;
+    const mic = { kind: 'audio', config: { role: 'mic', speaker: 'A' } };
+    const cam = (config) => ({ kind: 'video', config });
+    const out = [];
+    const hidden = () => $('stage').classList.contains('untagged');
+    state.tracks = [mic, cam({ role: 'unused', covers: [] })]; paintStage();
+    if (!hidden()) out.push('näkyy ilman kameraa');
+    state.tracks = [cam({ role: 'shot', covers: ['A'] })]; paintStage();
+    if (!hidden()) out.push('näkyy ilman mikkiä');
+    state.tracks = [mic, cam({ role: 'shot', covers: ['A'] })]; paintStage();
+    if (hidden()) out.push('piilossa merkinnän jälkeen');
+    state.tracks = saved; paintStage();
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
 run('esiasetuksen säätimet', () => {
   const count = (rhythm) => {
     let n = 0;

@@ -9,6 +9,16 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [2026.12.04.8] - 2026-12-04
 
+### Fixed
+- When someone who is in no camera talks, the cut goes to the context shot instead of staying on the other person.
+- Kun puhuu joku joka ei ole yhdessäkään kamerassa, leikkaus menee kontekstikuvaan eikä jää toiseen puhujaan.
+- A warning above the preview names a microphone with no speaker and a speaker in no camera.
+- Varoitus esikatselun yllä nimeää mikin jolla ei ole puhujaa ja puhujan joka ei näy yhdessäkään kamerassa.
+
+### Changed
+- The timeline and cut list appear once at least one microphone is named and one camera is ticked.
+- Aikajana ja leikkauslista näkyvät vasta kun vähintään yksi mikki on nimetty ja yksi kamera rastitettu.
+
 ### Added
 - People are assigned while importing: each microphone has a speaker name and a play button, each camera a picture and ticks for who is in it. The project then opens on Cut.
 - Henkilöt annetaan jo tuonnissa: mikillä on puhujan nimi ja kuuntelunappi, kameralla kuva ja ruudut siitä ketkä näkyvät. Projekti avautuu sitten Leikkaukseen.

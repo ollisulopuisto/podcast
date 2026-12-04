@@ -121,6 +121,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "fi": "XML:ssä on aika, jota ei voi lukea: {error}",
         "en": "The XML has a time that cannot be read: {error}",
     },
+    "notice.mic_unnamed": {
+        "fi": "Mikillä «{name}» ei ole puhujaa, joten se ei ole mukana leikkauksessa.",
+        "en": "Microphone “{name}” has no speaker and is left out of the cut.",
+    },
+    "notice.speaker_unseen": {
+        "fi": "{name} ei näy yhdessäkään kamerassa. Rastita hänet Puhujat-välilehdellä.",
+        "en": "{name} is not in any camera. Tick them on the People tab.",
+    },
     "roles.mic_without_speaker": {
         "fi": "Mikille «{name}» ei ole puhujaa.",
         "en": "Microphone “{name}” has no speaker.",

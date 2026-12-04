@@ -54,6 +54,7 @@ from ..analysis import (
     AnalysisError,
     analyze,
     build_grid,
+    coverage_notices,
     resolve_roles,
     singleton_shots,
 )
@@ -1564,6 +1565,7 @@ class AppState:
             "ok": True,
             "inserts": insert_rows,
             "problems": [],
+            "notices": coverage_notices(self.timeline.tracks, self.settings.tracks),
             "program": {
                 "start": float(program_start),
                 "end": float(program_end),

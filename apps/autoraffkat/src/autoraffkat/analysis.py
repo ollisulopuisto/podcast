@@ -326,6 +326,26 @@ def resolve_roles(
     return roles
 
 
+def coverage_notices(tracks, configs: dict[str, TrackConfig]) -> list[str]:
+    """Huomiot jotka eivät estä leikkausta mutta pilaavat sen hiljaa:
+    mikki ilman puhujaa ja puhuja ilman kameraa."""
+    mics: dict[str, str] = {}
+    unnamed, seen = [], set()
+    for track in tracks:
+        cfg = configs.get(track.key)
+        if track.has_video:
+            if cfg and cfg.role in (ROLE_SHOT, ROLE_CLOSE, ROLE_GROUP):
+                seen.update(n.strip() for n in [*cfg.covers, cfg.speaker])
+        elif cfg and cfg.role == ROLE_MIC and cfg.speaker.strip():
+            mics[cfg.speaker.strip()] = track.key
+        else:
+            unnamed.append(track.name)
+    if not mics:
+        return []
+    return ([t("notice.mic_unnamed", name=name) for name in unnamed]
+            + [t("notice.speaker_unseen", name=name) for name in mics if name not in seen])
+
+
 def program_range(timeline: Timeline, roles: Roles) -> tuple[Fraction, Fraction]:
     """Ohjelman rajat: laaja kuva ja mikit rajaavat, lähikuvat eivät.
 
