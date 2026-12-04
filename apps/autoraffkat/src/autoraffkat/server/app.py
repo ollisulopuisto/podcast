@@ -1602,6 +1602,29 @@ class AppState:
         }
 
 
+_INSERT_EXTENSIONS = frozenset({
+    ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".heic",
+    ".mov", ".mp4", ".m4v", ".webm", ".mkv", ".avi", ".mxf",
+})
+
+
+def _insert_media_path(raw: str) -> str:
+    """Insertin tiedosto: ratkaistu absoluuttinen polku, tavallinen tiedosto, mediapääte.
+
+    Ei rajaa kansiota: lähde voi olla missä tahansa, mutta polku normalisoidaan
+    (``..`` ja symlinkit ratkaistaan) ja vain mediatiedostot päästetään ffprobelle.
+    Tyhjä merkkijono = hylätty.
+    """
+    if not raw or "\x00" in raw:
+        return ""
+    resolved = os.path.realpath(os.path.expanduser(raw))
+    if not os.path.isabs(resolved) or not os.path.isfile(resolved):
+        return ""
+    if os.path.splitext(resolved)[1].lower() not in _INSERT_EXTENSIONS:
+        return ""
+    return resolved
+
+
 def _trial_decode(path: str) -> bool:
     """Yhden ruudun koepurku ffmpegillä: alfa-HEVC ei välttämättä aukea."""
     import subprocess
@@ -2588,7 +2611,9 @@ def create_app(state: AppState) -> FastAPI:
         kind = payload.get("kind")
         if kind not in (overlays_mod.KIND_IMAGE, overlays_mod.KIND_VIDEO):
             raise HTTPException(400, t("insert.bad_kind"))
-        path = str(payload.get("path") or "")
+        path = _insert_media_path(str(payload.get("path") or ""))
+        if not path:
+            raise HTTPException(400, t("insert.bad_file", path=str(payload.get("path") or "")))
         info = probe.info(path)
         if not info.get("video"):
             raise HTTPException(400, t("insert.bad_file", path=path))

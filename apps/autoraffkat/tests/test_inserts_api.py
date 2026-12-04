@@ -158,3 +158,23 @@ def test_the_page_has_an_inserts_panel_with_both_languages():
 
     assert 'id="inserts-panel"' in html
     assert strings.count("'inserts.title'") == 2  # fi ja en
+
+
+def test_a_non_media_extension_is_refused(loaded, tmp_path):
+    client, state, _, _ = loaded
+    other = tmp_path / "salaisuus.txt"
+    other.write_text("ei media")
+
+    res = _add(client, str(other))
+
+    assert res.status_code == 400
+    assert state.settings.inserts == []
+
+
+def test_the_path_is_stored_resolved(loaded, tmp_path):
+    client, state, image, _ = loaded
+    (tmp_path / "alikansio").mkdir()
+    indirect = str(tmp_path / "alikansio" / ".." / "kuva.png")
+
+    assert _add(client, indirect).status_code == 200
+    assert state.settings.inserts[0].path == str(Path(image).resolve())
