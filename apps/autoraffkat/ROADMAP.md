@@ -398,6 +398,16 @@ korjautuu dekoodauksessa; testaamatta kunnes tämä on ajettu).
   mukana uudelleenrenderöintiin (päätöslistan on pysyttävä ainoana
   totuutena).
 
+## GUI redesign (direction approved 2026-12-04)
+
+One window with a tabbed inspector; defaults first. Design and control audit:
+[`docs/plans/2026-12-04-autoraffkat-gui-redesign.md`](../../docs/plans/2026-12-04-autoraffkat-gui-redesign.md).
+
+- **Done:** wireframe, audit against main.
+- **Open:** Trailer page, prior-art
+  search, implementation plan, code. Nothing built. Finnish translation of
+  this section.
+
 ## Inserts: stills and video on screen (slideshow / B-roll)
 
 Not started. Roadmap only (decided 2026-11-12). Show a still or a video clip over the picture while the hosts talk about it, for example a car image during a car segment.
