@@ -176,13 +176,20 @@ def _quantize(
     kehyksiä — mitä päätöskerros ei tuota, mutta mitä ei saa myöskään kirjoittaa
     rikkinäisenä — loput pudotetaan ja edellinen kuva jatkuu niiden yli.
     """
-    kept: list[tuple[Segment, int]] = []
-    cursor = 0
-    for segment in segments:
-        want = to_frames(
+    wants = [
+        to_frames(
             Fraction(segment.start).limit_denominator(1_000_000) - program_start,
             frame_duration,
         )
+        for segment in segments
+    ]
+    # Ohjelma-alueen alkua edeltävistä kuvista vain viimeinen jatkuu alueelle;
+    # muut pudotetaan. Muuten jokainen saisi oman kehyksensä alueen alkuun
+    # (pp 60, alue 2400 s:sta: 297 yhden kehyksen kuvaa, 11,9 s välkettä).
+    first = max((i for i, want in enumerate(wants) if want <= 0), default=0)
+    kept: list[tuple[Segment, int]] = []
+    cursor = 0
+    for segment, want in zip(segments[first:], wants[first:], strict=True):
         start = max(cursor, want, 0)
         if not kept:
             start = 0

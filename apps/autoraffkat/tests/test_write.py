@@ -124,6 +124,31 @@ def test_subframe_cuts_are_quantized(fixture_dir):
     assert cursor == 30
 
 
+def test_cuts_before_program_start_are_dropped(fixture_dir):
+    """Ohjelma-alueen alkua edeltävät leikkaukset eivät saa jäädä yhden
+    kehyksen kuviksi alueen alkuun.
+
+    pp 60 (2026-12-04): alue 2400 s:sta alkaen kirjoitti 297 yhden kehyksen
+    kuvaa, eli 11,9 s välkettä jokaisen ruudun vaihtuessa — yksi jokaista
+    alkua edeltänyttä leikkausta kohti.
+    """
+    tl = read_fcpxml(str(fixture_dir / "sync.fcpxml"))
+    by_key = {m.key: m for m in tl.media}
+    segments = [
+        Segment("WIDE.mp4", "Laaja", 0.0, 3.3),
+        Segment("CLOSE_A.mp4", "Host", 3.3, 9.77),
+        Segment("CLOSE_B.mp4", "Guest", 9.77, 20.0),
+        Segment("WIDE.mp4", "Laaja", 20.0, 35.0),
+    ]
+    xml = build_fcpxml(
+        by_key, segments, [], tl.frame_duration,
+        tl.start + Fraction(15), tl.start + Fraction(30), "Alue",
+    )
+    spine = ET.fromstring(xml).find(".//spine")
+    durations = [parse_time(clip.get("duration")) for clip in spine]
+    assert durations == [Fraction(5), Fraction(10)]
+
+
 def test_empty_segments_refused(fixture_dir):
     tl = read_fcpxml(str(fixture_dir / "sync.fcpxml"))
     with pytest.raises(WriteError):

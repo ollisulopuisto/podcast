@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.4] - 2026-12-04
+
 ### Changed
 - The People tab starts with the microphones, where the speakers are named; cameras follow.
 - Puhujat-välilehti alkaa mikrofoneista, joissa puhujat nimetään; kamerat tulevat sen jälkeen.
@@ -18,6 +20,8 @@ and this project adheres to Calendar Versioning (CalVer).
 - Mikkitiedosto kuten ”Take 1-Nyman” ehdottaa nyt puhujaksi ”Nyman” eikä ”Take” (molemmat mikit saivat saman nimen). Tallennettujen projektien nimet säilyvät.
 - The dark window no longer has a white scrollbar.
 - Tummassa ikkunassa ei ole enää valkoista vierityspalkkia.
+- An export or render with a programme range no longer starts with a burst of one-frame shots. Every cut before the range start used to get one frame of its own at the start of the range: from 40 minutes in, that was about 12 seconds of the picture switching every frame.
+- Ohjelma-alueella tehty vienti tai renderöinti ei enää ala yhden kehyksen kuvien sarjalla. Jokainen alueen alkua edeltänyt leikkaus sai aiemmin oman kehyksensä alueen alkuun: 40 minuutin kohdalta alkaen se oli noin 12 sekuntia joka kehyksellä vaihtuvaa kuvaa.
 
 ## [2026.12.04.3] - 2026-12-04
 
