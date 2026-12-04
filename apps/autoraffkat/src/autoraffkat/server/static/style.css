@@ -889,3 +889,10 @@ body.tr-panel-drag .tr-box-full { opacity: 0.35; }
 .tr-layout-field .export-dest { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .tr-layout-field button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+.insert-row, .insert-form { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; min-width: 0; }
+.insert-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insert-span, .insert-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.insert-form input[type=number] { width: 80px; }
+.insert-form .ghost { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insert-no-longer-matches, .insert-skipped-title-card, .insert-outside-range { color: var(--warn, #b45309); }

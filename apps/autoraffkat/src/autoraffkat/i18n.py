@@ -604,6 +604,46 @@ CATALOG: dict[str, dict[str, str]] = {
         "fi": "Kirjoitettu tiedosto on eri pituinen ({before} → {after}): {name}.",
         "en": "The written file has a different length ({before} → {after}): {name}.",
     },
+    "insert.bad_kind": {
+        "fi": "Insertin tyyppi on kuva tai video.",
+        "en": "An insert is an image or a video.",
+    },
+    "insert.bad_file": {
+        "fi": "Tiedostoa ei voi lukea kuvaksi tai videoksi: {path}",
+        "en": "The file cannot be read as an image or video: {path}",
+    },
+    "insert.bad_time": {
+        "fi": "Insertin aika puuttuu tai ei ole numero.",
+        "en": "The insert time is missing or not a number.",
+    },
+    "insert.no_duration": {
+        "fi": "Kuvalle pitää antaa kesto sekunteina.",
+        "en": "An image needs a duration in seconds.",
+    },
+    "insert.horizontal_only": {
+        "fi": "Insertit toimivat vain vaakaviennissä.",
+        "en": "Inserts work only in horizontal export.",
+    },
+    "insert.not_ready": {
+        "fi": "Leikkaus ei ole valmis: korjaa ensin listatut puutteet.",
+        "en": "The cut is not ready: fix the listed problems first.",
+    },
+    "insert.outside": {
+        "fi": "Hetki on ohjelman ulkopuolella tai leikattu pois.",
+        "en": "That moment is outside the programme or cut out.",
+    },
+    "insert.unknown": {
+        "fi": "Inserttiä ei löydy.",
+        "en": "Insert not found.",
+    },
+    "insert.not_kept": {
+        "fi": "Insertti {id} ei päätynyt vientiin: {status}.",
+        "en": "Insert {id} was not included in the export: {status}.",
+    },
+    "insert.flat_not_written": {
+        "fi": "Littaan viennin XML:ään insertit eivät kirjoitu; ne tulevat vain monikameraviennissä ja MP4:ssä.",
+        "en": "Inserts are not written to a flat XML export; they go only into multicam export and the MP4.",
+    },
 }
 
 

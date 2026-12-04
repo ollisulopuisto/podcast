@@ -213,6 +213,7 @@ const routes = {
   }),
   '/api/defaults': () => ({ globals: state.globals, audio: state.audio }),
   '/api/language': () => ({ language: 'fi', languages: ['fi', 'en'] }),
+  '/api/inserts': () => ({ ok: true, inserts: [] }),
   '/api/export': () => ({ ok: true, path: '/x/out.fcpxml', cuts: 3, warnings: [] }),
   '/api/mix': () => ({ ok: true, running: true }),
   /* Mittauksen käynnistys palauttaa koko tilan, kuten palvelin. `running`
@@ -339,6 +340,15 @@ for (const lang of ['fi', 'en']) {
     run(`${tag} renderAudio`, () => context.renderAudio());
     run(`${tag} renderLegend`, () => context.renderLegend());
     run(`${tag} renderCuts`, () => context.renderCuts());
+    run(`${tag} renderInserts`, () => {
+      vm.runInContext(`latest.inserts = [
+        { id: 'a', kind: 'image', path: '/x/k.png', time: 2, duration: 3,
+          status: 'kept', start: 7, end: 9, note: '' },
+        { id: 'b', kind: 'video', path: '/x/v.mov', time: 5, duration: 2,
+          status: 'no-longer-matches', start: null, end: null, note: '' }];`, context);
+      context.renderInserts();
+    });
+    run(`${tag} insertCall`, () => context.insertCall('/api/inserts', { method: 'POST' }));
     run(`${tag} canonical preview shot mapping`, () => {
       const preview = {
         speakers: [{ name: 'Alice', index: 0 }, { name: 'Bob', index: 1 }],

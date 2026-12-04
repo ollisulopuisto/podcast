@@ -132,7 +132,7 @@ def test_an_insert_can_be_removed(loaded):
 
 
 def test_the_export_writes_a_kept_insert_on_lane_4(loaded):
-    client, state, image, _ = loaded
+    client, _state, image, _ = loaded
     _add(client, image)
 
     res = client.post("/api/export", json={})
