@@ -179,6 +179,9 @@ class AppState:
     # Esikatselun ikkuna ohjelma-ajassa, tai None = koko ohjelma. Vain
     # katselua varten: leikkaaminen tapahtuu Final Cutissa.
     preview_window: tuple | None = None
+    # Valitsimella valitut mediatiedostot: tunniste -> polku. Insertti otetaan
+    # vastaan tunnisteella, ei asiakkaan lähettämällä polulla.
+    picked: dict = field(default_factory=dict)
     # Mitattujen reaktiohetkien välimuisti, ks. reaction_marks.
     _marks: object = None
     _marks_key: tuple | None = None
@@ -2544,7 +2547,14 @@ def create_app(state: AppState) -> FastAPI:
         title = raw if isinstance(raw, str) else ""
         title = "".join(ch for ch in title if ch.isprintable() and ch not in '"\\')[:80]
         start = os.path.dirname(state.xml_path) if state.xml_path else ""
-        return {"path": pick.native_file(start, title or "Valitse tiedosto", force=True) or ""}
+        chosen = pick.native_file(start, title or "Valitse tiedosto", force=True) or ""
+        token = ""
+        media = _insert_media_path(chosen) if chosen else ""
+        if media:
+            token = uuid.uuid4().hex
+            with state.lock:
+                state.picked[token] = media
+        return {"path": chosen, "token": token}
 
     @app.post("/api/pick-folder")
     def pick_folder():
@@ -2611,9 +2621,10 @@ def create_app(state: AppState) -> FastAPI:
         kind = payload.get("kind")
         if kind not in (overlays_mod.KIND_IMAGE, overlays_mod.KIND_VIDEO):
             raise HTTPException(400, t("insert.bad_kind"))
-        path = _insert_media_path(str(payload.get("path") or ""))
+        # Polku tulee valitsimelta (palvelimen muistista), ei pyynnöstä.
+        path = state.picked.get(str(payload.get("token") or ""), "")
         if not path:
-            raise HTTPException(400, t("insert.bad_file", path=str(payload.get("path") or "")))
+            raise HTTPException(400, t("insert.pick_first"))
         info = probe.info(path)
         if not info.get("video"):
             raise HTTPException(400, t("insert.bad_file", path=path))

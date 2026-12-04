@@ -604,6 +604,10 @@ CATALOG: dict[str, dict[str, str]] = {
         "fi": "Kirjoitettu tiedosto on eri pituinen ({before} → {after}): {name}.",
         "en": "The written file has a different length ({before} → {after}): {name}.",
     },
+    "insert.pick_first": {
+        "fi": "Valitse tiedosto valintaikkunalla ennen lisäystä.",
+        "en": "Choose the file with the picker before adding it.",
+    },
     "insert.bad_kind": {
         "fi": "Insertin tyyppi on kuva tai video.",
         "en": "An insert is an image or a video.",

@@ -1465,7 +1465,7 @@ function noteGeneratedAvailability(data) {
 /* Insertit: yksinkertainen lista (suunnitelma #285, V1). Lista tulee
    päätöskierroksen vastauksesta (latest.inserts); lisäys ja poisto ovat omia
    kutsujaan, koska ankkuri lasketaan palvelimella leikkausta vasten. */
-const insertDraft = { kind: 'image', path: '', time: 0, duration: 3 };
+const insertDraft = { kind: 'image', path: '', token: '', time: 0, duration: 3 };
 
 async function insertCall(url, options) {
   try {
@@ -1521,7 +1521,10 @@ function renderInserts() {
         body: JSON.stringify({ title: T('inserts.file') }) });
       const data = await res.json();
       if (data.unavailable) { banner(T('app.noPicker'), true); return; }
-      if (data.path) { insertDraft.path = data.path; renderInserts(); }
+      if (data.path) {
+        insertDraft.path = data.path; insertDraft.token = data.token || '';
+        renderInserts();
+      }
     } catch (err) {
       banner(T('app.readFailed', { error: err.message }), true);
     }
@@ -1538,9 +1541,9 @@ function renderInserts() {
   }
   const add = make('button', { type: 'button', textContent: T('inserts.add') });
   add.addEventListener('click', () => {
-    if (!insertDraft.path) { banner(T('inserts.pick'), true); return; }
+    if (!insertDraft.token) { banner(T('inserts.pick'), true); return; }
     insertCall('/api/inserts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: insertDraft.kind, path: insertDraft.path,
+      body: JSON.stringify({ kind: insertDraft.kind, token: insertDraft.token,
                              time: insertDraft.time, duration: insertDraft.duration }) });
   });
   form.append(add);
