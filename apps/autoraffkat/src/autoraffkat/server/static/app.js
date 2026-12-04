@@ -287,6 +287,8 @@ function speakerIndex(name) {
   return idx >= 0 ? idx : 0;
 }
 
+const OPEN_CARDS = new Set();
+
 function trackCard(media) {
   const card = document.createElement('div');
   card.className = `card card-${media.kind}`;
@@ -322,7 +324,7 @@ function trackCard(media) {
   const tags = document.createElement('div');
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
-  meta.append(name, tags);
+  meta.append(name);
   const sync = trackSyncText(media.sync);
   if (sync) {
     const line = document.createElement('div');
@@ -333,6 +335,19 @@ function trackCard(media) {
   head.append(meta);
   card.append(head);
 
+  /* Tekniset tiedot ja mikin säätimet suljettuina: ensinäkymässä kysytään
+     vain kuka on kuka. Avattu pysyy auki uudelleenpiirrossa. */
+  const details = document.createElement('details');
+  details.className = 'card-details';
+  details.open = OPEN_CARDS.has(media.key);
+  details.addEventListener('toggle', () => {
+    if (details.open) OPEN_CARDS.add(media.key);
+    else OPEN_CARDS.delete(media.key);
+  });
+  details.append(Object.assign(document.createElement('summary'),
+    { textContent: T('card.details') }), tags);
+  card.append(details);
+
   if (media.config.role === 'mic') {
     const knobs = document.createElement('div');
     knobs.className = 'knobs';
@@ -342,7 +357,7 @@ function trackCard(media) {
         schedule();
       }));
     });
-    card.append(knobs);
+    details.append(knobs);
   }
 
   const seated = latest && latest.seats && latest.seats[media.key];
@@ -571,6 +586,21 @@ function renderTracks() {
     ...tracks.filter((track) => track.kind === 'video')
       .flatMap((track) => track.config.covers || []),
   ].filter(Boolean))].sort((a, b) => speakerIndex(a) - speakerIndex(b));
+  /* Puhujat ensin: kameroiden «ketkä näkyvät» kysyy nimiä jotka annetaan
+     tässä. */
+  const audios = tracks.filter((track) => track.kind === 'audio');
+  if (audios.length) {
+    host.append(Object.assign(document.createElement('h3'), {
+      className: 'group coverage-audio-title', textContent: T('coverage.audio'),
+    }));
+    audios.forEach((media) => {
+      const row = document.createElement('article');
+      row.className = 'coverage-audio';
+      row.append(trackCard(media), micOwnerField(media, speakers));
+      host.append(row);
+    });
+  }
+
   host.append(Object.assign(document.createElement('h3'), {
     className: 'group', textContent: T('coverage.title'),
   }));
@@ -595,19 +625,6 @@ function renderTracks() {
     if (seated && seated.length) article.append(seatLine(media, seated));
     host.append(article);
   });
-
-  const audios = tracks.filter((track) => track.kind === 'audio');
-  if (audios.length) {
-    host.append(Object.assign(document.createElement('h3'), {
-      className: 'group coverage-audio-title', textContent: T('coverage.audio'),
-    }));
-    audios.forEach((media) => {
-      const row = document.createElement('article');
-      row.className = 'coverage-audio';
-      row.append(trackCard(media), micOwnerField(media, speakers));
-      host.append(row);
-    });
-  }
 }
 
 function renderGlobals() {

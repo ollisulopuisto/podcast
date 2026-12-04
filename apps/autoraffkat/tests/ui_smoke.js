@@ -946,6 +946,30 @@ run('panorointi ilman säätimiä', () => {
                   context);
 });
 
+/* Ensinäkymä kysyy vain kuka on kuka: tiedoston tekniset tiedot ja mikin
+   säätimet ovat kortin Tiedot-osion takana, suljettuna. */
+run('kortin tiedot suljettuina', () => {
+  const bad = vm.runInContext(`(() => {
+    const out = [];
+    for (const media of state.tracks) {
+      const card = trackCard(media);
+      const walk = (el, inside, seen) => {
+        const within = inside || el.className === 'card-details';
+        const cls = el.className || '';
+        if ((cls === 'tags' || cls === 'knobs') && !within) seen.push(cls);
+        (el.children || []).forEach((c) => c && typeof c === 'object' && walk(c, within, seen));
+        return seen;
+      };
+      out.push(...walk(card, false, []).map((c) => media.name + ':' + c));
+      const details = card.children.find((c) => c.className === 'card-details');
+      if (!details) out.push(media.name + ': ei Tiedot-osiota');
+      else if (details.open) out.push(media.name + ': Tiedot auki');
+    }
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error('kortti näyttää liikaa: ' + bad);
+});
+
 run('esiasetuksen säätimet', () => {
   const count = (rhythm) => {
     let n = 0;
