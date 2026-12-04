@@ -80,53 +80,9 @@
   </div>
 </section>
 
-<main>
-  <section class="panel tracks">
-    <h2 data-t="app.tracks">Raidat</h2>
-    <div id="patch" class="patch"></div>
-  </section>
-
-  <!-- Kaksi paneelia yhdessä kiskossa: leveällä ruudulla kisko jakautuu
-       kahdeksi sarakkeeksi, jolloin ääni ei jää kuvan alle piiloon, ja
-       kapealla ne latautuvat päällekkäin kuten ennenkin. -->
-  <div class="rail">
-    <section class="panel globals">
-      <h2 data-t="app.globals">Leikkaus</h2>
-
-      <h3 data-t="rhythm.title">Rytmi ja profiili</h3>
-      <div id="rhythm-rules" class="rules"></div>
-      <div id="global-list"></div>
-
-      <div id="cut-rows"></div>
-    </section>
-
-    <section class="panel audio">
-      <h2 data-t="app.audio">Ääni</h2>
-      <div id="audio-panel"></div>
-      <datalist id="plugin-names"></datalist>
-
-      <h3 data-t="app.project">Projekti</h3>
-      <label class="field">
-        <span data-t="app.name">Nimi</span>
-        <input id="project-title" type="text" autocomplete="off">
-      </label>
-      <div id="name-tags"></div>
-      <p class="muted small" id="paths"></p>
-    </section>
-
-    <section class="panel package">
-      <h2 data-t="package.title">Paketti</h2>
-      <div id="package-panel"></div>
-    </section>
-
-    <section class="panel inserts">
-      <h2 data-t="inserts.title">Insertit</h2>
-      <div id="inserts-panel"></div>
-    </section>
-  </div>
-</main>
-
-<section class="panel preview">
+<main class="workspace">
+  <div class="stage">
+    <section class="panel preview">
   <div class="preview-head">
     <h2 id="preview-title" data-t="app.preview">Esikatselu</h2>
     <span id="zoom-note" class="zoomed hidden"></span>
@@ -152,7 +108,7 @@
   <div id="legend" class="legend"></div>
 </section>
 
-<section class="panel cuts">
+    <section class="panel cuts">
   <div class="preview-head">
     <h2 data-t="app.cuts">Leikkauslista</h2>
     <span id="cut-summary" class="muted"></span>
@@ -164,6 +120,61 @@
     </table>
   </div>
 </section>
+  </div>
+
+  <aside class="inspector">
+    <div class="tabs" role="radiogroup" aria-label="Asetukset">
+      <label><input type="radio" name="inspector-tab" value="people"><span data-t="tabs.people">Puhujat</span></label>
+      <label><input type="radio" name="inspector-tab" value="cut"><span data-t="tabs.cut">Leikkaus</span></label>
+      <label><input type="radio" name="inspector-tab" value="sound"><span data-t="tabs.sound">Ääni</span></label>
+      <label><input type="radio" name="inspector-tab" value="package"><span data-t="tabs.package">Paketti</span></label>
+      <label><input type="radio" name="inspector-tab" value="inserts"><span data-t="tabs.inserts">Insertit</span></label>
+      <label><input type="radio" name="inspector-tab" value="project"><span data-t="tabs.project">Projekti</span></label>
+    </div>
+    <div class="tab-body">
+    <section data-tab="people" class="panel tracks">
+    <h2 data-t="app.tracks">Raidat</h2>
+    <div id="patch" class="patch"></div>
+  </section>
+
+    <section data-tab="cut" class="panel globals">
+      <h2 data-t="app.globals">Leikkaus</h2>
+
+      <h3 data-t="rhythm.title">Rytmi ja profiili</h3>
+      <div id="rhythm-rules" class="rules"></div>
+      <div id="global-list"></div>
+
+      <div id="cut-rows"></div>
+    </section>
+
+    <section data-tab="sound" class="panel audio">
+      <h2 data-t="app.audio">Ääni</h2>
+      <div id="audio-panel"></div>
+      <datalist id="plugin-names"></datalist>
+    </section>
+
+    <section data-tab="package" class="panel package">
+      <h2 data-t="package.title">Paketti</h2>
+      <div id="package-panel"></div>
+    </section>
+
+    <section data-tab="inserts" class="panel inserts">
+      <h2 data-t="inserts.title">Insertit</h2>
+      <div id="inserts-panel"></div>
+    </section>
+
+    <section data-tab="project" class="panel project">
+      <h2 data-t="app.project">Projekti</h2>
+      <label class="field">
+        <span data-t="app.name">Nimi</span>
+        <input id="project-title" type="text" autocomplete="off">
+      </label>
+      <div id="name-tags"></div>
+      <p class="muted small" id="paths"></p>
+    </section>
+    </div>
+  </aside>
+</main>
 
 <!-- Pikanäppäimet: app.js piirtää sisällön SHORTCUTS-luettelosta. -->
 <!-- Komentopaletti (⌘K): app.js piirtää hakukentän ja rivit rekisteristä. -->
@@ -174,6 +185,7 @@
 <script src="/static/shortcuts.js"></script>
 <script src="/static/sync_timeline.js"></script>
 <script src="/static/native_menu.js"></script>
+<script src="/static/shell.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

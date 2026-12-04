@@ -398,6 +398,15 @@ korjautuu dekoodauksessa; testaamatta kunnes tämä on ajettu).
   mukana uudelleenrenderöintiin (päätöslistan on pysyttävä ainoana
   totuutena).
 
+## GUI redesign (direction approved 2026-12-04)
+
+- **Done:** slice 1, preview left and tabbed inspector right (checked in a
+  browser at 1280x757 on a synthetic project).
+- **Open:** toolbar and macOS styling, setting rows as in the wireframe, empty
+  state with drop zone, insert markers on the timeline, light appearance,
+  hiding the inspector below 1100 px. Not checked with a real episode or in the
+  packaged app.
+
 ## Inserts: stills and video on screen (slideshow / B-roll)
 
 Not started. Roadmap only (decided 2026-11-12). Show a still or a video clip over the picture while the hosts talk about it, for example a car image during a car segment.

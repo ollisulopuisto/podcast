@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- New window layout (first step of the redesign): preview and cut list on the left, settings in tabs on the right (People, Cut, Sound, Package, Inserts, Project). From 1100×640 up the page itself no longer scrolls. A newly opened project starts on People until every track has a role, then on Cut.
+- Uusi ikkunan asettelu (uudistuksen ensimmäinen vaihe): esikatselu ja leikkauslista vasemmalla, asetukset välilehtinä oikealla (Puhujat, Leikkaus, Ääni, Paketti, Insertit, Projekti). Koosta 1100×640 ylöspäin itse sivu ei enää vieri. Uusi projekti aukeaa Puhujat-välilehdelle kunnes jokaisella raidalla on tehtävä, sitten Leikkaukseen.
+
 ### Fixed
 - ffmpeg render: a very short, still piece (2–5 frames, hardware encoder) could end the video there, leaving it truncated. Short pieces are now padded so the join can read them.
 - ffmpeg-renderöinti: hyvin lyhyt paikallaan oleva pala (2–5 ruutua, laitteistokoodain) saattoi katkaista videon siihen kohtaan. Lyhyet palat täytetään nyt niin, että liitos lukee ne.

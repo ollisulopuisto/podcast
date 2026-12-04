@@ -896,3 +896,34 @@ body.tr-panel-drag .tr-box-full { opacity: 0.35; }
 .insert-form input[type=number] { width: 80px; }
 .insert-form .ghost { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .insert-no-longer-matches, .insert-skipped-title-card, .insert-outside-range { color: var(--warn, #b45309); }
+
+/* ------------------------------------------------------------ kehys */
+/* Esikatselu vasemmalla, tarkastin oikealla, ei sivun vieritystä
+   1280×800:sta ylöspäin; kapeammalla sivu vierii kuten ennen. */
+main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px;
+                 align-items: stretch; }
+.stage, .inspector { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.stage > .panel { margin-bottom: 10px; }
+.tabs { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line);
+        border-radius: 8px; background: var(--panel); margin-bottom: 10px; }
+.tabs label { flex: 1; text-align: center; cursor: pointer; }
+.tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tabs span { display: block; padding: 4px 2px; border-radius: 6px; font-size: 12px; }
+.tabs input:checked + span { background: var(--line); font-weight: 600; }
+.tabs input:focus-visible + span { outline: 2px solid var(--accent); }
+.tab-body { flex: 1; min-height: 0; overflow: auto; }
+/* Raitojen leveä ruudukko yhteen sarakkeeseen kapeassa tarkastimessa. */
+.inspector .coverage-track, .inspector .coverage-audio {
+  grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.inspector .slot { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.inspector .patch-head { display: none; }
+
+@media (min-width: 1100px) and (min-height: 640px) {
+  body { height: 100vh; box-sizing: border-box; padding-bottom: 12px;
+         display: flex; flex-direction: column; overflow: hidden; }
+  main.workspace { flex: 1; min-height: 0; }
+  .stage > .cuts { flex: 1; min-height: 120px; display: flex; flex-direction: column; }
+  .stage > .cuts .table-wrap { flex: 1; min-height: 0; max-height: none; }
+  .sync-panel { max-height: 60vh; overflow: auto; flex-shrink: 0; }
+}
+@media (max-width: 1099px) { main.workspace { grid-template-columns: minmax(0, 1fr); } }
