@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.7] - 2026-12-04
+
+### Fixed
+- Dropping files on the app window reacts at once: the window sent its whole page to Python on every drag movement, and the drop waited behind those.
+- Tiedostojen pudotus sovellusikkunaan reagoi heti: ikkuna lähetti koko sivun Pythonille jokaisesta raahauksen liikkeestä, ja pudotus jonotti niiden takana.
+
 ## [2026.12.04.6] - 2026-12-04
 
 ### Added

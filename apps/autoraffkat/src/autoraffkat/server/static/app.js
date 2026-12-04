@@ -4793,6 +4793,17 @@ window.__autoraffkatDropped = (plan) => {
   }
   else if (plan.project) openXml(plan.project);
 };
-window.addEventListener('drop', (e) => e.preventDefault());
+/* Natiivi-ikkunan pudotus: Pythonille menee vain tiedostojen nimet tyhjän
+   elementin kautta, ja pywebview liittää niihin oikeat polut. Koko
+   tapahtuman vieminen kesti sekunteja (ks. gui.register_drop). */
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const files = Array.from((e.dataTransfer && e.dataTransfer.files) || [],
+                           (f) => ({ name: f.name }));
+  if (!window.pywebview || !files.length) return;
+  const forwarded = new Event('drop');
+  Object.defineProperty(forwarded, 'dataTransfer', { enumerable: true, value: { files } });
+  $('drop-bridge').dispatchEvent(forwarded);
+});
 
 boot();

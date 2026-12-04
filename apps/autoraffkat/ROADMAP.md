@@ -416,6 +416,9 @@ control audit:
 - **Done (2026.12.04.6):** compact People tab, "More settings" cards on Cut and
   Sound, named preview rows that drop microphone leakage. Not checked on a real
   episode or in the packaged app.
+- **Done (2026.12.04.7):** drop delay fixed (pywebview serialised the page on
+  every drag movement). Verified with a synthetic drop in a hidden WKWebView,
+  not with a Finder drag in the packaged app.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, light appearance, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in
