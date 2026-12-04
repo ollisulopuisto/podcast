@@ -275,7 +275,6 @@ def launch_gui(
         js_api=api,
     )
     api.window = window
-    register_drop(window)
 
     def on_closed():
         server.stop()
@@ -299,7 +298,10 @@ def launch_gui(
 
     try:
         # webview.start estää kunnes ikkuna suljetaan
-        webview.start(debug=debug, icon=icon_str)
+        # DOM-API odottaa ikkunan latautumista, joten pudotuskäsittelijät
+        # rekisteröidään vasta käynnistyksen jälkeen: ennen startia kutsu
+        # kaatoi sovelluksen («Main window failed to start»).
+        webview.start(register_drop, window, debug=debug, icon=icon_str)
     finally:
         server.stop()
         server.thread.join(timeout=2.0)

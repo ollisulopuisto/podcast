@@ -16,12 +16,22 @@ and this project adheres to Calendar Versioning (CalVer).
 - Uusi ikkunan asettelu (uudistuksen ensimmäinen vaihe): esikatselu ja leikkauslista vasemmalla, asetukset välilehtinä oikealla (Puhujat, Leikkaus, Ääni, Paketti, Insertit, Projekti). Koosta 1100×640 ylöspäin itse sivu ei enää vieri. Uusi projekti aukeaa Puhujat-välilehdelle kunnes jokaisella raidalla on tehtävä, sitten Leikkaukseen.
 
 ### Fixed
+- The packaged app no longer quits at launch with "Main window failed to start": file drop handlers are registered after the window has started.
+- Paketoitu sovellus ei enää kaadu käynnistyessä («Main window failed to start»): pudotuksen käsittelijät rekisteröidään vasta kun ikkuna on käynnistynyt.
+- Starting without a project no longer breaks the window: `/api/state` returned an error when no source was open, and no shortcut or menu item responded.
+- Käynnistys ilman projektia ei enää riko ikkunaa: `/api/state` palautti virheen kun lähdettä ei ollut avattu, eikä yksikään pikanäppäin tai valikon kohta toiminut.
+- Files dropped on an open media import are added to the selection instead of replacing it: dropping the microphones after the cameras made the cameras disappear.
+- Avoimeen mediatuontiin pudotetut tiedostot lisätään valintaan eivätkä korvaa sitä: kun mikit pudotettiin kameroiden perään, kamerat katosivat.
+- Sync panel: r and the timeline scale use the decimal comma in Finnish, like the offsets.
+- Synkkapaneeli: r ja aikajanan asteikko näytetään suomeksi desimaalipilkulla kuten siirrot.
 - ffmpeg render: a very short, still piece (2–5 frames, hardware encoder) could end the video there, leaving it truncated. Short pieces are now padded so the join can read them.
 - ffmpeg-renderöinti: hyvin lyhyt paikallaan oleva pala (2–5 ruutua, laitteistokoodain) saattoi katkaista videon siihen kohtaan. Lyhyet palat täytetään nyt niin, että liitos lukee ne.
 - Media sync: "Automatic" and "All material" no longer pick a chance match that overlaps by only a few seconds (offsets tens of minutes off) over a weak but correct one. Reproduced with simulated envelopes; not yet confirmed on the recordings that failed.
 - Mediasynkka: ”Automaattinen” ja ”Koko aineisto” eivät enää valitse muutaman sekunnin päällekkäisyyden sattumaa (siirto kymmeniä minuutteja väärin) heikon mutta oikean osuman sijaan. Toistettu simuloiduilla verhoilla; ei vielä varmistettu pettäneellä aineistolla.
 
 ### Added
+- The media import sync result stays visible: each track card shows its offset, reference camera and r (or "set by hand"). It is saved in the new project's `.autoraffkat.json`; the FCPXML keeps only clip positions.
+- Mediatuonnin synkkatulos jää näkyviin: raitakortti näyttää siirron, vertailukameran ja r:n (tai «annettu käsin»). Tulos tallentuu uuden projektin `.autoraffkat.json`iin; FCPXML säilyttää vain leikkeiden paikat.
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.
 - Komentopaletti (Cmd/Ctrl+K, #281): hae olemassa olevia toimintoja nimellä, Enter ajaa ensimmäisen rivin ja Option/Alt+2…9 seuraavat kahdeksan. Nimet, pikanäppäimet ja toiminnot tulevat `SHORTCUTS`-rekisteristä.
 - Overlay inserts V1 UI (#286, plan #285 step 4b): an Inserts panel lists images and videos placed over the edit, with file, moment, duration, status and remove. The server anchors each insert to the cut (`POST /api/inserts`, `DELETE /api/inserts/{id}`), the export writes them to lane 4 of a multicam FCPXML and the MP4 render draws them. Horizontal export only; a flat XML export warns that inserts are not written.
