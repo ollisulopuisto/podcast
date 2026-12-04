@@ -1920,6 +1920,54 @@ def _audio_warnings(state: AppState, roles, replacements: dict) -> list[str]:
             t("export.audio_missing", missing=len(missing), total=len(expected))]
 
 
+def _remember_media_sync(xml_path: str, shifts: dict, sync) -> None:
+    """Tallentaa tuonnin synkkatuloksen uuden lähteen asetuksiin.
+
+    FCPXML säilyttää vain leikkeiden paikat; korrelaatio, vertailukamera ja
+    tieto käsin annetusta siirrosta katosivat tuonnissa, eikä tulosta voinut
+    tarkistaa jälkikäteen. Tiedosto kirjoitetaan ennen avausta ilman
+    raitoja, joten edellisen jakson roolien perintä toimii kuten ennenkin.
+    """
+    sync = sync if isinstance(sync, dict) else {}
+    reference = sync.get("reference")
+    if not isinstance(reference, str) or not reference:
+        return
+    details = sync.get("tracks") if isinstance(sync.get("tracks"), dict) else {}
+    tracks = {}
+    for media_path, shift in shifts.items():
+        detail = details.get(media_path) if isinstance(details.get(media_path), dict) else {}
+        tracks[os.path.abspath(os.path.expanduser(media_path))] = {
+            "shift_seconds": shift,
+            "correlation": detail.get("correlation"),
+            "manual": detail.get("manual", True),
+            "window_expanded": detail.get("window_expanded", False),
+        }
+    record = project.media_sync_from_json({
+        "reference": os.path.abspath(os.path.expanduser(reference)),
+        "tracks": tracks,
+    })
+    if not record:
+        return
+    settings = project.read(project.settings_path(xml_path)) or project.ProjectSettings()
+    settings.media_sync = record
+    project.save(xml_path, settings)
+
+
+def _track_sync_json(state: AppState, path: str) -> dict | None:
+    """Raidan synkkatulos kortille, tai ``None`` jos lähde ei tullut tuonnista."""
+    record = state.settings.media_sync if state.settings else {}
+    if not record or not path:
+        return None
+    reference = record["reference"]
+    if path == reference:
+        return {"reference": True}
+    item = record["tracks"].get(path)
+    if item is None:
+        return None
+    return {**item, "reference": False,
+            "reference_name": os.path.splitext(os.path.basename(reference))[0]}
+
+
 def _track_json(state: AppState, track) -> dict:
     """Yksi raita käyttöliittymälle: rooli, säätimet ja osat.
 
@@ -1944,6 +1992,7 @@ def _track_json(state: AppState, track) -> dict:
         "total_size": sum((probe.info(m.path).get("size") or 0) for m in items),
         "total_duration": sum((probe.info(m.path).get("duration") or 0) for m in items),
         "path": first.path if first else "",
+        "sync": _track_sync_json(state, first.path if first else ""),
         "missing": any(m.path and not os.path.exists(m.path) for m in items),
         "has_video": track.has_video,
         "has_audio": track.has_audio,
@@ -1988,9 +2037,15 @@ def _state_json(state: AppState) -> dict:
     )
     return {
         "xml_path": state.xml_path,
-        "settings_path": project.settings_path(state.xml_path),
-        "output_path": project.next_output_path(
-            state.xml_path, project.name_tag(state.settings)
+        # Ilman avattua lähdettä (sovellus käynnistetty tyhjästä kansiosta)
+        # polkuja ei ole; aiemmin tämä kaatoi /api/staten ja koko näkymän.
+        "settings_path": (
+            project.settings_path(state.xml_path) if state.xml_path else ""
+        ),
+        "output_path": (
+            project.next_output_path(state.xml_path, project.name_tag(state.settings))
+            if state.xml_path
+            else ""
         ),
         "name": timeline.name if timeline else "",
         "kind": timeline.kind if timeline else "",
@@ -2481,6 +2536,7 @@ def create_app(state: AppState) -> FastAPI:
             path = media_import.write_source_project(paths, shifts)
         except (media_import.MediaImportError, TypeError, ValueError) as exc:
             raise HTTPException(400, str(exc)) from exc
+        _remember_media_sync(path, shifts, body.get("sync"))
         return {"path": path}
 
     @app.post("/api/reload")

@@ -435,3 +435,23 @@ Not started. Roadmap only (decided 2026-11-12). Show a still or a video clip ove
 - Video inserts must stay muted or they sum with the processed microphones (the same issue reaction clips had).
 - Transcript code and Tekstitys' B-roll code were not read.
 - Rough size: medium for manual placement (the cost is writing and rendering it twice); transcript-assisted is a separate spec.
+
+## GUI redesign: input from testing (2026-12-04)
+
+For the agent redesigning the UI (wireframes A/B). Not changed now on purpose.
+
+- **The main operations must be buttons as well as menu items.** In the native
+  app, `body.native-menus` hides `#document-controls`, so Tuo media, Avaa XML and
+  Lue uudestaan exist only in the macOS menu bar. Olli didn't find media import
+  in the window during the pp 60 sync test.
+- The empty state (no project open) shows placeholders: "kind. · ? fps · 0
+  raitaa" and "verhokäyrät 0/0".
+
+### Suomeksi
+
+- **Tärkeimmät toiminnot myös nappeina, ei vain valikossa.** Natiivisovelluksessa
+  `body.native-menus` piilottaa `#document-controls`in, joten Tuo media, Avaa XML
+  ja Lue uudestaan ovat vain valikkorivillä. Olli ei löytänyt mediatuontia
+  ikkunasta pp 60:n synkkatestissä.
+- Tyhjä tila (ei projektia) näyttää paikkamerkit "kind. · ? fps · 0 raitaa" ja
+  "verhokäyrät 0/0".

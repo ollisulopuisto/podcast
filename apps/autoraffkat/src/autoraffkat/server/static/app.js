@@ -256,6 +256,20 @@ function trackFacts(media) {
   return bits.join(' · ');
 }
 
+/* Mediatuonnin synkkatulos raitakortille; tyhjä jos lähde ei tullut tuonnista. */
+function trackSyncText(sync) {
+  if (!sync) return '';
+  if (sync.reference) return T('sync.cardReference');
+  let how = T('sync.cardManual');
+  if (!sync.manual && Number.isFinite(sync.correlation)) {
+    how = `r ${syncDecimal(sync.correlation, 2)}`;
+    if (sync.window_expanded) how += ` · ${T('sync.expanded')}`;
+  }
+  return T('sync.cardShift', {
+    shift: syncOffsetLabel(sync.shift_seconds), ref: sync.reference_name, how,
+  });
+}
+
 /* ------------------------------------------------------------ raidat */
 
 /* Puhujan indeksi väripaletissa. Tulee palvelimen esikatselusta, jotta palkki,
@@ -309,6 +323,13 @@ function trackCard(media) {
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
   meta.append(name, tags);
+  const sync = trackSyncText(media.sync);
+  if (sync) {
+    const line = document.createElement('div');
+    line.className = 'tags sync-result';
+    line.textContent = sync;
+    meta.append(line);
+  }
   head.append(meta);
   card.append(head);
 
@@ -4085,9 +4106,9 @@ async function openMedia(paths) {
 /* Lisää tiedostoja nykyiseen valintaan: valitsin avautuu uudestaan, koska
    yhdessä Finder-ikkunassa ei voi poimia tiedostoja useasta hakemistosta.
    Käsin syötetyt siirrot säilyvät yli uudelleenpiirron. */
-async function addMediaFiles() {
-  if (!mediaImport) { await openMedia(); return; }
-  const added = await pickMediaPaths();
+async function addMediaFiles(dropped) {
+  if (!mediaImport) { await openMedia(dropped); return; }
+  const added = dropped || await pickMediaPaths();
   if (!added || added.length === 0) return;
   const merged = [...new Set([...mediaImport.paths, ...added])];
   if (merged.length === mediaImport.paths.length) return;
@@ -4158,7 +4179,7 @@ function renderSyncTimeline() {
   box.append(title, help);
   const scale = document.createElement('p');
   scale.className = 'sync-tl-scale';
-  scale.textContent = T('sync.timelineScale', { span: layout.span.toFixed(1) });
+  scale.textContent = T('sync.timelineScale', { span: syncDecimal(layout.span, 1) });
   layout.items.forEach((item) => {
     const row = document.createElement('div');
     row.className = 'sync-tl-row';
@@ -4221,7 +4242,7 @@ function renderMediaSync() {
     const estimate = mediaImport.result && mediaImport.result.tracks.find((item) => item.path === source.path);
     if (estimate && estimate.shift_seconds !== null) {
       const score = Number(estimate.correlation);
-      hint.textContent = `r=${Number.isFinite(score) ? score.toFixed(2) : '—'}`;
+      hint.textContent = `r=${Number.isFinite(score) ? syncDecimal(score, 2) : '—'}`;
       if (estimate.window_expanded) hint.textContent += ` · ${T('sync.expanded')}`;
     } else {
       const why = syncRowError(estimate);
@@ -4379,6 +4400,23 @@ async function playSyncPreview(kind, target) {
   }
 }
 
+/* Arvio tuonnin mukaan, jotta tulos näkyy raitakorteissa myöhemmin:
+   käsin muutettu tai arvioimaton siirto merkitään käsin annetuksi. */
+function syncRecord() {
+  const tracks = {};
+  const estimates = (mediaImport.result && mediaImport.result.tracks) || [];
+  estimates.forEach((item) => {
+    const edited = !!(mediaImport.edited && mediaImport.edited[item.path]);
+    const measured = item.shift_seconds !== null && !edited;
+    tracks[item.path] = {
+      correlation: measured ? item.correlation : null,
+      manual: !measured,
+      window_expanded: measured && !!item.window_expanded,
+    };
+  });
+  return { reference: mediaImport.reference, tracks };
+}
+
 async function importSyncedMedia() {
   if (!mediaImport || !mediaImport.reference) return;
   const button = $('media-sync-import');
@@ -4392,7 +4430,7 @@ async function importSyncedMedia() {
   try {
     const response = await fetch('/api/media/import', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paths: mediaImport.paths, shifts }),
+      body: JSON.stringify({ paths: mediaImport.paths, shifts, sync: syncRecord() }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Import failed.');
@@ -4587,7 +4625,17 @@ window.__autoraffkatDropped = (plan) => {
   if (plan.unsupported && plan.unsupported.length) {
     banner(T('drop.unresolved', { names: plan.unsupported.join(', ') }), true);
   }
-  if (plan.media && plan.media.length) openMedia(plan.media);
+  /* Avoimeen tuontipaneeliin pudotetut tiedostot lisätään valintaan kuten
+     Lisää tiedostoja -napilla: aiemmin pudotus korvasi valinnan, ja kamerat
+     katosivat kun mikit pudotettiin perään. Arvioinnin ajan lisäys on pois
+     käytöstä, joten pudotuskin ohitetaan. */
+  if (plan.media && plan.media.length) {
+    if (mediaImport && !$('media-sync').classList.contains('hidden')) {
+      if (!$('media-sync-add').disabled) addMediaFiles(plan.media);
+    } else {
+      openMedia(plan.media);
+    }
+  }
   else if (plan.project) openXml(plan.project);
 };
 window.addEventListener('drop', (e) => e.preventDefault());

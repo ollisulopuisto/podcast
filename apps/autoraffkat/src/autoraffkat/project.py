@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import glob
 import json
+import math
 import os
 import time
 from dataclasses import dataclass, field
@@ -273,6 +274,9 @@ class ProjectSettings:
     # Päällekuvat (kuvat, videot, alfa-otsikot): jakson oma, ei peritä
     # edelliseltä jaksolta (``_inherit`` kopioi vain raidat ja säätimet).
     inserts: list = field(default_factory=list)
+    # Mediatuonnin synkkatulos lähdepoluittain (``media_sync_from_json``).
+    # Ei peritä: siirrot kuuluvat juuri näihin tiedostoihin.
+    media_sync: dict = field(default_factory=dict)
 
     def config_for(self, key: str) -> TrackConfig:
         """Raidan asetukset, oletuksilla luotuna jos raitaa ei ole ennen nähty."""
@@ -287,6 +291,8 @@ class ProjectSettings:
         if self.inserts:
             # Avain vain kun inserttejä on: vanhat tiedostot pysyvät samoina.
             out["inserts"] = [i.to_json() for i in self.inserts]
+        if self.media_sync:
+            out["media_sync"] = self.media_sync
         return out
 
     def _base_json(self) -> dict:
@@ -340,7 +346,41 @@ class ProjectSettings:
                 if data.get("export_dialect") in ("fcp", "resolve") else "fcp"
             ),
             inserts=inserts_from_json(data.get("inserts")),
+            media_sync=media_sync_from_json(data.get("media_sync")),
         )
+
+
+def _finite(value) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def media_sync_from_json(data) -> dict:
+    """Tarkistaa tallennetun synkkatuloksen; rikkinäinen osa ohitetaan.
+
+    Muoto: ``{"reference": polku, "tracks": {polku: {"shift_seconds",
+    "correlation", "manual", "window_expanded"}}}``. Korrelaatio on ``None``
+    kun siirto on annettu käsin tai arviota ei saatu.
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("reference"), str):
+        return {}
+    tracks = {}
+    for path, item in (data.get("tracks") or {}).items():
+        if not isinstance(path, str) or not isinstance(item, dict):
+            continue
+        shift = _finite(item.get("shift_seconds"))
+        if shift is None:
+            continue
+        tracks[path] = {
+            "shift_seconds": shift,
+            "correlation": _finite(item.get("correlation")),
+            "manual": bool(item.get("manual")),
+            "window_expanded": bool(item.get("window_expanded")),
+        }
+    return {"reference": data["reference"], "tracks": tracks}
 
 
 def find_previous(xml_path: str) -> str | None:
