@@ -413,6 +413,9 @@ control audit:
   checked in a browser at 1280x757 on a synthetic project).
 - **Done:** empty state with drop zone, progress bar for media reading and sync
   (checked in headless Chrome, not in the packaged app).
+- **Done (2026.12.04.6):** compact People tab, "More settings" cards on Cut and
+  Sound, named preview rows that drop microphone leakage. Not checked on a real
+  episode or in the packaged app.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, light appearance, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

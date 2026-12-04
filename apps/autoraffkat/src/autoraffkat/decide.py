@@ -208,6 +208,26 @@ def _shot_active(grid: Grid, active: np.ndarray) -> np.ndarray:
     return np.vstack([active, *rows]) if active.size else np.vstack(rows)
 
 
+def voices(grid: Grid) -> tuple[np.ndarray, np.ndarray]:
+    """Kuka puhuu milloinkin, ja mikkien tasot.
+
+    Sama vastaus leikkaukselle ja esikatselulle: mikin ``on`` on myös toisen
+    puhujan vuoto, joten pelkkä se näytti kaikkien puhuvan koko ajan.
+    """
+    count = len(grid.speakers)
+    active = np.zeros((count, grid.n), dtype=bool)
+    levels = np.full((count, grid.n), -200.0, dtype=np.float32)
+    for i, sp in enumerate(grid.speakers):
+        active[i] = sp.on
+        if count >= 2:
+            levels[i] = sp.level
+    if count >= 2:
+        # Vuoto ei ole puhetta, ks. BLEED_DB.
+        loudest_on = np.where(active, levels, -300.0).max(axis=0)
+        active &= levels >= loudest_on - BLEED_DB
+    return active, levels
+
+
 def _want_array(grid: Grid, g: Globals) -> tuple[np.ndarray, np.ndarray]:
     """Kunkin hetken toivottu kuva ilman kestorajoituksia.
 
@@ -216,20 +236,11 @@ def _want_array(grid: Grid, g: Globals) -> tuple[np.ndarray, np.ndarray]:
     """
     n = grid.n
     count_speakers = len(grid.speakers)
-    active = np.zeros((count_speakers, n), dtype=bool)
-    levels = np.full((count_speakers, n), -200.0, dtype=np.float32)
-    for i, sp in enumerate(grid.speakers):
-        active[i] = sp.on
-        levels[i] = sp.level
+    active, levels = voices(grid)
 
     want = np.full(n, HOLD, dtype=np.int32)
     if count_speakers == 0:
         return want, active
-    if count_speakers >= 2:
-        # Vuoto ei ole puhetta, ks. BLEED_DB.
-        loudest_on = np.where(active, levels, -300.0).max(axis=0)
-        active &= levels >= loudest_on - BLEED_DB
-
     if grid.shots:
         return _coverage_want(grid, g, active, levels), active
 

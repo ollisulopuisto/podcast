@@ -7,13 +7,25 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.6] - 2026-12-04
+
 ### Added
 - With no project open the window shows only a drop zone with Import media and Open XML.
 - Ilman avattua projektia ikkunassa näkyy vain pudotusalue sekä Tuo media ja Avaa XML.
 - A progress bar while dropped files are being read and while sync is estimated. Files dropped during the reading are added after it.
 - Edistymispalkki, kun pudotettuja tiedostoja luetaan ja synkkaa arvioidaan. Lukemisen aikana pudotetut lisätään perään.
 
+### Fixed
+- The preview's speaker rows no longer count the other person's voice leaking into a microphone as speech; they now use the same rule as the cut.
+- Esikatselun puhujarivit eivät enää laske toisen puhujan mikkiin vuotavaa ääntä puheeksi; sääntö on sama kuin leikkauksessa.
+
 ### Changed
+- Cut and Sound show one choice (rhythm; processing and loudness); the rest is in a closed "More settings" card that says how many are changed.
+- Leikkaus ja Ääni näyttävät yhden valinnan (rytmi; käsittely ja äänekkyys); loput ovat suljetussa ”Lisäasetukset”-kortissa, joka kertoo montako on muutettu.
+- "Keep the file level" is now "Match music volume to speech", on by default; the behaviour is the same.
+- ”Pidä tiedoston oma taso” on nyt ”Sovita musiikin voimakkuus puheeseen”, oletuksena päällä; toiminta on ennallaan.
+- Preview rows are named, and a speech bar's height shows how much of that slice the person talked.
+- Esikatselun rivit on nimetty, ja puhepalkin korkeus näyttää kuinka suuren osan siivusta henkilö puhui.
 - People tab: the speaker name is the microphone card's title, details are an icon in the card's corner, and the "Tracks" heading and help text are gone. The file name shows for an unnamed microphone and under the icon.
 - Puhujat-välilehti: puhujan nimi on mikkikortin otsikko, tiedot ovat kuvake kortin kulmassa, ja ”Raidat”-otsikko ja ohjeteksti ovat poissa. Tiedoston nimi näkyy nimettömällä mikillä ja kuvakkeen takana.
 - Media import: Estimate sync is the highlighted button until there is an estimate or a typed offset; its buttons stay visible when the list scrolls.

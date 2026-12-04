@@ -1081,6 +1081,80 @@ run('puhujan nimi on kortin otsikko', () => {
   if (bad) throw new Error(bad);
 });
 
+/* Leikkaus ja Ääni: yksi valinta näkyvissä, loput suljetussa kortissa, jonka
+   otsikko kertoo jos jokin siellä poikkeaa tehdasasetuksesta. */
+run('lisäasetukset suljettuina', () => {
+  const bad = vm.runInContext(`(() => {
+    const out = [];
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const more = (id) => all($(id)).find((el) => el.className === 'more');
+    const title = (id) => more(id).children[0].textContent;
+    const savedAudio = { ...state.audio };
+    const savedGlobals = { ...state.globals };
+    state.audio = { ...state.audio_defaults, enabled: true };
+    state.globals = { ...state.global_defaults,
+                      project_name: savedGlobals.project_name };
+    renderGlobals();
+    for (const id of ['cut-rows', 'audio-panel']) {
+      if (!more(id)) return 'kortti puuttuu: ' + id;
+      if (more(id).open) out.push(id + ' auki');
+      if (/[0-9]/.test(title(id))) out.push(id + ' väittää muutoksia: ' + title(id));
+    }
+    /* Äänekkyysrivi näkyy kortin ulkopuolella. */
+    const inside = all(more('audio-panel')).filter((el) => el.tagName === 'B')
+      .map((el) => el.textContent);
+    if (inside.includes(T('audio.loudnessRow'))) out.push('äänekkyys piilossa');
+    if (!inside.includes(T('audio.duckRow'))) out.push('vaimennus näkyvissä');
+    /* Esiasetuksen vaihto ei ole piilossa oleva muutos. */
+    state.globals.rhythm = 'mellow';
+    Object.assign(state.globals, PRESET_VALUES.mellow);
+    state.audio.duck = !state.audio.duck;
+    state.globals.panning = !state.globals.panning;
+    renderGlobals();
+    for (const id of ['cut-rows', 'audio-panel']) {
+      if (!title(id).includes('1')) out.push(id + ' ei kerro muutosta: ' + title(id));
+    }
+    state.audio = savedAudio;
+    state.globals = savedGlobals;
+    renderGlobals();
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
+/* Musiikin tasoruutu kertoo mitä tekee, ja on oletuksena päällä. */
+run('musiikin tasoruutu', () => {
+  const bad = vm.runInContext(`(() => {
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const saved = JSON.stringify(state.package || null);
+    renderPackage();
+    state.package.beds.mode = 'intro_outro';
+    state.package.beds.keep_music_level = false;
+    renderPackage();
+    const label = all($('package-panel')).find((el) => el.tagName === 'LABEL'
+      && all(el).some((c) => c.textContent === T('package.matchLevel')));
+    if (!label) return 'ruutu puuttuu';
+    return label.children[0].checked ? '' : 'ei ole oletuksena päällä';
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
+/* Esikatselun rivit on nimetty: väri yksin ei kertonut mitä rivi on. */
+run('esikatselun rivien nimet', () => {
+  vm.runInContext(`(() => { const saved = latest;
+    latest = { preview: { columns: 2, wide_value: -1, view_start: 0, view_end: 2,
+      speakers: [{ name: 'Nyman', index: 0, active: [0.2, 0] }], chosen: [0, 0] } };
+    drawBar(); latest = saved; })()`, context);
+  const names = (registry.get('lane-labels').children || []).map((c) => c.textContent);
+  if (names.length !== 2 || !names[0].includes('Nyman')) {
+    throw new Error(`rivien nimet: ${JSON.stringify(names)}`);
+  }
+});
+
 run('esiasetuksen säätimet', () => {
   const count = (rhythm) => {
     let n = 0;

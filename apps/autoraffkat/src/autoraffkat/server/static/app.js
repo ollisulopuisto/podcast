@@ -682,8 +682,10 @@ function renderGlobals() {
   /* Pitkä puheenvuoro ja päällekkäispuhe riveinä: kumpikin on yksi sääntö
      ja pari ajoitusta, eikä sääntöä tarvitse lukea rivi riviltä nähdäkseen
      mikä on valittuna — se on rivin arvona. */
-  const rows = $('cut-rows');
-  rows.textContent = '';
+  const cutHost = $('cut-rows');
+  cutHost.textContent = '';
+  const rows = moreCard('cut', changedCuts());
+  cutHost.append(rows);
 
   const longChosen = LONGTAKE_RULES()
     .find(([value]) => value === state.globals.long_take_rule);
@@ -851,7 +853,7 @@ function renderGlobals() {
   renderAudio();
   renderPackage();
 
-  host.append(resetButton('globals', T('app.reset')));
+  rows.append(resetButton('globals', T('app.reset')));
 
   const title = $('project-title');
   title.value = state.globals.project_name;
@@ -1345,6 +1347,49 @@ function movedKeys(keys) {
   return keys.filter((k) => (k in base) && !nearDefault(audio[k], base[k]));
 }
 
+/* Suljettu «lisäasetukset»-kortti. Otsikko kertoo montako sen sisällä
+   poikkeaa tehdasasetuksesta, jottei piilossa oleva säädin muuta tulosta
+   huomaamatta. Avattu pysyy auki uudelleenpiirrossa. */
+function moreCard(key, changed) {
+  const card = document.createElement('details');
+  card.className = 'more';
+  const id = `more:${key}`;
+  card.open = OPEN_CARDS.has(id);
+  card.addEventListener('toggle', () => {
+    if (card.open) OPEN_CARDS.add(id);
+    else OPEN_CARDS.delete(id);
+  });
+  card.append(Object.assign(document.createElement('summary'), {
+    textContent: T('more.title')
+      + (changed ? ` · ${T('more.changed', { n: changed })}` : ''),
+  }));
+  return card;
+}
+
+/* `skip`: näkyvissä olevat asetukset, joita ei lasketa. */
+function changedCount(values, base, skip) {
+  return Object.keys(base || {}).filter((k) => !skip.has(k) && k in (values || {})
+    && JSON.stringify(values[k]) !== JSON.stringify(base[k])).length;
+}
+
+function changedCuts() {
+  const rhythm = state.globals.rhythm || 'broadcast';
+  /* Esiasetuksen luvut verrataan esiasetukseen; mukautetun säätimet ovat
+     näkyvissä rytmin alla. */
+  const skip = new Set(['rhythm', 'project_name', 'name_tags']);
+  if (rhythm === 'custom') {
+    GLOBAL_KNOBS().forEach((spec) => skip.add(spec.key));
+  }
+  return changedCount(state.globals,
+    { ...state.global_defaults, ...PRESET_VALUES[rhythm] }, skip);
+}
+
+function changedAudio() {
+  const skip = new Set(['enabled', 'plugin_state', 'program_target',
+                        ...AUDIO_KNOBS().map((k) => k.key)]);
+  return changedCount(state.audio, state.audio_defaults, skip);
+}
+
 function settingRow(spec) {
   const row = document.createElement('div');
   row.className = 'arow';
@@ -1739,10 +1784,10 @@ function renderPackage() {
     toggle.className = 'check';
     const box = document.createElement('input');
     box.type = 'checkbox';
-    box.checked = !!pk.beds.keep_music_level;
-    box.addEventListener('change', () => { pk.beds.keep_music_level = box.checked; schedule(0); });
+    box.checked = !pk.beds.keep_music_level;
+    box.addEventListener('change', () => { pk.beds.keep_music_level = !box.checked; schedule(0); });
     toggle.append(box, Object.assign(document.createElement('span'),
-      { textContent: T('package.keepLevel') }));
+      { textContent: T('package.matchLevel') }));
     bedsBox.append(toggle);
   }
   host.append(bedsBox);
@@ -1774,8 +1819,10 @@ function renderAudio() {
     { textContent: T('audio.enable') }));
   host.append(toggle);
 
+  const more = moreCard('audio', changedAudio());
+
   const silenceKeys = SILENCE_KNOBS().map((k) => k.key);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'silence-pass',
     label: T('audio.silenceRow'),
     hint: T('audio.silenceHint'),
@@ -1791,7 +1838,10 @@ function renderAudio() {
     },
   }).row);
 
-  if (!audio.enabled) return;
+  if (!audio.enabled) {
+    host.append(more);
+    return;
+  }
 
   /* Rivit. Ensinäkymässä nimi, tila ja se yksi luku joka kertoo mitä rivi
      tekee; loput avautuvat. Ks. `audioRow`. */
@@ -1799,7 +1849,7 @@ function renderAudio() {
   /* Palautusliitännäinen. Ketjun ensimmäinen vaihe ja ainoa paikka josta
      meillä ei ole mielipidettä: kohinanpoistoa ja restaurointia omassa
      ketjussa ei ole, eikä mallia voi toimittaa mukana. */
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'plugin',
     label: T('audio.pluginRow'),
     hint: T('audio.pluginRowHint'),
@@ -1860,7 +1910,7 @@ function renderAudio() {
       debleedValue = `-${avg.toFixed(1)}${T('unit.db')}`;
     }
   }
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'debleed',
     label: T('audio.debleedRow'),
     hint: T('audio.debleedRowHint'),
@@ -1895,7 +1945,7 @@ function renderAudio() {
      loput seitsemän ovat mitattuja ajoituksia. Ohjaus tulee samasta
      puheentunnistuksesta kuin esikatselupalkin värit. */
   const duckKeys = DUCK_KNOBS().map((k) => k.key);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'duck',
     label: T('audio.duckRow'),
     hint: T('audio.duckRowHint'),
@@ -1917,7 +1967,7 @@ function renderAudio() {
   /* Naksunpoisto. Kynnys on kalibroitu siitä montako löydöstä sekunnissa
      syntyy, ei tuntumasta — ks. audio/chain.py. */
   const declickKeys = DECLICK_KNOBS().map((k) => k.key);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'declick',
     label: T('audio.declickRow'),
     hint: T('audio.declickRowHint'),
@@ -2010,7 +2060,7 @@ function renderAudio() {
   /* Tilaääni: kameran oma mikki matalalla omalla roolillaan. Valittavana
      ovat vain raidat joissa on ääntä. */
   const roomTrack = state.tracks.find((t) => t.key === audio.room_track);
-  host.append(settingRow({
+  more.append(settingRow({
     key: 'room',
     label: T('audio.room'),
     hint: T('audio.roomRowHint'),
@@ -2045,7 +2095,8 @@ function renderAudio() {
     },
   }).row);
 
-  host.append(resetButton('audio', T('app.reset.audio')));
+  more.append(resetButton('audio', T('app.reset.audio')));
+  host.append(more);
 
   const busy = !!(info.progress && info.progress.running);
   const note = document.createElement('p');
@@ -2703,6 +2754,20 @@ function drawBar() {
   const height = (rows - (hasShots ? 1 : 0)) * rowHeight
     + (hasShots ? shotHeight : 0) + (rows - 1) * gap + 8;
   canvas.style.height = height + 'px';
+  /* Rivien nimet HTML:nä palkin päälle: kankaalla teksti venyisi zoomatessa. */
+  const labels = $('lane-labels');
+  labels.textContent = '';
+  if (preview) {
+    const names = preview.speakers.map((sp) => T('lane.speaks', { name: sp.name }))
+      .concat(T('lane.picture'), hasSilence ? T('lane.silence') : [],
+              hasPackage ? T('lane.package') : [], hasShots ? T('lane.reactions') : []);
+    names.forEach((name, row) => {
+      const label = document.createElement('span');
+      label.textContent = name;
+      label.style.top = `${4 + row * (rowHeight + gap)}px`;
+      labels.append(label);
+    });
+  }
   canvas.width = Math.max(1, Math.round(width * ratio));
   canvas.height = Math.round(height * ratio);
   bindZoom(canvas);
@@ -2720,7 +2785,9 @@ function drawBar() {
     ctx.fillRect(0, y, width, rowHeight);
     ctx.fillStyle = colorFor(sp.index);
     for (let i = 0; i < columns; i++) {
-      if (sp.active[i]) ctx.fillRect(i * step, y, Math.max(step, 1), rowHeight);
+      /* Korkeus = kuinka suuren osan sarakkeesta puhuja puhui. */
+      const tall = sp.active[i] ? Math.max(2, sp.active[i] * rowHeight) : 0;
+      if (tall) ctx.fillRect(i * step, y + rowHeight - tall, Math.max(step, 1), tall);
     }
   });
 

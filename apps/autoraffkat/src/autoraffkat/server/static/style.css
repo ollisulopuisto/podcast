@@ -983,3 +983,13 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 
 /* Mikkirivillä on vain kortti: toista kehystä sen ympärille ei tarvita. */
 .inspector .coverage-audio { border: 0; padding: 0; }
+
+/* Lisäasetukset yhtenä suljettuna korttina. */
+.more { border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; margin-top: 10px; }
+.more > summary { cursor: pointer; padding: 9px 0; font-weight: 500; }
+.more[open] { padding-bottom: 10px; }
+
+/* Esikatselun rivien nimet palkin vasemmassa reunassa. */
+.lane-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lane-labels span { position: absolute; left: 4px; margin-top: 3px; padding: 0 5px; font-size: 11px;
+                    line-height: 16px; border-radius: 4px; background: #101216d9; color: #e6e8ec; }
