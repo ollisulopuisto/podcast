@@ -61,3 +61,44 @@ def test_the_page_registers_a_handler_for_the_forwarded_plan():
     src = APP_JS.read_text(encoding="utf-8")
     assert "__autoraffkatDropped" in src
     assert "openMedia(" in src.split("__autoraffkatDropped", 1)[1]
+
+
+class _Element:
+    def __init__(self):
+        self.events = []
+
+    def on(self, event, _handler):
+        self.events.append(event)
+
+
+def test_only_the_drop_bridge_is_bridged_to_python():
+    # pywebview sarjallistaa koko tapahtuman, bodyn alipuu mukana: dragover
+    # bodyssa maksoi 323 ms per tapahtuma (3,4 Mt), ja pudotus jonotti niiden
+    # takana sekunteja.
+    bridge, body = _Element(), _Element()
+
+    class Dom:
+        def __init__(self):
+            self.body = body
+
+        def get_element(self, selector):
+            assert selector == "#drop-bridge"
+            return bridge
+
+    class Window:
+        dom = Dom()
+
+        def evaluate_js(self, _script):
+            pass
+
+    gui.register_drop(Window())
+    assert bridge.events == ["drop"]
+    assert body.events == []
+
+
+def test_the_page_sends_only_file_names_over_the_bridge():
+    html = (APP_JS.parent / "index.html").read_text(encoding="utf-8")
+    assert 'id="drop-bridge"' in html
+    src = APP_JS.read_text(encoding="utf-8")
+    assert "$('drop-bridge').dispatchEvent" in src
+    assert "({ name: f.name })" in src

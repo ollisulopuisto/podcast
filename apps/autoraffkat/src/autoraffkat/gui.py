@@ -200,18 +200,18 @@ def register_drop(window) -> None:
     """Lets files dropped anywhere on the window open as media or a project.
 
     Registered through pywebview's DOM API because only those handlers receive
-    the real path; a page-side listener sees a File without one. The dragover
-    default must be prevented for a drop to fire at all.
+    the real path. pywebview serialises the whole event, DOM nodes and their
+    subtrees included: on ``body`` one dragover cost 323 ms (3.4 MB, measured
+    2026-12-04), and a drop waited behind a queue of them. So the handler sits
+    on an empty element, and the page forwards only the file names to it
+    (app.js), which also prevents the dragover default itself.
     """
     from webview.dom import DOMEventHandler
 
     def on_drop(event: dict) -> None:
         forward_drop(event, window.evaluate_js)
 
-    window.dom.body.on(
-        "dragover", DOMEventHandler(lambda _event: None, prevent_default=True)
-    )
-    window.dom.body.on("drop", DOMEventHandler(on_drop, prevent_default=True))
+    window.dom.get_element("#drop-bridge").on("drop", DOMEventHandler(on_drop))
 
 
 def name_the_app(name: str) -> bool:

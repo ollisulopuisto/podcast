@@ -1,6 +1,6 @@
 [project]
 name = "autoraffkat"
-version = "2026.12.04.6"
+version = "2026.12.04.7"
 description = "Automatic multicam editing for interview video: FCPXML in, FCPXML out"
 readme = "README.md"
 requires-python = ">=3.13"
