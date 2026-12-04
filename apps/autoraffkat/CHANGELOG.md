@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.5] - 2026-12-04
+
 ### Fixed
 - Changing the language with no project open no longer fails.
 - Kielen vaihto ilman avointa projektia ei enää epäonnistu.
