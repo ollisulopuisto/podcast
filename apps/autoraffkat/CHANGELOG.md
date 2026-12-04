@@ -14,6 +14,8 @@ and this project adheres to Calendar Versioning (CalVer).
 ### Fixed
 - ffmpeg render: a very short, still piece (2–5 frames, hardware encoder) could end the video there, leaving it truncated. Short pieces are now padded so the join can read them.
 - ffmpeg-renderöinti: hyvin lyhyt paikallaan oleva pala (2–5 ruutua, laitteistokoodain) saattoi katkaista videon siihen kohtaan. Lyhyet palat täytetään nyt niin, että liitos lukee ne.
+- Media sync: "Automatic" and "All material" no longer pick a chance match that overlaps by only a few seconds (offsets tens of minutes off) over a weak but correct one. Reproduced with simulated envelopes; not yet confirmed on the recordings that failed.
+- Mediasynkka: ”Automaattinen” ja ”Koko aineisto” eivät enää valitse muutaman sekunnin päällekkäisyyden sattumaa (siirto kymmeniä minuutteja väärin) heikon mutta oikean osuman sijaan. Toistettu simuloiduilla verhoilla; ei vielä varmistettu pettäneellä aineistolla.
 
 ### Added
 - Command palette (Cmd/Ctrl+K, #281): search the existing actions by name, Enter runs the first row, Option/Alt+2…9 the next eight. Names, shortcuts and actions come from the `SHORTCUTS` registry; nothing new is bound outside it.

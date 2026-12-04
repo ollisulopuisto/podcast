@@ -24,7 +24,13 @@ permissions:
   contents: read
 
 jobs:
+  long:
+    uses: ./.github/workflows/long-tests.yml
+    with:
+      skip: ${{ github.event_name == 'workflow_dispatch' && inputs.hotfix_artifact }}
+
   build:
+    needs: long
     # Kolme alustaa. macOS on koti — `.nhsx` on Hindenburgin istuntoformaatti
     # ja nopein moottori (mlx) ajaa Applen näytönohjaimella — mutta Hindenburg
     # on myös Windowsilla, ja `faster-whisper` ajaa suorittimella kaikkialla.

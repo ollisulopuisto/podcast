@@ -257,6 +257,40 @@ def test_estimate_sync_auto_expands_past_default_window(tmp_path, monkeypatch):
     assert track["window_expanded"] is True
 
 
+def test_estimate_sync_auto_keeps_weak_true_match_over_short_overlap(
+    tmp_path, monkeypatch
+):
+    # pp 60 (2026-12): kamerat alkavat 31,12 s mikkien jälkeen, osuma jää alle
+    # kynnyksen, ja koko aineiston haku voitti sen sattumalla jonka
+    # päällekkäisyys on sekunteja (siirto ~80 min). Verho on hidas (~0,5 s),
+    # joten lyhyessä pätkässä on vain muutama riippumaton näyte.
+    camera = tmp_path / "camera.mp4"
+    microphone = tmp_path / "Peter.wav"
+    camera.touch()
+    microphone.touch()
+    n_mic, n_cam, lead = 243868, 241700, 1556  # 4877,36 s, 4834 s, 31,12 s
+    _probe_durations(monkeypatch, {str(camera): 4834.0, str(microphone): 4877.36})
+
+    def curve(n, rng):
+        x = np.convolve(rng.standard_normal(n + 25), np.ones(25) / 25, "valid")[:n]
+        return x / x.std()
+
+    for seed in range(4):
+        rng = np.random.default_rng(seed)
+        mic = curve(n_mic, rng)
+        shared = mic[lead : lead + n_cam]
+        cam = 0.3 * shared + np.sqrt(1 - 0.3**2) * curve(len(shared), rng)
+        envelopes = {str(camera): cam, str(microphone): mic}
+
+        result = media_import.estimate_sync(
+            [str(camera), str(microphone)],
+            reference_path=str(camera),
+            envelope_loader=envelopes.__getitem__,
+        )
+
+        assert result["tracks"][0]["shift_seconds"] == pytest.approx(-31.12, abs=0.05)
+
+
 def test_estimate_sync_fixed_window_does_not_expand(tmp_path, monkeypatch):
     camera, microphone, envelopes = _long_sync_pair(tmp_path, monkeypatch, 20000)
 

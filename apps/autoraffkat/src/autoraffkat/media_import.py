@@ -23,6 +23,12 @@ from .timeline import ZERO
 
 MAX_SYNC_SHIFT_S = 300.0
 MIN_SYNC_OVERLAP_S = 5.0
+# Koko aineiston haussa viiden sekunnin päällekkäisyys riittää sattumalle:
+# simuloidulla 81 min parilla (oikea osuma r=0,3 kohdassa -31,12 s) reunan
+# sattuma sai r=0,35-0,48 ja voitti, siirto ~80 min väärin. Laajassa haussa
+# vaaditaan neljännes lyhyemmästä tiedostosta, enintään 300 s.
+FULL_SEARCH_OVERLAP_FRACTION = 0.25
+FULL_SEARCH_MAX_MIN_OVERLAP_S = 300.0
 # Tämän alle jäävä korrelaatio on epäilyttävä: "auto"-ikkuna laajentaa
 # haun koko aineistoon. BBC:n audio-offset-finder tekee saman luottamus-
 # rajalla kiinteän ikkunan sijaan. Haku on vektorointi jälkeen halpaa,
@@ -110,6 +116,15 @@ def inspect_media(paths: list[str], *, require_both: bool = True) -> list[MediaS
 def _full_window_seconds(reference: "MediaSource", source: "MediaSource") -> float:
     """Koko aineiston haku: viive voi olla enintään pitemmän tiedoston pituus."""
     return float(max(reference.duration, source.duration))
+
+
+def _full_min_overlap_seconds(reference: "MediaSource", source: "MediaSource") -> float:
+    """Pienin päällekkäisyys, jolla koko aineiston haun osumaan uskotaan."""
+    shorter = float(min(reference.duration, source.duration))
+    return max(
+        MIN_SYNC_OVERLAP_S,
+        min(FULL_SEARCH_MAX_MIN_OVERLAP_S, FULL_SEARCH_OVERLAP_FRACTION * shorter),
+    )
 
 
 def estimate_sync(
@@ -205,7 +220,11 @@ def estimate_sync(
                 source_envelope,
                 hop_seconds=HOP,
                 max_shift_seconds=max_shift,
-                min_overlap_seconds=MIN_SYNC_OVERLAP_S,
+                min_overlap_seconds=(
+                    _full_min_overlap_seconds(reference, source)
+                    if window == "full"
+                    else MIN_SYNC_OVERLAP_S
+                ),
             )
             expanded = False
             if window == "auto" and (
@@ -216,7 +235,7 @@ def estimate_sync(
                     source_envelope,
                     hop_seconds=HOP,
                     max_shift_seconds=full,
-                    min_overlap_seconds=MIN_SYNC_OVERLAP_S,
+                    min_overlap_seconds=_full_min_overlap_seconds(reference, source),
                 )
                 # Laajennus korvaa vain aidosti paremman osuman: heikko
                 # osuma kapealla ikkunalla voi olla sattumaa, mutta vielä

@@ -190,6 +190,11 @@ ylikirjoituksesta.
 
 ### Media sync: wider search, listen-before-import, drift (phase 2)
 
+- **Unverified (pp 60):** the short-overlap fix needs a run on the failing
+  recordings; the FCP-synced export gives cameras 31.12 s after the mics.
+- A full search now needs 25 % of the shorter file (max 300 s) to overlap;
+  smaller real overlaps need a manual offset.
+
 From the 2026-11-12 spec and Olli's decisions. **Phase 1 is implemented
 on `feature/sync-window-preview`** (confidence-gated auto-expansion and
 listen-before-import, on top of the vectorized scorer merged in #219).
@@ -400,12 +405,16 @@ korjautuu dekoodauksessa; testaamatta kunnes tämä on ajettu).
 
 ## GUI redesign (direction approved 2026-12-04)
 
-- **Done:** slice 1, preview left and tabbed inspector right (checked in a
-  browser at 1280x757 on a synthetic project).
-- **Open:** toolbar and macOS styling, setting rows as in the wireframe, empty
-  state with drop zone, insert markers on the timeline, light appearance,
-  hiding the inspector below 1100 px. Not checked with a real episode or in the
-  packaged app.
+One window with a tabbed inspector; defaults first. Design, decisions and
+control audit:
+[`docs/plans/2026-12-04-autoraffkat-gui-redesign.md`](../../docs/plans/2026-12-04-autoraffkat-gui-redesign.md).
+
+- **Done:** wireframe, audit, slice 1 (preview left, tabbed inspector right;
+  checked in a browser at 1280x757 on a synthetic project).
+- **Open:** toolbar and macOS styling, setting rows as drawn, empty state with
+  drop zone, insert markers on the timeline, light appearance, hiding the
+  inspector below 1100 px, Trailer page. Not checked with a real episode or in
+  the packaged app. Finnish translation of this section.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 
