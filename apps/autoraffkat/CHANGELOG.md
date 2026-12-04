@@ -16,6 +16,8 @@ and this project adheres to Calendar Versioning (CalVer).
 - Avoimeen mediatuontiin pudotetut tiedostot lisätään valintaan eivätkä korvaa sitä: kun mikit pudotettiin kameroiden perään, kamerat katosivat.
 - Sync panel: r and the timeline scale use the decimal comma in Finnish, like the offsets.
 - Synkkapaneeli: r ja aikajanan asteikko näytetään suomeksi desimaalipilkulla kuten siirrot.
+- ffmpeg render: a very short, still piece (2–5 frames, hardware encoder) could end the video there, leaving it truncated. Short pieces are now padded so the join can read them.
+- ffmpeg-renderöinti: hyvin lyhyt paikallaan oleva pala (2–5 ruutua, laitteistokoodain) saattoi katkaista videon siihen kohtaan. Lyhyet palat täytetään nyt niin, että liitos lukee ne.
 
 ### Added
 - The media import sync result stays visible: each track card shows its offset, reference camera and r (or "set by hand"). It is saved in the new project's `.autoraffkat.json`; the FCPXML keeps only clip positions.

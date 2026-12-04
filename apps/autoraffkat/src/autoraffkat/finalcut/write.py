@@ -2096,28 +2096,61 @@ def _wide_shot(timeline, roles, panels, a: int, b: int, at):
 
 
 def _wide_clip(mc, wide_angle: str, item, panels, source: int, dur: int,
-               frame_duration: Fraction) -> list[str]:
+               frame_duration: Fraction, next_id=None) -> tuple[list[str], list[str]]:
     """Laaja omalle lanelleen ylhäällä: yksi liitetty klippi osaa kohden.
 
     Rakenne on reaktioklipin: sisäkkäinen ``mc-clip`` joka valitsee kulman
     ``angleID``:llä ja jonka ääni on pois (``srcEnable="video"``).
     Sama klippi jatkuu yli leikkausten, joten aikajanalla ei ole turhia
     leikkauskohtia laajan päällä.
+
+    Palauttaa ``(rivit, resurssit)``. Kun lähde on paneelia korkeampi
+    (pysty tai neliö), klippi kääritään paneelinkokoiseen yhdistelmään, jonka
+    oma kehys leikkaa yli menevän osan lähikuvan päältä (issue #253, kuten
+    reaktiot, Devin Review #252). Muuten rivit ovat ennallaan ja resursseja ei ole.
     """
     fcp = _panel_of(item, None, panels.wide)
+    keyword_start = frames_str(source, frame_duration)
+    span = frames_str(dur, frame_duration)
+    if (next_id is not None and item is not None
+            and screen_layout.overflows_vertically(item.width, item.height, panels.wide)):
+        inner = _panel_inner_of(item, None, panels.wide)
+        panel = panels.wide
+        formats = _Formats()
+        media_id = next_id()
+        fmt_id = formats.get(panel.w, panel.h, frame_duration, next_id)
+        resources = [*formats.lines, *_panel_compound(
+            media_id, "Laaja paneeli", fmt_id, span,
+            [f'          <mc-clip ref={quoteattr(mc.media_id)} '
+             f'name="Laaja paneeli" offset="0s" start="{keyword_start}" '
+             f'duration="{span}">',
+             f'            <mc-source angleID={quoteattr(wide_angle)} '
+             'srcEnable="video">',
+             *_panel_lines(inner, "              "),
+             "            </mc-source>",
+             "          </mc-clip>"])]
+        ax, ay = screen_layout.panel_anchor(panel)
+        return [
+            f'              <ref-clip lane="{WIDE_LANE}" ref={quoteattr(media_id)} '
+            f'name="Laaja paneeli" offset="{keyword_start}" duration="{span}">',
+            '                <adjust-conform type="none"/>',
+            f'                <adjust-transform position="{_number(ax)} {_number(ay)}"/>',
+            f'                <keyword start="0s" duration="{span}" value="Laaja paneeli"/>',
+            "              </ref-clip>",
+        ], resources
     return [
         f'              <mc-clip lane="{WIDE_LANE}" ref={quoteattr(mc.media_id)} '
         f'name="Laaja paneeli" '
-        f'offset="{frames_str(source, frame_duration)}" '
-        f'start="{frames_str(source, frame_duration)}" '
-        f'duration="{frames_str(dur, frame_duration)}">',
+        f'offset="{keyword_start}" '
+        f'start="{keyword_start}" '
+        f'duration="{span}">',
         f'                <mc-source angleID={quoteattr(wide_angle)} srcEnable="video">',
         *_panel_lines(fcp, "                  "),
         "                </mc-source>",
-        f'                <keyword start="{frames_str(source, frame_duration)}" '
-        f'duration="{frames_str(dur, frame_duration)}" value="Laaja paneeli"/>',
+        f'                <keyword start="{keyword_start}" '
+        f'duration="{span}" value="Laaja paneeli"/>',
         "              </mc-clip>",
-    ]
+    ], []
 
 
 def _reaction_clips(
@@ -2687,9 +2720,11 @@ def build_multicam_fcpxml(
         )
         if index in group_end:
             wide_angle, wide_item = wide_of[index]
-            sources = sources + _wide_clip(
+            wide_lines, wide_resources = _wide_clip(
                 mc, wide_angle, wide_item, panels_at(a), start_frames,
-                group_end[index] - a, frame_duration)
+                group_end[index] - a, frame_duration, next_id)
+            sources = sources + wide_lines
+            extra_resources += wide_resources
         # Puhujan nimi avainsanaksi. Selaimessa monikameraklipin nimi on
         # median oma («A-osa»), joten kaikki kuvat näyttävät samalta;
         # avainsana on se paikka jossa Final Cut erottaa ne. Lisätään
