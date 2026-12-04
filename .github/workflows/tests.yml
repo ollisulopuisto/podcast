@@ -11,11 +11,13 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Uusi commit samaan haaraan mitätöi edellisen ajon. Mainilla ajoa ei
-# peruta: jokaisen mainiin menneen commitin tulos halutaan nähdä.
+# Uusi commit samaan haaraan mitätöi edellisen ajon, myös mainilla
+# (2026-12-04): macOS-ajoja mahtuu tilille viisi kerrallaan, ja kaksi
+# päällekkäistä main-ajoa jonottivat toisiaan, ajo 47313266052 47 min
+# josta testejä alle puolet. Uusimman commitin tulos kattaa edelliset.
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -52,6 +54,19 @@ jobs:
   speechmix:
     needs: [select]
     if: ${{ contains(fromJSON(needs.select.outputs.macos), 'all') || contains(fromJSON(needs.select.outputs.macos), 'speechmix') }}
+    # Kaksi osaa: 90 minuutin muistitesti vie yksin yli puolet ajasta
+    # (paikallisesti 239 s / 414 s), joten se ajetaan omana osanaan ja
+    # loput rinnalla. Tiedostoittainen jako ei auttaisi. Jos testin nimi
+    # muuttuu, `long`-osa kaatuu «not found» eikä ohita sitä hiljaa.
+    name: speechmix (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: long
+            args: "tests/test_streaming_master_long.py::test_active_mastering_memory_over_long_programmes[90]"
+          - part: rest
+            args: "--deselect tests/test_streaming_master_long.py::test_active_mastering_memory_over_long_programmes[90]"
     runs-on: macos-latest
     timeout-minutes: 30
     env:
@@ -68,7 +83,10 @@ jobs:
       # speechmix fixtures import autoraffkat.model/audio; Metal is optional
       # in speechmix but supplied by automixer for the memory/peak path.
       - name: speechmix
-        run: uv run --directory packages/speechmix pytest -q
+        env:
+          PART_ARGS: ${{ matrix.args }}
+        # set -f: hakasulkeet eivät saa laajentua tiedostonimiksi.
+        run: set -f; uv run --directory packages/speechmix pytest -q $PART_ARGS
 
   autoraffkat:
     needs: [select]
