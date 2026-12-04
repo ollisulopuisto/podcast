@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.3] - 2026-12-04
+
+Includes what shipped as 2026.12.04.1 and .2. / Sisältää versioina 2026.12.04.1 ja .2 julkaistun.
+
 ### Changed
 - The toolbar is one row: Import, Open, Reload and Find files are in a File menu; language and keyboard shortcuts moved to the Project tab.
 - Työkalurivi on yhdellä rivillä: Tuo, Avaa, Lue uudestaan ja Etsi tiedostot ovat Tiedosto-valikossa, kieli ja pikanäppäimet Projekti-välilehdellä.
@@ -98,7 +102,6 @@ and this project adheres to Calendar Versioning (CalVer).
   omalle videolle, nykyisen 50/50-jaon rinnalle. Selain muistaa valinnan;
   esikatselu ja FCPXML vastaavat sitä. Oma video, tekstitys ja äänen säädöt
   tehdään edelleen Final Cutissa.
-
 
 ### Added
 - Package panel: intro, outro and credits files and the music beds are
