@@ -183,7 +183,7 @@ const document = {
     // renderStatic kysyy [data-t]-elementit; palautetaan muutama.
     if (selector === '[data-t]') {
       return [
-        Object.assign(makeElement('h2'), { dataset: { t: 'app.tracks' } }),
+        Object.assign(makeElement('h2'), { dataset: { t: 'app.globals' } }),
         Object.assign(makeElement('h3'), { dataset: { t: 'app.audio' } }),
       ];
     }
@@ -1042,6 +1042,43 @@ run('kortin tiedot suljettuina', () => {
     return out.join(', ');
   })()`, context);
   if (bad) throw new Error('kortti näyttää liikaa: ' + bad);
+});
+
+/* Mikkikortin otsikko on puhujan nimikenttä; tiedoston nimi ja tiedot ovat
+   kuvakkeen takana. Nimettömällä mikillä tiedoston nimi näkyy, muuten
+   mikkejä ei erota. */
+run('puhujan nimi on kortin otsikko', () => {
+  const bad = vm.runInContext(`(() => {
+    const out = [];
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    const mic = state.tracks.find((t) => t.kind === 'audio');
+    const before = { ...mic.config };
+    for (const speaker of ['Nyman', '']) {
+      Object.assign(mic.config, { role: speaker ? 'mic' : 'unused', speaker });
+      renderTracks();
+      const card = all($('patch')).find((el) => el.dataset && el.dataset.track === mic.key
+        && String(el.className).startsWith('card '));
+      const head = all(card.children[0]);
+      const input = head.find((el) => el.tagName === 'INPUT');
+      if (!input || input.value !== speaker) out.push('nimikenttä ei ole otsikossa');
+      const named = head.some((el) => el.textContent === mic.name);
+      if (named === !!speaker) out.push('tiedoston nimi otsikossa: ' + named + ' / ' + speaker);
+      const details = card.children.find((c) => c.className === 'card-details');
+      const summary = details.children[0];
+      if (summary.textContent !== 'ⓘ' || !summary.getAttribute('aria-label')) {
+        out.push('tiedot eivät ole nimetty kuvake');
+      }
+      if (!all(details).some((el) => el.textContent === mic.name)) {
+        out.push('tiedoston nimi puuttuu tiedoista');
+      }
+    }
+    Object.assign(mic.config, before);
+    renderTracks();
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
 });
 
 run('esiasetuksen säätimet', () => {

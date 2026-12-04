@@ -289,7 +289,8 @@ function speakerIndex(name) {
 
 const OPEN_CARDS = new Set();
 
-function trackCard(media) {
+/* `title` korvaa tiedoston nimen otsikossa (mikin puhujan nimikenttä). */
+function trackCard(media, title) {
   const card = document.createElement('div');
   card.className = `card card-${media.kind}`;
   card.dataset.track = media.key;
@@ -324,7 +325,9 @@ function trackCard(media) {
   const tags = document.createElement('div');
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
-  meta.append(name);
+  const named = title && title.value;
+  if (title) meta.append(title);
+  if (!named) meta.append(name);
   const sync = trackSyncText(media.sync);
   if (sync) {
     const line = document.createElement('div');
@@ -344,8 +347,15 @@ function trackCard(media) {
     if (details.open) OPEN_CARDS.add(media.key);
     else OPEN_CARDS.delete(media.key);
   });
-  details.append(Object.assign(document.createElement('summary'),
-    { textContent: T('card.details') }), tags);
+  const summary = Object.assign(document.createElement('summary'),
+    { textContent: 'ⓘ', title: T('card.details') });
+  summary.setAttribute('aria-label', `${media.name}: ${T('card.details')}`);
+  details.append(summary);
+  if (title) {
+    details.append(Object.assign(document.createElement('div'),
+      { className: 'tags', textContent: media.name }));
+  }
+  details.append(tags);
   card.append(details);
 
   if (media.config.role === 'mic') {
@@ -542,12 +552,8 @@ function shotCoverage(media, speakers) {
 }
 
 function micOwnerField(media, speakers) {
-  const label = document.createElement('label');
-  label.className = 'mic-owner';
-  label.append(Object.assign(document.createElement('span'), {
-    className: 'muted small', textContent: T('coverage.owner'),
-  }));
   const field = document.createElement('input');
+  field.className = 'mic-owner';
   field.type = 'text';
   field.value = media.config.role === 'mic' ? media.config.speaker || '' : '';
   field.placeholder = speakers.length ? speakers.join(', ') : T('coverage.ownerPlaceholder');
@@ -571,8 +577,7 @@ function micOwnerField(media, speakers) {
     schedule(0);
     renderTracks();
   });
-  label.append(field);
-  return label;
+  return field;
 }
 
 function renderTracks() {
@@ -596,16 +601,13 @@ function renderTracks() {
     audios.forEach((media) => {
       const row = document.createElement('article');
       row.className = 'coverage-audio';
-      row.append(trackCard(media), micOwnerField(media, speakers));
+      row.append(trackCard(media, micOwnerField(media, speakers)));
       host.append(row);
     });
   }
 
   host.append(Object.assign(document.createElement('h3'), {
     className: 'group', textContent: T('coverage.title'),
-  }));
-  host.append(Object.assign(document.createElement('p'), {
-    className: 'muted small coverage-hint', textContent: T('coverage.hint'),
   }));
 
   const videos = tracks.filter((track) => track.kind === 'video');

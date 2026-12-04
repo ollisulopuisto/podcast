@@ -114,3 +114,9 @@ def test_the_speakers_are_named_before_anything_asks_who_is_visible():
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     body = app[app.index("function renderTracks()"):app.index("function renderGlobals()")]
     assert body.index("T('coverage.audio')") < body.index("T('coverage.title')")
+
+
+def test_people_tab_has_no_redundant_heading_or_help():
+    static = Path(__file__).parent.parent / "src/autoraffkat/server/static"
+    assert 'data-t="app.tracks"' not in (static / "index.html").read_text(encoding="utf-8")
+    assert "coverage.hint" not in (static / "app.js").read_text(encoding="utf-8")

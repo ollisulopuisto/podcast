@@ -286,8 +286,7 @@ main {
 .coverage-context { flex-basis: 100%; padding-top: 7px; border-top: 1px solid var(--line); }
 .coverage-summary { flex-basis: 100%; margin: 0; }
 .coverage-audio-title { margin-bottom: 0; }
-.mic-owner { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
-.coverage-hint { margin: -6px 0 0; }
+.card .meta .mic-owner { width: 100%; font-size: 13px; font-weight: 500; }
 
 .slot {
   --tint: var(--line);
@@ -959,7 +958,14 @@ header #mix-host button { max-width: 11rem; overflow: hidden; text-overflow: ell
 body.native-menus header { flex-wrap: nowrap; }
 
 /* Kortin tekniset tiedot ja mikin säätimet, suljettuna oletuksena. */
-.card-details > summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 4px 0; }
+/* Tiedot on kuvake kortin oikeassa yläkulmassa; sisältö aukeaa kortin alle. */
+.card { position: relative; }
+.card-head { padding-right: 24px; }
+.card .meta { flex: 1; }
+.card-details > summary { position: absolute; top: 6px; right: 6px; list-style: none;
+                          cursor: pointer; color: var(--muted); font-size: 15px;
+                          width: 22px; height: 22px; text-align: center; }
+.card-details > summary::-webkit-details-marker { display: none; }
 .card-details .tags { white-space: normal; margin-bottom: 6px; }
 
 /* Tuonnin napit pysyvät näkyvissä, kun lähteitä on enemmän kuin mahtuu. */
@@ -974,3 +980,6 @@ body.empty .start { display: flex; flex-direction: column; align-items: center; 
 body.empty #media-sync:not(.hidden) ~ #start { display: none; }
 body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overflow: auto; }
 .start-actions { display: flex; gap: 8px; }
+
+/* Mikkirivillä on vain kortti: toista kehystä sen ympärille ei tarvita. */
+.inspector .coverage-audio { border: 0; padding: 0; }

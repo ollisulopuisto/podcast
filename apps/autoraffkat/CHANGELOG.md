@@ -14,6 +14,8 @@ and this project adheres to Calendar Versioning (CalVer).
 - Edistymispalkki, kun pudotettuja tiedostoja luetaan ja synkkaa arvioidaan. Lukemisen aikana pudotetut lisätään perään.
 
 ### Changed
+- People tab: the speaker name is the microphone card's title, details are an icon in the card's corner, and the "Tracks" heading and help text are gone. The file name shows for an unnamed microphone and under the icon.
+- Puhujat-välilehti: puhujan nimi on mikkikortin otsikko, tiedot ovat kuvake kortin kulmassa, ja ”Raidat”-otsikko ja ohjeteksti ovat poissa. Tiedoston nimi näkyy nimettömällä mikillä ja kuvakkeen takana.
 - Media import: Estimate sync is the highlighted button until there is an estimate or a typed offset; its buttons stay visible when the list scrolls.
 - Mediatuonti: Arvioi synkka on korostettu kunnes on arvio tai käsin annettu siirto; napit pysyvät näkyvissä listaa vieritettäessä.
 
