@@ -55,8 +55,27 @@ def loaded(scratch_xml, tmp_path):
     return client, state, str(image), latest
 
 
+_PICKED = [""]
+
+
+@pytest.fixture(autouse=True)
+def _native_picker(monkeypatch):
+    """Natiivi valintaikkuna korvataan: se palauttaa sen mitä testi viimeksi asetti."""
+    from autoraffkat.server import app as server
+
+    monkeypatch.setattr(server.pick, "has_native_picker", lambda: True)
+    monkeypatch.setattr(server.pick, "native_file", lambda *a, **k: _PICKED[0])
+
+
+def _pick(client, path):
+    _PICKED[0] = path
+    return client.post("/api/pick-file", json={"title": "Kuva"}).json()
+
+
 def _add(client, image, **over):
-    body = {"path": image, "kind": "image", "time": 2.0, "duration": 3.0}
+    """Käyttöliittymän tapa: valitse tiedosto, lisää tunnisteella (ei polkua)."""
+    body = {"token": _pick(client, image).get("token", ""), "kind": "image", "time": 2.0,
+            "duration": 3.0}
     body.update(over)
     return client.post("/api/inserts", json=body)
 
@@ -178,3 +197,32 @@ def test_the_path_is_stored_resolved(loaded, tmp_path):
 
     assert _add(client, indirect).status_code == 200
     assert state.settings.inserts[0].path == str(Path(image).resolve())
+
+
+def test_the_picker_returns_a_token_for_a_media_file_and_none_for_other_paths(loaded, tmp_path):
+    client, _, image, _ = loaded
+
+    assert _pick(client, image).get("token")
+    assert not _pick(client, image + ".puuttuu").get("token")
+    other = tmp_path / "x.txt"
+    other.write_text("ei")
+    assert not _pick(client, str(other)).get("token")
+
+
+def test_a_raw_path_in_the_request_is_not_accepted(loaded):
+    client, state, image, _ = loaded
+
+    res = client.post("/api/inserts", json={"path": image, "kind": "image", "time": 2.0,
+                                             "duration": 3.0})
+
+    assert res.status_code == 400
+    assert state.settings.inserts == []
+
+
+def test_an_unknown_token_is_refused(loaded):
+    client, state, _, _ = loaded
+
+    res = _add(client, "/x/ei-ole.png", token="arvattu")
+
+    assert res.status_code == 400
+    assert state.settings.inserts == []
