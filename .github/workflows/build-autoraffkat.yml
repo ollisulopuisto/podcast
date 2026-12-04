@@ -20,7 +20,13 @@ permissions:
   contents: read
 
 jobs:
+  long:
+    uses: ./.github/workflows/long-tests.yml
+    with:
+      skip: ${{ github.event_name == 'workflow_dispatch' && inputs.hotfix_artifact }}
+
   macos:
+    needs: long
     # Vain Apple Silicon. GitHub on poistanut ilmaiset Intel-ajurit
     # (`macos-13`), ja jäljellä olevat x86_64-imaget ovat maksullisia isoja
     # ajureita. Intel-paketti tehdään siis toistaiseksi käsin Intel-koneella:

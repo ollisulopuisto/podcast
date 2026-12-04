@@ -61,7 +61,11 @@ jobs:
           path: ${{ runner.temp }}/frozen-captures/*.png
           retention-days: 3
           if-no-files-found: warn
+  long:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/long-tests.yml
   release:
+    needs: long
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: macos-latest
     timeout-minutes: 90

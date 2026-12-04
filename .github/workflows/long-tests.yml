@@ -1,0 +1,50 @@
+name: long tests
+
+# Raskaat ``long``-testit (speechmixin 30 ja 90 min muistiajot, 216 s M1
+# Maxilla) eivät aja pull requesteissa eivätkä mainissa, vaan öisin, käsin ja
+# ennen jokaista levykuvaa: julkaisutyönkulut kutsuvat tätä ja odottavat.
+on:
+  schedule:
+    - cron: "47 1 * * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      skip:
+        description: Hotfix artifact without tests (the build cannot publish)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  speechmix-long:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      UV_NO_SYNC: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        if: ${{ !inputs.skip }}
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Long tests
+        if: ${{ !inputs.skip }}
+        run: |
+          brew install ffmpeg portaudio
+          uv sync --locked --only-group dev
+          uv sync --locked --inexact --package speechmix --package autoraffkat --package automixer --group dev
+          uv run --directory packages/speechmix pytest -q -m long -rs | tee /tmp/long.log
+          if grep -q "skipped" /tmp/long.log; then
+            echo "A long test was skipped."
+            exit 1
+          fi
+          grep -q " passed" /tmp/long.log
+      - name: Skipped for a hotfix artifact
+        if: ${{ inputs.skip }}
+        run: echo "HOTFIX BUILD ONLY - long tests were skipped."

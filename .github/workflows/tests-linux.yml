@@ -107,9 +107,9 @@ jobs:
 
       - name: speechmix
         if: ${{ !cancelled() && (contains(fromJSON(needs.select.outputs.linux), 'all') || contains(fromJSON(needs.select.outputs.linux), 'speechmix')) }}
-        run: >-
-          uv run --directory packages/speechmix pytest -q
-          --deselect tests/test_stems.py::test_a_stem_holds_few_copies_of_its_track
+        run: |
+          uv run --directory packages/speechmix pytest -q -m "not long" \
+            --deselect tests/test_stems.py::test_a_stem_holds_few_copies_of_its_track
 
       - name: nhsx
         if: ${{ !cancelled() && (contains(fromJSON(needs.select.outputs.linux), 'all') || contains(fromJSON(needs.select.outputs.linux), 'nhsx')) }}

@@ -1,6 +1,7 @@
 """Heavy acceptance: genuine full-rate active-limiter runs, not timing mocks.
 
-These run in the existing standard CI speechmix suite. Allow several minutes
+Pull requests and main run 10 minutes; long-tests.yml runs the rest. Allow
+several minutes
 and at least 10.4 GB free scratch disk for the 90-minute fixture. Failure means
 an acceptance gate remains open; a short fixture is not a substitute.
 """
@@ -16,7 +17,14 @@ import pytest
 from speechmix import chain, programme
 
 
-@pytest.mark.parametrize("minutes", [10, 30, 90])
+# PR ja main ajavat 10 min; 30 ja 90 öisin ja ennen levykuvia. Ne olivat 216 s
+# speechmixin 287 sekunnista (M1 Max, 2026-12-04). 10 min on 460 Mt
+# float64-stereona, joten koko ohjelman muistiin lukeminen näkyy sielläkin.
+@pytest.mark.parametrize(
+    "minutes",
+    [10, pytest.param(30, marks=pytest.mark.long),
+     pytest.param(90, marks=pytest.mark.long)],
+)
 def test_active_mastering_memory_over_long_programmes(minutes):
     script = Path(__file__).resolve().parents[1] / "benchmarks/master_stream_memory.py"
     # Isolate allocator/JIT baselines across lengths. The API itself checks free
