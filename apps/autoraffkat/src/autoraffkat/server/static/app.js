@@ -325,9 +325,10 @@ function trackCard(media, title) {
   const tags = document.createElement('div');
   tags.className = 'tags';
   tags.textContent = trackFacts(media);
-  const named = title && title.value;
   if (title) meta.append(title);
-  if (!named) meta.append(name);
+  /* Tiedoston nimi näkyy aina: siitä tietää minkä mikin kortti on. */
+  if (title) name.className = 'tags file-name';
+  meta.append(name);
   const sync = trackSyncText(media.sync);
   if (sync) {
     const line = document.createElement('div');
@@ -503,6 +504,7 @@ function shotCoverage(media, speakers) {
   });
   const addRow = document.createElement('div');
   addRow.className = 'coverage-add-person-row';
+  addRow.classList.add('hidden');
   const addPerson = document.createElement('input');
   addPerson.type = 'text';
   addPerson.className = 'coverage-add-person';
@@ -513,7 +515,9 @@ function shotCoverage(media, speakers) {
   addButton.type = 'button';
   addButton.className = 'ghost small coverage-add-button';
   addButton.dataset.track = media.key;
-  addButton.textContent = T('coverage.addPerson');
+  addButton.textContent = '+';
+  addButton.title = T('coverage.newPerson');
+  addButton.setAttribute('aria-label', `${media.name}: ${T('coverage.newPerson')}`);
   const add = () => {
     const name = (addPerson.value || '').trim();
     if (!name) return;
@@ -524,13 +528,17 @@ function shotCoverage(media, speakers) {
     schedule(0);
     renderTracks();
   };
-  addButton.addEventListener('click', add);
+  addButton.addEventListener('click', () => {
+    if ((addPerson.value || '').trim()) { add(); return; }
+    addRow.classList.toggle('hidden');
+    if (!addRow.classList.contains('hidden') && addPerson.focus) addPerson.focus();
+  });
   addPerson.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Enter') add();
   });
-  addRow.append(addPerson, addButton);
-  box.append(addRow);
+  addRow.append(addPerson);
+  box.append(addButton, addRow);
   const contextLabel = document.createElement('label');
   contextLabel.className = 'coverage-context';
   const context = document.createElement('input');
@@ -556,7 +564,8 @@ function micOwnerField(media, speakers) {
   field.className = 'mic-owner';
   field.type = 'text';
   field.value = media.config.role === 'mic' ? media.config.speaker || '' : '';
-  field.placeholder = speakers.length ? speakers.join(', ') : T('coverage.ownerPlaceholder');
+  /* Ei muiden nimiä paikkamerkiksi: harmaa «Wancke» tyhjässä näytti arvolta. */
+  field.placeholder = T('coverage.ownerPlaceholder');
   field.setAttribute('aria-label', `${media.name}: ${T('coverage.owner')}`);
   field.addEventListener('change', () => {
     const oldSpeaker = (media.config.speaker || '').trim();
@@ -580,7 +589,23 @@ function micOwnerField(media, speakers) {
   return field;
 }
 
+/* Aikajana ja leikkauslista vasta kun yksi mikki on nimetty ja yksi kamera
+   merkitty. */
+function paintStage() {
+  const tracks = state.tracks || [];
+  const tagged = tracks.some((t) => t.kind === 'audio' && t.config.role === 'mic'
+      && (t.config.speaker || '').trim())
+    && tracks.some((t) => t.kind === 'video' && t.config.role !== 'unused'
+      && ((t.config.covers || []).length || t.config.context));
+  const stage = $('stage');
+  const was = stage.classList.contains('untagged');
+  stage.classList.toggle('untagged', !tagged);
+  /* Piilossa kankaalla ei ollut leveyttä: piirretään uudestaan näkyviin tullessa. */
+  if (was && tagged) { drawBar(); renderRuler(); }
+}
+
 function renderTracks() {
+  paintStage();
   const host = $('patch');
   host.textContent = '';
   const tracks = state.tracks || [];
@@ -3183,8 +3208,9 @@ async function sendSettings(body, revision, projectPath) {
       mixConfirm = false;
       swapMixButton();
     }
+    paintStage();
     if (data.ok) {
-      banner('');
+      banner((data.notices || []).join('\n'));
       drawBar(); renderRuler(); renderLegend(); renderCuts(); renderProgramRange();
       const insertsNow = JSON.stringify(data.inserts || []);
       if (insertsNow !== lastInserts) { lastInserts = insertsNow; renderInserts(); }
@@ -4315,27 +4341,9 @@ function renderSyncTimeline() {
   box.setAttribute('aria-label', T('sync.timelineAria', {
     count: rows.length - 1, camera: reference.name,
   }));
-  const title = document.createElement('h3');
-  title.textContent = T('sync.timelineTitle');
-  const help = document.createElement('p');
-  help.textContent = T('sync.timelineHelp');
-  box.append(title, help);
-  const scale = document.createElement('p');
-  scale.className = 'sync-tl-scale';
-  scale.textContent = T('sync.timelineScale', { span: syncDecimal(layout.span, 1) });
-  layout.items.forEach((item) => {
-    const row = document.createElement('div');
-    row.className = 'sync-tl-row';
-    const name = document.createElement('span');
-    name.className = 'sync-tl-name';
-    name.textContent = item.name;
-    if (item.reference) {
-      const tag = document.createElement('small');
-      tag.textContent = `· ${T('sync.clock')}`;
-      name.append(tag);
-    }
-    const track = document.createElement('div');
-    track.className = 'sync-tl-track';
+  layout.items.forEach((item, index) => {
+    const cell = (mediaImport.bars || {})[rows[index].path];
+    if (!cell) return;
     const zero = document.createElement('div');
     zero.className = 'sync-tl-zero';
     zero.style.left = `${layout.zero}%`;
@@ -4344,14 +4352,74 @@ function renderSyncTimeline() {
     bar.style.left = `${item.left}%`;
     bar.style.width = `${item.width}%`;
     bar.textContent = syncOffsetLabel(item.shift);
-    track.append(zero, bar);
-    const status = document.createElement('span');
-    status.className = 'sync-tl-status';
-    status.textContent = item.reference ? '' : T(`sync.status.${item.status}`);
-    row.append(name, track, status);
-    box.append(row);
+    cell.track.replaceChildren(zero, bar);
+    cell.status.textContent = item.reference ? '' : T(`sync.status.${item.status}`);
   });
+  const scale = document.createElement('p');
+  scale.className = 'sync-tl-scale';
+  scale.textContent = T('sync.timelineScale', { span: syncDecimal(layout.span, 1) });
   box.append(scale);
+}
+
+/* Kameran ruudut: ketkä mikeille annetuista nimistä näkyvät, sekä laaja kuva. */
+function paintCovers({ box, given }) {
+  const names = [...new Set(Object.values(mediaImport.assign)
+    .map((a) => (a.speaker || '').trim()).filter(Boolean))];
+  box.textContent = '';
+  given.covers = given.covers.filter((name) => names.includes(name));
+  const tick = (text, checked, set, cover) => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = checked;
+    if (cover) input.dataset.cover = cover;
+    input.addEventListener('change', () => { given.touched = true; set(input.checked); });
+    label.append(input, Object.assign(document.createElement('span'), { textContent: text }));
+    box.append(label);
+  };
+  names.forEach((name) => tick(name, given.covers.includes(name), (on) => {
+    given.covers = given.covers.filter((n) => n !== name).concat(on ? [name] : []);
+  }, name));
+  tick(T('sync.wide'), given.context, (on) => { given.context = on; });
+}
+
+/* Tuonnissa annetut nimet avatun projektin raidoille. Koskematon kamera jää
+   oletukseen (tai edellisen jakson perintöön). */
+function applyAssignments(tracks, assign) {
+  let changed = false;
+  tracks.forEach((track) => {
+    const path = [(track.parts || [])[0] && track.parts[0].path, track.path]
+      .find((p) => p && assign[p]);
+    const given = path && assign[path];
+    if (!given) return;
+    if (track.kind === 'audio') {
+      const speaker = (given.speaker || '').trim();
+      if (!speaker && !given.edited) return;
+      track.config.speaker = speaker;
+      track.config.role = speaker ? 'mic' : 'unused';
+    } else {
+      if (!given.touched) return;
+      track.config.covers = [...given.covers];
+      track.config.context = !!given.context;
+      track.config.role = given.covers.length || given.context ? 'shot' : 'unused';
+    }
+    changed = true;
+  });
+  return changed;
+}
+
+async function playMicSample(path, button) {
+  const player = $('media-sync-sample');
+  button.disabled = true;
+  try {
+    player.src = `/api/media/sample?path=${encodeURIComponent(path)}`;
+    await player.play();
+  } catch (err) {
+    $('media-sync-progress').textContent = T('sync.previewFailed', { error: err.message });
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderMediaSync() {
@@ -4375,51 +4443,117 @@ function renderMediaSync() {
     (source) => source.has_audio && !source.has_video);
   const complete = hasReference && hasMicrophone;
   const list = $('media-sync-sources');
+  /* Arvion valmistuminen piirtää rivit uudestaan kesken nimen kirjoittamisen:
+     kohdistus palautetaan. */
+  const active = document.activeElement;
+  const typing = active && active.dataset && active.dataset.speakerPath;
   list.replaceChildren();
-  mediaImport.sources.filter((item) => item.path !== mediaImport.reference).forEach((source) => {
+  mediaImport.assign ||= {};
+  mediaImport.bars = {};
+  const ticks = [];
+  /* Mikit ensin: nimet annetaan niille, ja kamerat kysyvät samoja nimiä. */
+  const ordered = [...mediaImport.sources].sort((a, b) => a.has_video - b.has_video);
+  ordered.forEach((source) => {
+    const reference = source.path === mediaImport.reference;
     const row = document.createElement('div');
-    row.className = 'sync-source';
-    const name = document.createElement('strong');
-    name.textContent = source.name;
+    row.className = `sync-source ${source.has_video ? 'is-camera' : 'is-mic'}`;
+    const given = mediaImport.assign[source.path] ||= source.has_video
+      ? { covers: [], context: false, touched: false }
+      : { speaker: source.speaker || '', edited: false };
+
+    if (source.has_video) {
+      const thumb = document.createElement('img');
+      thumb.className = 'thumb';
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      thumb.src = `/api/media/thumb?path=${encodeURIComponent(source.path)}`;
+      row.append(thumb);
+    } else {
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'ghost play';
+      play.textContent = '▶';
+      play.setAttribute('aria-label', T('sync.playMic', { name: source.name }));
+      play.title = T('sync.playMic', { name: source.name });
+      play.addEventListener('click', () => playMicSample(source.path, play));
+      row.append(play);
+    }
+
+    const estimate = mediaImport.result && mediaImport.result.tracks
+      && mediaImport.result.tracks.find((item) => item.path === source.path);
+    const name = document.createElement('div');
+    name.className = 'sync-name';
+    name.append(Object.assign(document.createElement('strong'), { textContent: source.name }));
     const hint = document.createElement('small');
-    const estimate = mediaImport.result && mediaImport.result.tracks.find((item) => item.path === source.path);
-    if (estimate && estimate.shift_seconds !== null) {
+    if (reference) hint.textContent = T('sync.clock');
+    else if (estimate && estimate.shift_seconds !== null) {
       const score = Number(estimate.correlation);
       hint.textContent = `r=${Number.isFinite(score) ? syncDecimal(score, 2) : '—'}`;
       if (estimate.window_expanded) hint.textContent += ` · ${T('sync.expanded')}`;
-    } else {
+    } else if (mediaImport.result) {
       const why = syncRowError(estimate);
-      hint.textContent = mediaImport.result ? T('sync.noEstimate') : T('sync.notYet');
-      if (why) hint.textContent += ` (${why})`;
+      hint.textContent = T('sync.noEstimate') + (why ? ` (${why})` : '');
     }
     name.append(hint);
-    const shiftLabel = document.createElement('label');
-    shiftLabel.textContent = T('sync.offset');
-    const input = document.createElement('input');
-    input.type = 'number'; input.step = '0.01'; input.dataset.mediaPath = source.path;
-    input.addEventListener('input', () => {
-      if (!mediaImport.edited) mediaImport.edited = {};
-      mediaImport.edited[source.path] = true;
-      renderSyncTimeline();
-    });
-    input.value = estimate && estimate.shift_seconds !== null
-      ? Number(estimate.shift_seconds).toFixed(2) : '0';
-    shiftLabel.append(input);
-    const kind = document.createElement('span');
-    kind.className = 'muted';
-    kind.textContent = T(source.has_video ? 'sync.camera' : 'sync.mic');
-    row.append(name, shiftLabel, kind);
+    row.append(name);
+
+    if (source.has_video) {
+      const box = document.createElement('div');
+      box.className = 'sync-covers';
+      ticks.push({ box, given });
+      row.append(box);
+    } else {
+      const field = document.createElement('input');
+      field.type = 'text';
+      field.className = 'sync-speaker';
+      field.value = given.speaker;
+      field.dataset.speakerPath = source.path;
+      field.placeholder = T('sync.speakerPlaceholder');
+      field.setAttribute('aria-label', `${source.name}: ${T('coverage.owner')}`);
+      field.addEventListener('input', () => { given.speaker = field.value; given.edited = true; });
+      /* Vain ruudut uudestaan: koko listan piirto veisi seuraavan napsautuksen. */
+      field.addEventListener('change', () => ticks.forEach(paintCovers));
+      row.append(field);
+      if (typing === source.path && field.focus) setTimeout(() => field.focus(), 0);
+    }
+
     if (source.has_audio) {
-      const listen = document.createElement('button');
-      listen.type = 'button';
-      listen.className = 'ghost';
-      listen.textContent = T('sync.listen');
-      listen.disabled = !complete;
-      listen.addEventListener('click', () => playSyncPreview('speaker', source.path));
-      row.append(listen);
+      const track = document.createElement('div');
+      track.className = 'sync-tl-track';
+      const status = document.createElement('span');
+      status.className = 'sync-tl-status';
+      mediaImport.bars[source.path] = { track, status };
+      row.append(track, status);
+    }
+    if (source.has_audio && !reference) {
+      const shiftLabel = document.createElement('label');
+      shiftLabel.className = 'sync-offset hidden';
+      shiftLabel.textContent = T('sync.offset');
+      const input = document.createElement('input');
+      input.type = 'number'; input.step = '0.01'; input.dataset.mediaPath = source.path;
+      input.addEventListener('input', () => {
+        if (!mediaImport.edited) mediaImport.edited = {};
+        mediaImport.edited[source.path] = true;
+        renderSyncTimeline();
+      });
+      input.value = estimate && estimate.shift_seconds !== null
+        ? Number(estimate.shift_seconds).toFixed(2) : '0';
+      shiftLabel.append(input);
+      mediaImport.bars[source.path].track.addEventListener('click', () => {
+        shiftLabel.classList.toggle('hidden');
+      });
+      mediaImport.bars[source.path].track.title = T('sync.editOffset');
+      const check = document.createElement('button');
+      check.type = 'button';
+      check.className = 'ghost small';
+      check.textContent = T('sync.check');
+      check.disabled = !complete;
+      check.addEventListener('click', () => playSyncPreview('speaker', source.path));
+      row.append(check, shiftLabel);
     }
     list.append(row);
   });
+  ticks.forEach(paintCovers);
   renderSyncTimeline();
   $('media-sync-estimate').disabled = !complete;
   $('media-sync-import').disabled = !complete;
@@ -4580,8 +4714,14 @@ async function importSyncedMedia() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Import failed.');
     $('media-sync').classList.add('hidden');
+    const assign = mediaImport.assign || {};
     mediaImport = null;
     await openXml(data.path);
+    if (applyAssignments(state.tracks || [], assign)) {
+      renderTracks();
+      schedule(0);
+    }
+    if (typeof Shell !== 'undefined') Shell.page.select(Shell.firstTab(state));
   } catch (err) {
     $('media-sync-progress').textContent = T('sync.importFailed', { error: err.message });
   } finally {

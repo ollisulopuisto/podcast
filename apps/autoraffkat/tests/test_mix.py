@@ -808,7 +808,15 @@ def test_run_mix_talks_to_the_child_process(scratch_xml, monkeypatch):
         def wait(self):
             return 0
 
+    import subprocess
+
+    real_popen = subprocess.Popen
+
     def fake_popen(command, **kwargs):
+        # Popen on koko prosessin yhteinen: toisen säikeen ffmpeg menee läpi
+        # (CI 2026-12-04: se kirjautui lapsiprosessin komennoksi).
+        if "autoraffkat.audio.worker" not in command:
+            return real_popen(command, **kwargs)
         sent["command"] = command
         return FakeChild()
 
@@ -1181,7 +1189,10 @@ def test_the_delivery_target_still_works_when_nothing_is_stale(fixture_dir):
         if not t.has_video
     }
     roles = resolve_roles(tl, tracks)
-    settings = AudioSettings(enabled=True, plugin_path="", debleed=False)
+    # Oma asetus: toisen testin samaan hakemistoon jättämät stemit eivät kelpaa
+    # ajan tasaisiksi (xdist jakaa testit eri järjestyksessä).
+    settings = AudioSettings(enabled=True, plugin_path="", debleed=False,
+                             high_pass_hz=83.0)
     from autoraffkat.analysis import analyze
 
     grid, start, _ = build_grid(analyze(tl), tracks, roles)

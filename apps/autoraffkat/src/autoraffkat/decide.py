@@ -334,8 +334,13 @@ def _coverage_want(grid: Grid, g: Globals, active, levels) -> np.ndarray:
     # kelvollisuusjaksojen rajat eikä yksittäisiä ruutuja.
     missing = 2 * len(grid.speakers) + 2
     scores = np.full((len(grid.shots), grid.n), missing, dtype=int)
+    # Puhuja joka ei ole yhdessäkään kuvassa: kontekstikuva kelpaa hänelle,
+    # muuten kuva jää toiseen puhujaan koko hänen puheenvuoronsa ajaksi.
+    uncovered = {i for i in range(len(grid.speakers))
+                 if not any(i in shot.covers for shot in grid.shots)}
     for index, shot in enumerate(grid.shots):
-        outside = [i for i in range(len(grid.speakers)) if i not in shot.covers]
+        outside = [i for i in range(len(grid.speakers))
+                   if i not in shot.covers and not (shot.context and i in uncovered)]
         ok = eligible & (~required[outside].any(axis=0) if outside else True)
         if shot.available is not None:
             ok &= shot.available

@@ -824,7 +824,7 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
 .sync-head p { margin: 4px 0 12px; }
 .sync-panel > .field { max-width: 520px; }
 .sync-sources { display: grid; gap: 8px; margin: 12px 0; }
-.sync-source { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, 220px) 110px 90px; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 7px; }
+.sync-source { display: grid; grid-template-columns: 96px minmax(110px, 190px) minmax(160px, 260px) minmax(120px, 1fr) 80px 120px; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; }
 .sync-source input { width: 100%; }
 .sync-source small { display: block; color: var(--muted); }
 .sync-actions { justify-content: flex-end; }
@@ -993,3 +993,26 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 .lane-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .lane-labels span { position: absolute; left: 4px; margin-top: 3px; padding: 0 5px; font-size: 11px;
                     line-height: 16px; border-radius: 4px; background: #101216d9; color: #e6e8ec; }
+
+/* Tuonnin rivi: kuva tai kuuntelu, nimi, kuka, synkkapalkki, tila, tarkistus. */
+.sync-source .thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #101216; }
+.sync-source .play { justify-self: center; width: 40px; height: 32px; }
+.sync-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-covers { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sync-speaker { width: 100%; }
+.sync-source .sync-tl-track { grid-column: 4; cursor: pointer; }
+.sync-source .sync-offset { grid-column: 4; }
+#media-sync-sample { display: none; }
+
+/* + ruutujen perässä; avattu nimikenttä omalle rivilleen. */
+.coverage-add-button { width: 26px; height: 24px; padding: 0; }
+.coverage-add-person-row { flex-basis: 100%; }
+
+.sync-covers .check { white-space: nowrap; margin: 0; gap: 6px; }
+#media-sync-timeline { border: 0; padding: 0; margin: 0; }
+
+/* Merkitsemättömänä näkyy vain ohje. */
+.stage-empty { display: none; text-align: center; padding: 32px 24px; }
+.stage.untagged > * { display: none; }
+.stage.untagged > .stage-empty { display: block; }
+.card .file-name { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

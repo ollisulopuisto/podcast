@@ -743,6 +743,55 @@ async function asyncPaths() {
       .flatMap((row) => row.children).filter((el) => el.className === 'muted');
     if (mic.some((el) => el.textContent === '/x/mic.wav')) throw new Error('mikin nimi toistuu rivillä');
   });
+  /* Nimet ja kuvat annetaan jo tuonnissa, ja ne siirtyvät avattuun
+     projektiin. Mikkirivillä on kuuntelu, jos tiedoston nimi ei kerro. */
+  await step('nimeäminen tuonnissa', () => {
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    vm.runInContext(`mediaImport = { paths: ['/x/camera.mp4', '/x/mic.wav'], sources: [
+        { path: '/x/camera.mp4', name: 'Camera', has_video: true, has_audio: true, speaker: '' },
+        { path: '/x/mic.wav', name: 'Take 1-Nyman', has_video: false, has_audio: true,
+          speaker: 'Nyman' },
+      ], references: ['/x/camera.mp4'], reference: '/x/camera.mp4', result: null };
+      renderMediaSync();`, context);
+    const list = registry.get('media-sync-sources');
+    const nodes = all(list);
+    const name = nodes.find((el) => el.dataset && el.dataset.speakerPath === '/x/mic.wav');
+    if (!name || name.value !== 'Nyman') throw new Error('puhujakenttää ei ole esitäytetty');
+    if (!nodes.some((el) => el.tagName === 'BUTTON' && el.className.includes('play'))) {
+      throw new Error('mikin kuuntelunappi puuttuu');
+    }
+    if (!nodes.some((el) => el.tagName === 'IMG'
+        && String(el.src).startsWith('/api/media/thumb?path='))) {
+      throw new Error('kameran kuva puuttuu');
+    }
+    name.value = 'Antti';
+    name._handlers.input[0]();
+    name._handlers.change[0]();
+    const tick = all(list).find((el) => el.dataset && el.dataset.cover === 'Antti');
+    if (!tick) throw new Error('kameralle ei tullut ruutua uudelle nimelle');
+    tick.checked = true;
+    tick._handlers.change[0]();
+    const out = vm.runInContext(`(() => {
+      const tracks = [
+        { path: '/x/camera.mp4', parts: [], kind: 'video', config: { role: 'unused' } },
+        { path: '', parts: [{ path: '/x/mic.wav' }], kind: 'audio', config: { role: 'unused' } },
+      ];
+      applyAssignments(tracks, mediaImport.assign);
+      return JSON.stringify(tracks.map((t) => t.config));
+    })()`, context);
+    const [camera, mic] = JSON.parse(out);
+    if (mic.speaker !== 'Antti' || mic.role !== 'mic') throw new Error(`mikki: ${out}`);
+    if (camera.role !== 'shot' || camera.covers[0] !== 'Antti') throw new Error(`kamera: ${out}`);
+    vm.runInContext(`mediaImport.result = { tracks: [
+      { path: '/x/mic.wav', shift_seconds: null, error: 'liian lyhyt' }] };
+      renderMediaSync();`, context);
+    if (!all(list).some((el) => String(el.textContent).includes('liian lyhyt'))) {
+      throw new Error('epäonnistuneen arvion syy puuttuu riviltä');
+    }
+    vm.runInContext(`mediaImport.result = null; renderMediaSync();`, context);
+  });
   await step('estimateMediaSync', async () => {
     const originalTimeout = context.setTimeout;
     context.setTimeout = (fn) => { fn(); return 0; };
@@ -1063,8 +1112,12 @@ run('puhujan nimi on kortin otsikko', () => {
       const head = all(card.children[0]);
       const input = head.find((el) => el.tagName === 'INPUT');
       if (!input || input.value !== speaker) out.push('nimikenttä ei ole otsikossa');
-      const named = head.some((el) => el.textContent === mic.name);
-      if (named === !!speaker) out.push('tiedoston nimi otsikossa: ' + named + ' / ' + speaker);
+      if (!head.some((el) => el.textContent === mic.name)) {
+        out.push('tiedoston nimi puuttuu kortilta: ' + speaker);
+      }
+      if (input && input.placeholder !== T('coverage.ownerPlaceholder')) {
+        out.push('paikkamerkki näyttää arvolta: ' + input.placeholder);
+      }
       const details = card.children.find((c) => c.className === 'card-details');
       const summary = details.children[0];
       if (summary.textContent !== 'ⓘ' || !summary.getAttribute('aria-label')) {
@@ -1155,6 +1208,30 @@ run('esikatselun rivien nimet', () => {
   }
 });
 
+/* Aikajana ja leikkauslista näytetään vasta kun yksi mikki on nimetty ja
+   yksi kamera merkitty: puolikas merkintä piirsi harhaanjohtavan leikkauksen. */
+run('aikajana vasta merkinnän jälkeen', () => {
+  const bad = vm.runInContext(`(() => {
+    const saved = state.tracks;
+    const mic = { kind: 'audio', config: { role: 'mic', speaker: 'A' } };
+    const cam = (config) => ({ kind: 'video', config });
+    const out = [];
+    const hidden = () => $('stage').classList.contains('untagged');
+    state.tracks = [mic, cam({ role: 'unused', covers: [] })]; paintStage();
+    if (!hidden()) out.push('näkyy ilman kameraa');
+    /* Kuvaksi nimetty mutta tyhjä kamera ei ole merkitty. */
+    state.tracks = [mic, cam({ role: 'shot', covers: [], context: false })]; paintStage();
+    if (!hidden()) out.push('näkyy tyhjällä kameralla');
+    state.tracks = [cam({ role: 'shot', covers: ['A'] })]; paintStage();
+    if (!hidden()) out.push('näkyy ilman mikkiä');
+    state.tracks = [mic, cam({ role: 'shot', covers: ['A'] })]; paintStage();
+    if (hidden()) out.push('piilossa merkinnän jälkeen');
+    state.tracks = saved; paintStage();
+    return out.join(', ');
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
 run('esiasetuksen säätimet', () => {
   const count = (rhythm) => {
     let n = 0;
@@ -1177,6 +1254,26 @@ run('esiasetuksen säätimet', () => {
 
 /* Kuvan kattavuus on ihminen–kameraraita-matriisi. Valinnan pitää näkyä
    kameran kortissa ja kirjoittua saman raidan canonical-asetuksiin. */
+/* Uusi henkilö on pieni + ruutujen rivillä: nimikenttä aukeaa vasta siitä,
+   jottei nimeä kirjoiteta huomaamatta valmiita ruutuja. */
+run('uuden henkilön lisäys on kuvake', () => {
+  const bad = vm.runInContext(`(() => {
+    const media = { key: 'cam-x', kind: 'video', name: 'Cam', config: { covers: [], role: 'unused' } };
+    const box = shotCoverage(media, ['Host']);
+    const kids = box.children;
+    const person = kids.findIndex((el) => el.className === 'coverage-person');
+    const plus = kids.findIndex((el) => String(el.className).includes('coverage-add-button'));
+    if (plus !== person + 1) return 'plus ei ole ruutujen perässä';
+    const button = kids[plus];
+    if (button.textContent !== '+' || !button.getAttribute('aria-label')) return 'ei nimetty kuvake';
+    const row = kids.find((el) => String(el.className).includes('coverage-add-person-row'));
+    if (!row.classList.contains('hidden') && !row.className.includes('hidden')) return 'kenttä näkyy heti';
+    button._handlers.click[0]();
+    return row.classList.contains('hidden') ? 'plus ei avaa kenttää' : '';
+  })()`, context);
+  if (bad) throw new Error(bad);
+});
+
 run('puhujan kuvakattavuus', () => {
   created.length = 0;
   vm.runInContext(`

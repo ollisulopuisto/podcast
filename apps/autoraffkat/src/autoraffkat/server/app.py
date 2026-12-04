@@ -30,6 +30,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from speechmix import chain, editor
+from speechmix.binaries import get_binary_path
 from speechmix.chain import ChainError
 from speechmix.rms import envelope_for
 
@@ -53,6 +54,7 @@ from ..analysis import (
     AnalysisError,
     analyze,
     build_grid,
+    coverage_notices,
     resolve_roles,
     singleton_shots,
 )
@@ -68,6 +70,7 @@ from ..finalcut.write import (
 from ..i18n import LANGUAGES, t
 from ..model import (
     DEFAULT_PROJECT_NAME,
+    HOP,
     LAYOUTS,
     LONGTAKE_RULES,
     LOUDNESS_TARGETS,
@@ -176,6 +179,7 @@ class AppState:
     # Inspect-kutsussa tarkistetut mediatiedostot. Esikatselu rendaa ja
     # tarjoilee tiedoston sisältöä, joten se rajoitetaan näihin polkuihin.
     media_paths: set = field(default_factory=set)
+    media_mics: set = field(default_factory=set)
     # Nykyisellä mediavalinnalla rendatut esikatseluavaimet: valinnan
     # vaihtuessa vanhat linkit lakkaavat toimimasta (404), vaikka tiedosto
     # jäisi välimuistiin.
@@ -1561,6 +1565,7 @@ class AppState:
             "ok": True,
             "inserts": insert_rows,
             "problems": [],
+            "notices": coverage_notices(self.timeline.tracks, self.settings.tracks),
             "program": {
                 "start": float(program_start),
                 "end": float(program_end),
@@ -2360,6 +2365,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             raise HTTPException(400, str(exc)) from exc
         with state.lock:
             state.media_paths = {source.path for source in sources}
+            state.media_mics = {s.path for s in sources if s.has_audio and not s.has_video}
             state.media_preview_keys = set()
         return {
             "sources": [
@@ -2368,6 +2374,8 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                     "duration": float(source.duration),
                     "has_video": source.has_video, "has_audio": source.has_audio,
                     "width": source.width, "height": source.height,
+                    "speaker": ("" if source.has_video
+                                else speaker_from_name(source.name)),
                 }
                 for source in sources
             ],
@@ -2375,6 +2383,47 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                 source.path for source in sources if source.has_video and source.has_audio
             ],
         }
+
+    def inspected(path: str) -> str:
+        """Pyynnön polku vain, jos inspect on sen tarkistanut."""
+        with state.lock:
+            known = {p: p for p in state.media_paths}
+        real = known.get(path)
+        if real is None:
+            # Palvelimen tallentama merkkijono, ei pyynnön (CodeQL).
+            raise HTTPException(400, t("media.inspect_first"))
+        return real
+
+    @app.get("/api/media/thumb")
+    def media_thumb(path: str):
+        """Tuontinäkymän kameran kuva, jotta tietää keitä siinä näkyy."""
+        real = inspected(path)
+        image = thumbs.thumbnail(real, float(probe.info(real).get("duration") or 0.0))
+        if not image:
+            raise HTTPException(404, t("media.preview_not_found"))
+        return FileResponse(image, media_type="image/jpeg")
+
+    @app.get("/api/media/sample")
+    def media_sample(path: str):
+        """Kymmenen sekuntia pelkkää tätä mikkiä kohdasta jossa sen omistaja puhuu.
+
+        Ennen synkkaa mikit oletetaan samasta tallentimesta (yhteinen alku).
+        """
+        real = inspected(path)
+        with state.lock:
+            others = [p for p in state.media_mics if p != real]
+        try:
+            own = envelope_for(real, cache_dir=cache_dir())
+            rest = [envelope_for(p, cache_dir=cache_dir()) for p in others]
+            start = media_import.solo_start(own, rest, int(10.0 / HOP)) * HOP
+            done = subprocess.run(
+                [get_binary_path("ffmpeg"), "-v", "error", "-ss", f"{start:.2f}",
+                 "-t", "10", "-i", real, "-vn", "-ac", "1", "-ar", "22050",
+                 "-f", "wav", "pipe:1"],
+                capture_output=True, timeout=60, check=True)
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return Response(done.stdout, media_type="audio/wav")
 
     @app.post("/api/media/estimate", status_code=202)
     def estimate_media(payload: dict):

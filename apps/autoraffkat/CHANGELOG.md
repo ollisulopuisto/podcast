@@ -7,6 +7,30 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.04.8] - 2026-12-04
+
+### Fixed
+- When someone who is in no camera talks, the cut goes to the context shot instead of staying on the other person.
+- Kun puhuu joku joka ei ole yhdessäkään kamerassa, leikkaus menee kontekstikuvaan eikä jää toiseen puhujaan.
+- A warning above the preview names a microphone with no speaker and a speaker in no camera.
+- Varoitus esikatselun yllä nimeää mikin jolla ei ole puhujaa ja puhujan joka ei näy yhdessäkään kamerassa.
+
+### Changed
+- The timeline and cut list appear once at least one microphone is named and one camera is ticked.
+- Aikajana ja leikkauslista näkyvät vasta kun vähintään yksi mikki on nimetty ja yksi kamera rastitettu.
+
+### Added
+- People are assigned while importing: each microphone has a speaker name and a play button, each camera a picture and ticks for who is in it. The project then opens on Cut.
+- Henkilöt annetaan jo tuonnissa: mikillä on puhujan nimi ja kuuntelunappi, kameralla kuva ja ruudut siitä ketkä näkyvät. Projekti avautuu sitten Leikkaukseen.
+
+### Changed
+- People tab: a microphone's file name is always shown, and an empty name field no longer shows another speaker as grey text. Adding a person without a microphone is a + beside the tick boxes.
+- Puhujat-välilehti: mikin tiedostonimi näkyy aina, eikä tyhjä nimikenttä näytä toista puhujaa harmaana tekstinä. Mikittömän henkilön lisäys on + ruutujen vieressä.
+- Media import lists each file on one row; the offset box opens from its sync bar, and "Listen" is now "Check sync".
+- Tuonnissa jokainen tiedosto on yhdellä rivillä; siirtokenttä aukeaa synkkapalkista, ja ”Kuuntele” on nyt ”Tarkista synkka”.
+- Cut is the first tab.
+- Leikkaus on ensimmäinen välilehti.
+
 ## [2026.12.04.7] - 2026-12-04
 
 ### Fixed

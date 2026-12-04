@@ -5,6 +5,7 @@ const path = require('node:path');
 const Shell = require(path.join(process.argv[2], 'shell.js'));
 
 const track = (role) => ({ config: { role } });
+assert.deepEqual(Shell.TABS.slice(0, 2), ['cut', 'people']);
 assert.equal(Shell.firstTab({ xml_path: null, tracks: [] }), 'people');
 assert.equal(Shell.firstTab({ xml_path: '/a', tracks: [track('mic'), track('unused')] }), 'people');
 assert.equal(Shell.firstTab({ xml_path: '/a', tracks: [track('mic'), track('shot')] }), 'cut');

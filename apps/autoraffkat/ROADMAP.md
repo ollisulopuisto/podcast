@@ -419,6 +419,17 @@ control audit:
 - **Done (2026.12.04.7):** drop delay fixed (pywebview serialised the page on
   every drag movement). Verified with a synthetic drop in a hidden WKWebView,
   not with a Finder drag in the packaged app.
+- **Done (2026.12.04.8):** speakers and shot coverage are assigned in media
+  import (mic sample button, camera thumbnails), Cut is the first tab. Checked
+  in headless Chrome with generated media, not with a real episode or in the
+  packaged app.
+  Also in .8: unnamed-microphone and unseen-speaker warnings, context shot for a
+  speaker in no camera, timeline hidden until tagged (from the pp 60 session).
+- **Open:** the "no close-ups" warning still speaks of a "Lähikuva" role that
+  the interface no longer has. `test_a_slow_zoom_moves_smoothly_without_wobble`
+  fails now and then under a parallel run.
+- **Open (editing the edit, not approved yet):** per-shot camera overrides in
+  the GUI with a short clip around the shot; picture only.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, light appearance, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

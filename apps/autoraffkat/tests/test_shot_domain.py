@@ -144,3 +144,37 @@ def test_every_explicit_context_is_a_fallback():
                   ShotLanes('pair', 'A & B', (0, 1))]
     result = decide(grid, Globals(min_shot=1, wide_every=0))
     assert result.chosen[500] == 2
+
+
+def test_a_speaker_in_no_camera_goes_to_the_context_shot():
+    # pp 60: Nymanilla ei ollut yhtään kameraa, ja kuva jäi Wanckeen koko
+    # sen ajan kun Nyman puhui.
+    grid = shot_grid()
+    grid.shots = [ShotLanes('wide', 'Wide', (0,), context=True), ShotLanes('a1', 'A', (0,))]
+    grid.speakers[0].on[500:] = False
+    grid.speakers[1].on[500:] = True
+    want, _ = _want_array(grid, Globals())
+    assert set(want[:500]) == {1}
+    assert set(want[500:]) == {WIDE}
+
+
+def test_missing_camera_and_unnamed_microphone_are_said_out_loud():
+    from autoraffkat.analysis import coverage_notices
+    from autoraffkat.model import ROLE_MIC, ROLE_SHOT, TrackConfig
+
+    class Track:
+        def __init__(self, key, has_video):
+            self.key = self.name = key
+            self.has_video = has_video
+
+    tracks = [Track('cam', True), Track('mic a', False), Track('mic b', False),
+              Track('mic c', False)]
+    configs = {'cam': TrackConfig(role=ROLE_SHOT, covers=['A']),
+               'mic a': TrackConfig(role=ROLE_MIC, speaker='A'),
+               'mic b': TrackConfig(role=ROLE_MIC, speaker='B')}
+    notices = coverage_notices(tracks, configs)
+    assert len(notices) == 2
+    assert any('mic c' in n for n in notices)
+    assert any('B' in n and 'A' not in n for n in notices)
+    # Ennen kuin ketään on nimetty, ei luetella jokaista mikkiä.
+    assert coverage_notices(tracks, {}) == []
