@@ -306,7 +306,7 @@ requires-dist = [
 
 [[package]]
 name = "autoraffkat"
-version = "2026.12.5.1"
+version = "2026.12.5.2"
 source = { editable = "apps/autoraffkat" }
 dependencies = [
     { name = "fastapi" },

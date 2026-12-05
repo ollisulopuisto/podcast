@@ -7,6 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.05.2] - 2026-12-05
+
+### Security
+- Dependency upgrades: filelock, tornado, OpenTelemetry (8 dependency alerts, #325) and PyAV 18.1.1 (18.1.0 was yanked for memory corruption, #327).
+
 ## [2026.12.05.1] - 2026-12-05
 
 ### Added
