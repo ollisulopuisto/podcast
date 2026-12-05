@@ -121,7 +121,7 @@ def install_dependencies(model="whisper"):
         packages.extend([
             "faster-whisper==1.2.1",
             # faster-whisper 1.2.1 passes metadata_errors to av.open(); PyAV 19 removed it.
-            "av==18.1.0",
+            "av==18.1.1",
         ])
     else:
         packages.append("moondream==2.6.1")
