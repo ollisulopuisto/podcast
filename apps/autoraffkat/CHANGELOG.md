@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- Plainer wording in a few places: the rhythm hints, the vertical-movement hint, the speech-from-picture note, the unassigned-tracks note, and "Copied" without the exclamation mark.
+- Muutamaan tekstiin selkeämpi sanamuoto: rytmivihjeet, pystyliikkeen vihje, puhe kuvasta -huomautus, sijoittamattomien raitojen huomautus ja "Kopioitu" ilman huutomerkkiä.
+
 ## [2026.12.05.1] - 2026-12-05
 
 ### Added
