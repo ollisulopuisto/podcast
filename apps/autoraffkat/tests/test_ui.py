@@ -246,8 +246,8 @@ def test_exported_result_has_status_live_region_accessible_label_and_copy_button
     assert 'id="exported" class="exported hidden" role="status" aria-live="polite"' in html
     assert "'app.copy': 'Kopioi polku'" in i18n
     assert "'app.copy': 'Copy path'" in i18n
-    assert "'app.copied': 'Kopioitu!'" in i18n
-    assert "'app.copied': 'Copied!'" in i18n
+    assert "'app.copied': 'Kopioitu'" in i18n
+    assert "'app.copied': 'Copied'" in i18n
     assert "'app.copyFailed': 'Kopiointi epäonnistui'" in i18n
     assert "'app.copyFailed': 'Copy failed'" in i18n
     assert "field.setAttribute('aria-label', T('path.export'));" in app
