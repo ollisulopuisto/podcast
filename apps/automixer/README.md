@@ -190,6 +190,7 @@ as `episode automixer.wav`. Plain audio files work as before.
 - `tracks`: Positional arguments for audio files, or one `.nhsx` session (auto-detected if `--speech`/--music` not used).
 - `--speech`: Explicitly specify speech tracks.
 - `--music`: Explicitly specify music tracks.
+- A track named `... MASTERED.wav` (in a Hindenburg session or a kuulas `tracks.json` folder) is finished audio: stereo, mixed as it is with no chain, ducking or bed fitting; only the final loudness step and limiter touch the sum. Not accepted in a plain file list.
 - `--output`, `-o`: Output filename (default: `final_mix.wav`).
 - `--target-lufs`: Target loudness (default: `-16.0`).
 - `--ad-spot`: Ad spot time in seconds.

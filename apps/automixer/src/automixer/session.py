@@ -49,6 +49,11 @@ MUSIC_PLATEAU_OVER_SPEECH_DB = 7.0
 #: Musiikkiraidan tunnistavat nimet, samat kuin tiedostonimien arvauksessa.
 MUSIC_WORDS = ("MUSIC", "THEME", "TUNNARI", "MUSA", "MUSIIKKI", "TUNNUS", "JINGLE")
 
+#: Valmiin äänen raidan tunnistava nimen osa (kuulaksen vienti kirjoittaa
+#: «<nimi> MASTERED.wav»). Kolmas rooli puheen ja musiikin rinnalla: raita
+#: kulkee miksaukseen sellaisenaan, ks. ``stems_mix.mix``.
+MASTERED_WORDS = ("MASTERED",)
+
 
 @dataclass
 class Loaded:
@@ -59,6 +64,11 @@ class Loaded:
     duration: float = 0.0
 
 
+def _is_mastered(track) -> bool:
+    """Valmis ääni: nimessä sana ``MASTERED`` (isoilla tai pienillä)."""
+    return any(word in track.name.upper() for word in MASTERED_WORDS)
+
+
 def _is_music(track, session) -> bool:
     """Musiikkiraita: Hindenburgin oma lippu, nimi tai pelkät stereolähteet.
 
@@ -66,10 +76,15 @@ def _is_music(track, session) -> bool:
     ei aina ole lainkaan (pikis 2026-09-11), joten lippu yksin ei riitä.
     Mikki on monolähde; raita jonka jokainen lähde on stereo on musiikkia.
 
+    ``MASTERED`` voittaa kaiken tässä: valmis stem on yleensä stereo, mutta
+    se ei ole musiikkia eikä sitä soviteta mihinkään.
+
     Stereoarvaus on viimeinen keino: jos alue sanoo ``IsMusic="False"``,
     raita on puhetta vaikka mikki olisi tallennettu stereona (vst s13e03,
     Olli). Muuten se ohitti puheketjun ja sai musiikin tason.
     """
+    if _is_mastered(track):
+        return False
     flags = [(r.elem.get("IsMusic") or "").lower() for r in track.regions
              if r.elem is not None]
     if "true" in flags:
@@ -157,7 +172,8 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
         if not clips:
             continue
         music = _is_music(track, session)
-        out = np.zeros((n, 2 if music else 1), dtype=np.float32)
+        mastered = _is_mastered(track)
+        out = np.zeros((n, 2 if music or mastered else 1), dtype=np.float32)
         depth = np.zeros(n, dtype=np.float32)
         for clip in clips:
             try:
@@ -167,7 +183,11 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
                 continue
             env = envelope(len(audio) / rate, rate, clip.ramps, clip.fade_in,
                            clip.fade_out)[: len(audio)]
-            if music:
+            if mastered:
+                # Valmis ääni: oma taso, ei sovitusta eikä vaimennuskäyrää.
+                audio = audio if audio.shape[1] == 2 else np.repeat(audio[:, :1], 2, axis=1)
+                gain = 1.0
+            elif music:
                 audio = audio if audio.shape[1] == 2 else np.repeat(audio[:, :1], 2, axis=1)
                 audio = audio * np.float32(_music_scale(audio, env, rate, meter))
                 gain = 1.0
@@ -188,11 +208,11 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
             end = min(n, start + len(audio))
             out[start:end] += audio[: end - start] * (env[: end - start, None] * gain)
         target = workdir / f"{number:02d} {track.name}.wav"
-        sf.write(target, out if music else out[:, 0], rate, subtype="FLOAT")
+        sf.write(target, out if music or mastered else out[:, 0], rate, subtype="FLOAT")
         entry = {
             "name": track.name,
             "path": str(target),
-            "type": "music" if music else "speech",
+            "type": "mastered" if mastered else "music" if music else "speech",
         }
         if music:
             # Vaimennus tasanteesta, dB, 20 Hz:n välein (``Source.ducked``).

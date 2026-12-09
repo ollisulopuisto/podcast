@@ -125,13 +125,13 @@ The folder the owner is trying right now (`Pääeditio – musiikit MUSIC.wav`)
 happens to carry one.
 
 Yes: read the manifest instead of guessing. kuulas describes it as one entry
-per track with `id`, `name`, `kind` (`speech` | `speech-mix` | `music`),
+per track with `id`, `name`, `kind` (`speech` | `speech-mix` | `music` | `mastered`),
 `speaker`, `channels`, `gain_db`, `pan`, `audible`, `file`. Proposed handling:
 
 - **Where:** if the one positional argument is a folder containing
   `tracks.json`, or the argument is a `tracks.json` file, use it. No new
   flag needed; an explicit file list keeps today's name-based behaviour.
-- `kind` -> role. `music` is music, `speech` is speech. `speech-mix` is not a
+- `kind` -> role. `music` is music, `speech` is speech, `mastered` is finished audio: stereo, mixed as it is (no chain, no ducking, no bed fitting; only the final loudness step and the ceiling limiter touch the sum). In a session or a file name the word `MASTERED` does the same. `speech-mix` is not a
   role automixer has: need to know what it is (a pre-mixed speech bus? a
   stereo recording of two people?). Until answered, refuse it by name rather
   than pick one.

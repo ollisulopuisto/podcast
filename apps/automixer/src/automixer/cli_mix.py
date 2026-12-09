@@ -577,6 +577,9 @@ def detect_tracks(paths):
         name = os.path.basename(path).upper()
         is_music = any(kw in name for kw in music_keywords)
         track_type = "music" if is_music else "speech"
+        # Sama sana kuin ``session.MASTERED_WORDS`` (ei tuoda: käynnistys pidetään kevyenä).
+        if "MASTERED" in name:
+            track_type = "mastered"
         tracks.append(
             {"name": os.path.basename(path), "path": path, "type": track_type}
         )
@@ -944,6 +947,16 @@ def main():
 
     if not config_tracks:
         print("No tracks found or specified.")
+        sys.exit(1)
+
+    mastered = [t["name"] for t in config_tracks if t["type"] == "mastered"]
+    if mastered:
+        # Muistissa kootulla reitillä ei ole valmiin äänen roolia: ilman tätä
+        # raita putoaisi hiljaa pois molemmista väylistä.
+        print(
+            "A MASTERED track is mixed only from a kuulas folder or a Hindenburg "
+            f"session, not from a file list: {', '.join(mastered)}"
+        )
         sys.exit(1)
 
     # Log detected roles

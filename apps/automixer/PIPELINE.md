@@ -134,9 +134,18 @@ samples out.
    frequencies out of the music.
 4. **Sidechain ducking** off the summed speech.
 
+## 2b. Mastered tracks
+
+Finished audio (a stem whose name has `MASTERED`, or `"kind": "mastered"` in a
+kuulas `tracks.json`; stereo). It skips sections 1 and 2 entirely: no gate,
+restoration, levelling, ducking, carving or bed fitting. It enters the sum as it
+is and is never taken for music, even when stereo. It is in the sum, so section
+3 still measures it and limits it with everything else; the one shared
+normalisation gain applies to it too.
+
 ## 3. Master
 
-1. **Sum** speech and music.
+1. **Sum** speech, music and mastered tracks.
 2. **Normalise** to the target (default −16 LUFS).
 3. **True-peak ceiling** — *shared*. −1.5 dBTP with 4× oversampled detection,
    centred lookahead and a one-pole release, with a static `peak_guard` behind
