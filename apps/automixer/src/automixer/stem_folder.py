@@ -37,7 +37,7 @@ VERSION = 1
 #: Näytetaajuus, jolla miksaus toimii (``session.load``: ``rate=48000``).
 RATE = 48000
 
-KINDS = ("speech", "music")
+KINDS = ("speech", "music", "mastered")
 
 
 def manifest_path(path: str | Path) -> Path | None:
@@ -158,9 +158,9 @@ def load(path, _workdir=None, rate: int = RATE) -> Loaded:
                 f"{name}: the file has {info.channels} channels, "
                 f"the manifest says {entry['channels']}"
             )
-        if kind == "music" and info.channels != 2:
+        if kind in ("music", "mastered") and info.channels != 2:
             raise StemError(
-                f"{name}: a music stem must be stereo, the file has {info.channels} channel(s)"
+                f"{name}: a {kind} stem must be stereo, the file has {info.channels} channel(s)"
             )
         gain = entry.get("gain_db") or 0.0
         if gain:

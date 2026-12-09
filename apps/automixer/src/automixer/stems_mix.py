@@ -383,7 +383,8 @@ def mix(
         tick(5, "loaded the tracks")
         speech = [t for t in loaded.tracks if t["type"] == "speech"]
         music = [t for t in loaded.tracks if t["type"] == "music"]
-        if not speech and not music:
+        mastered = [t for t in loaded.tracks if t["type"] == "mastered"]
+        if not speech and not music and not mastered:
             raise stems.StemError("no audio tracks in the session")
         seconds = loaded.duration
 
@@ -557,6 +558,20 @@ def mix(
                 "bit_depth": 32,
             })
 
+        for t in mastered:
+            # Valmis ääni: kulkee summaan sellaisenaan omalla tasollaan. Ei
+            # puheketjua, ei sovitusta puheeseen, ei vaimennusta eikä
+            # keskikaistan leikkausta (``ducked``/``carve_db`` jätetään pois).
+            # Mukana ``programme``, joten loppumiksauksen mittaus ja katto
+            # näkevät sen summassa.
+            jobs.append({
+                "key": t["name"], "name": t["name"], "speaker": "",
+                "track": placed(t["path"], t["name"]),
+                "source": t["path"], "target": t["path"],
+                "speech": False, "programme": True, "stereo": True,
+                "bit_depth": 32,
+            })
+
         ducks = {}
         if mic_duck and grid is not None:
             duck = SimpleNamespace(**{
@@ -583,7 +598,7 @@ def mix(
         # puheen alla. Mitataan ketjun jälkeen, koska vain se pysyy
         # masteroinnin läpi — molemmat nostetaan samalla.
         speech_jobs = jobs[: len(speech)]
-        music_jobs = jobs[len(speech):]
+        music_jobs = jobs[len(speech):len(speech) + len(music)]
         if speech_jobs and music_jobs:
             gate = stems.anyone_speaking(grid, 0.0)
             spoken_level, _ = _loudness(speech_jobs, gate)
@@ -626,7 +641,10 @@ def mix(
         ] + [
             stems.Source(job["target"], [(0.0, seconds, 0.0)], stereo=True,
                          ducked=ducked_by.get(job["key"]), carve_db=CARVE_DB)
-            for job in jobs[len(speech):]
+            for job in jobs[len(speech):len(speech) + len(music)]
+        ] + [
+            stems.Source(job["target"], [(0.0, seconds, 0.0)], stereo=True)
+            for job in jobs[len(speech) + len(music):]
         ]
         tick(92, "writing the mix")
         _log("writing the mix")

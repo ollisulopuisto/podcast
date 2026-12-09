@@ -82,6 +82,31 @@ def test_music_is_found_and_its_level_is_matched_to_speech(tmp_path):
     assert abs(lufs - session.MUSIC_LUFS) < 0.5
 
 
+def test_a_mastered_track_is_its_own_role_and_keeps_its_level(tmp_path):
+    """«MASTERED» nimessä: valmis ääni. Stereo ei tee siitä musiikkia, eikä
+    sen tasoa soviteta puheeseen tai häivytetä (ei ``ducked``-käyrää)."""
+    sf.write(tmp_path / "klipit.wav", _tone(10, 300, 0.2, channels=2), RATE)
+    path = tmp_path / "klippi.nhsx"
+    path.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<Session Samplerate="48000">
+  <AudioPool Path="" Location="{tmp_path}">
+    <File Id="1" Name="klipit.wav" Channels="2"/>
+  </AudioPool>
+  <Tracks>
+    <Track Name="klipit mastered">
+      <Region Ref="1" Start="01.000" Length="08.000" Offset="00.000"/>
+    </Track>
+  </Tracks>
+</Session>""", encoding="utf-8")
+    loaded = session.load(path, tmp_path / "work")
+    assert [(t["name"], t["type"]) for t in loaded.tracks] == [("klipit mastered", "mastered")]
+    assert "ducked" not in loaded.tracks[0]
+    audio, _ = sf.read(loaded.tracks[0]["path"])
+    assert audio.ndim == 2
+    body = audio[int(2 * RATE):int(8 * RATE)]
+    assert abs(_rms_db(body) - _rms_db(_tone(1, 300, 0.2, channels=2))) < 0.1
+
+
 def test_the_cli_mixes_a_session_to_the_target(tmp_path, monkeypatch):
     """`automixer jakso.nhsx`: istunto stemeinä levyllä (``stems_mix``),
     tulos istunnon viereen tavoitetasolla, työhakemisto siivottuna."""

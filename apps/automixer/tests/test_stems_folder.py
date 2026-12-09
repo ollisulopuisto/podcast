@@ -271,6 +271,50 @@ def test_a_mono_music_stem_is_refused_not_guessed(tmp_path):
     assert "musiikit" in str(caught.value) and "stereo" in str(caught.value)
 
 
+def _with_mastered(folder, channels=2, name="Pääeditio – klipit MASTERED.wav"):
+    """Valmiiksi masteroitu raita luetteloon kuten kuulas sen vie."""
+    rng = np.random.default_rng(11)
+    n = int(40.0 * RATE)
+    # Mitattu −16 LUFS (tavoite), jotta loppumiksauksen yhteinen nosto jää ~0 dB:ksi.
+    audio = rng.normal(0, 0.05, (n, channels)).astype(np.float32)
+    audio *= np.float32(10 ** ((-16.0 - pyln.Meter(RATE).integrated_loudness(audio)) / 20))
+    sf.write(folder / name, audio if channels == 2 else audio[:, 0], RATE, subtype="PCM_24")
+    _edit(folder, lambda d: d["tracks"].append({
+        "id": "tk", "name": "klipit", "kind": "mastered", "speaker": "",
+        "channels": channels, "file": name, "audible": True, "gain_db": 0.0, "pan": 0.0,
+    }))
+    return audio
+
+
+def test_a_mastered_stem_is_its_own_role_and_must_be_stereo(tmp_path):
+    from automixer import stem_folder
+
+    folder = _folder(tmp_path)
+    _with_mastered(folder)
+    loaded = stem_folder.load(folder)
+    assert [t["type"] for t in loaded.tracks if t["name"] == "klipit"] == ["mastered"]
+
+    mono = _folder(tmp_path / "mono-case") if (tmp_path / "mono-case").mkdir() is None else None
+    _with_mastered(mono, channels=1)
+    with pytest.raises(stems.StemError) as caught:
+        stem_folder.load(mono)
+    assert "klipit" in str(caught.value) and "stereo" in str(caught.value)
+
+
+def test_a_mastered_stem_alone_passes_through_the_mix_unchanged(tmp_path):
+    """Ei porttia, ei puhdistusta, ei tasausta: summa on stemi itse
+    (korkeintaan yksi yhteinen vahvistus, jota loppumiksaus saa tehdä)."""
+    folder = _folder(tmp_path, speakers=0, bed=False)
+    source = _with_mastered(folder)
+    out = tmp_path / "out.wav"
+    mixed = _mix(folder, out)
+    n = min(len(mixed), len(source))
+    ratio = np.linalg.lstsq(source[:n, :1], mixed[:n, :1], rcond=None)[0][0, 0]
+    residual = mixed[:n] - ratio * source[:n]
+    assert np.abs(residual).max() < 1e-3, "the stem was changed by something other than one shared gain"
+    assert abs(20 * np.log10(ratio)) < 0.3, "a stem already at the target gets no lift"
+
+
 def test_a_manifest_that_is_not_json_is_refused(tmp_path):
     folder = _folder(tmp_path)
     (folder / "tracks.json").write_text("{ ei json", encoding="utf-8")
@@ -442,3 +486,12 @@ def test_sigterm_cancels_the_mix_and_removes_the_work_folder(tmp_path):
     assert status != 0
     assert not list(out_dir.glob("automixer-*"))
     assert not out.exists()
+
+
+def test_a_mastered_file_in_a_file_list_is_refused_not_dropped(monkeypatch, capsys, tmp_path):
+    """Muistireitillä ei ole valmiin äänen roolia; raita ei saa hävitä hiljaa."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["automixer", "a.wav", "klipit MASTERED.wav"])
+    with pytest.raises(SystemExit):
+        cli_mix.main()
+    assert "klipit MASTERED.wav" in capsys.readouterr().out
