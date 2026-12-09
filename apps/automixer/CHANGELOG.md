@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.10.1] - 2026-12-10
+
 ### Added
 - **A third track role, "mastered", for finished audio** (a clip show cut from already mastered files). A stem named `... MASTERED.wav` in a Hindenburg session, or `"kind": "mastered"` in a kuulas `tracks.json`, goes into the mix as it is: no gate, restoration, per-speaker levelling, ducking, carve or bed fitting, and it is never taken for music even when stereo. It stays in the sum, so the final loudness step and the ceiling limiter still see it: one shared gain moves the whole mix to the target, and a mastered stem is not exempt from that. A mastered stem must be stereo. In a file list (`automixer a.wav b MASTERED.wav`) it is refused, since that route has no such role. Tested with a synthetic stem; not tried on a real clip show.
 
