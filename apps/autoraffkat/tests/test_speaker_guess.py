@@ -32,6 +32,8 @@ def test_the_speaker_is_the_first_word_that_is_not_the_recorders(track, speaker)
     assert speaker_from_name(track) == speaker
 
 
-def test_the_dark_theme_says_so_to_the_browser():
+def test_the_themes_say_so_to_the_browser():
     # Ilman tätä WebKit piirsi valkoisen vierityspalkin tummaan tarkastimeen.
-    assert "color-scheme: dark;" in (STATIC / "style.css").read_text(encoding="utf-8")
+    # Nyt teemoja on kaksi ja ne seuraavat järjestelmää (Selkeä): selain saa
+    # kertoa molemmat, jotta lomakekentät ja vierityspalkit seuraavat mukana.
+    assert "color-scheme: light dark;" in (STATIC / "style.css").read_text(encoding="utf-8")

@@ -435,8 +435,23 @@ control audit:
 - **Open, step 2:** play a short clip of the shot with sound (time the clip
   render from the video disk first). **Step 3:** drag cut edges, split a shot.
   Picture only; no removing time or audio edits.
+- **Done (2026.12.12.1), Selkeä design system:** colours, radii, shadows, type
+  sizes and weights come from Selkeä's `tokens.css` (copied as
+  `server/static/selkea.css`), light and dark follow the system
+  (`theme.js`), the accent follows the system accent (`AccentColor`, teal as the
+  fallback), headings are sentence case. The old names (`--bg`, `--panel`,
+  `--muted` …) are aliases in one block of `style.css`; `tests/test_selkea.py`
+  holds the shared checks (tokens only, scales, contrast in both themes).
+  Checked in headless Chrome in both themes; **not** checked in the packaged
+  app (does the WKWebView follow the system appearance and `AccentColor`?).
+- **Open, Selkeä:** the contrast test does not yet run over the eight Mac accent
+  colours; the shared checks for hard-coded text, commands and menus are not
+  added; the aliases stay until their rules use the semantic names; spacing,
+  control heights and the compact density tokens are not adopted; speaker and
+  camera colours borrow Selkeä's track and bus palettes (the owner may want their
+  own).
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
-  the start screen, insert markers on the timeline, light appearance, hiding the
+  the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in
   the packaged app. Finnish translation of this section.
 

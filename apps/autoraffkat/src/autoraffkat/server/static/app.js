@@ -2807,7 +2807,7 @@ function drawBar() {
 
   preview.speakers.forEach((sp, row) => {
     const y = 4 + row * (rowHeight + gap);
-    ctx.fillStyle = '#191c22';
+    ctx.fillStyle = css('--surface-lane');
     ctx.fillRect(0, y, width, rowHeight);
     ctx.fillStyle = colorFor(sp.index);
     for (let i = 0; i < columns; i++) {
@@ -2819,7 +2819,7 @@ function drawBar() {
 
   const y = 4 + preview.speakers.length * (rowHeight + gap);
   pictureRow = { top: y, bottom: y + rowHeight };
-  ctx.fillStyle = '#191c22';
+  ctx.fillStyle = css('--surface-lane');
   ctx.fillRect(0, y, width, rowHeight);
   for (let i = 0; i < columns; i++) {
     const value = preview.chosen[i];
@@ -2827,14 +2827,16 @@ function drawBar() {
     ctx.fillRect(i * step, y, Math.max(step, 1), rowHeight);
   }
   // Leikkausrajat ohuina viivoina, jotta tiheys näkyy myös silmällä.
-  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  ctx.fillStyle = css('--surface-app');
+  ctx.globalAlpha = 0.55;
   for (let i = 1; i < columns; i++) {
     if (preview.chosen[i] !== preview.chosen[i - 1]) ctx.fillRect(i * step, y, 1, rowHeight);
   }
+  ctx.globalAlpha = 1;
 
   let lowerY = y + rowHeight + gap;
   if (hasSilence) {
-    ctx.fillStyle = '#191c22';
+    ctx.fillStyle = css('--surface-lane');
     ctx.fillRect(0, lowerY, width, rowHeight);
     const viewStart = preview.view_start;
     const viewEnd = preview.view_end;
@@ -2843,13 +2845,15 @@ function drawBar() {
       const left = Math.max(0, (span.start - viewStart) / viewDuration * width);
       const right = Math.min(width, (span.end - viewStart) / viewDuration * width);
       const fadePx = span.fade / viewDuration * width;
-      ctx.fillStyle = 'rgba(244, 174, 66, .25)';
+      ctx.fillStyle = css('--warn');
+      ctx.globalAlpha = 0.25;
       ctx.fillRect(left, lowerY, Math.min(fadePx, right - left), rowHeight);
       ctx.fillRect(Math.max(left, right - fadePx), lowerY,
         Math.min(fadePx, right - left), rowHeight);
-      ctx.fillStyle = 'rgba(244, 174, 66, .82)';
+      ctx.globalAlpha = 0.82;
       ctx.fillRect(left + Math.min(fadePx, right - left), lowerY,
         Math.max(0, right - left - 2 * fadePx), rowHeight);
+      ctx.globalAlpha = 1;
     });
     lowerY += rowHeight + gap;
   }
@@ -2857,7 +2861,7 @@ function drawBar() {
   /* Paketin kortit ja pohjat omana rivinään, samassa aikapohjassa kuin
      hiljaisuusjaksot: esikatselu näyttää sijoittelun ennen vientiä. */
   if (hasPackage) {
-    ctx.fillStyle = '#191c22';
+    ctx.fillStyle = css('--surface-lane');
     ctx.fillRect(0, lowerY, width, rowHeight);
     const viewStart = preview.view_start;
     const viewEnd = preview.view_end;
@@ -2865,9 +2869,11 @@ function drawBar() {
     preview.package.forEach((span) => {
       const left = Math.max(0, (span.start - viewStart) / viewDuration * width);
       const right = Math.min(width, (span.end - viewStart) / viewDuration * width);
-      ctx.fillStyle = span.kind.startsWith('bed')
-        ? 'rgba(88, 166, 255, .55)' : 'rgba(163, 113, 247, .75)';
+      const bed = span.kind.startsWith('bed');
+      ctx.fillStyle = css(bed ? '--control-gain' : '--control-pan');
+      ctx.globalAlpha = bed ? 0.55 : 0.75;
       ctx.fillRect(left, lowerY, Math.max(1, right - left), rowHeight);
+      ctx.globalAlpha = 1;
     });
     lowerY += rowHeight + gap;
   }
@@ -2877,7 +2883,7 @@ function drawBar() {
      alla, koska ne tulevat sen päälle omalle lanelleen. */
   if (!hasShots) { cacheBar(canvas, preview); return; }
   const shotY = lowerY;
-  ctx.fillStyle = '#191c22';
+  ctx.fillStyle = css('--surface-lane');
   ctx.fillRect(0, shotY, width, shotHeight);
   ctx.globalAlpha = state.globals.reactions ? 1 : 0.35;
   for (let i = 0; i < columns; i++) {
@@ -2975,7 +2981,7 @@ function renderLegend() {
   }
   if (state.audio && state.audio.silence_pass) {
     const silence = latest.preview.silence || [];
-    entries.push(['#f4ae42', silence.length
+    entries.push([css('--warn'), silence.length
       ? T('legend.silence', { n: silence.length, db: state.audio.silence_db })
       : T('legend.silenceNone')]);
   }
@@ -5027,6 +5033,8 @@ $('reload').addEventListener('click', async () => {
   if (state.progress && state.progress.ready) setBusy(button, false);
 });
 window.addEventListener('resize', () => { drawBar(); renderRuler(); });
+/* Canvas ei seuraa CSS:ää: kun järjestelmän ulkoasu vaihtuu (theme.js), palkki piirretään uusilla väreillä. */
+document.addEventListener('selkea-theme', () => { if (latest) drawBar(); });
 window.addEventListener('keydown', (e) => onShortcutKey(e));
 $('history-undo').addEventListener('click', () => moveHistory('undo'));
 $('history-redo').addEventListener('click', () => moveHistory('redo'));

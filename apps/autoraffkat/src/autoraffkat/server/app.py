@@ -2213,6 +2213,8 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             "shortcuts.js",
             "i18n.js",
             "style.css",
+            "selkea.css",
+            "theme.js",
             "favicon.ico",
             "favicon.png",
             "favicon.svg",
@@ -3317,7 +3319,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
     def _versioned(name: str) -> str:
         html = (STATIC_DIR / name).read_text(encoding="utf-8")
         for asset in ("trailer.js", "native_menu.js", "shortcuts.js", "i18n.js", "style.css",
-                      "favicon.png", "favicon.svg", "favicon.ico"):
+                      "selkea.css", "theme.js", "favicon.png", "favicon.svg", "favicon.ico"):
             static_file = STATIC_DIR / asset
             if static_file.exists():
                 stamp = int(static_file.stat().st_mtime)

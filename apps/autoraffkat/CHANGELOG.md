@@ -7,6 +7,14 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.12.1] - 2026-12-12
+
+### Changed
+- The window now has a light and a dark appearance and follows the system. The accent colour follows the system accent colour (teal if the system has none).
+- Colours, corner radii, shadows and type sizes follow the Selkeä design system: fewer sizes, softer corners that agree with each other, sentence-case headings, and a dialog shadow with a fine edge.
+- Ikkunalla on nyt vaalea ja tumma ulkoasu, ja se seuraa järjestelmää. Korostusväri seuraa järjestelmän korostusväriä (turkoosi, jos järjestelmällä ei ole sellaista).
+- Värit, kulmien pyöristykset, varjot ja kirjasinkoot noudattavat Selkeä-suunnittelujärjestelmää: vähemmän kokoja, keskenään samanlaiset pehmeät kulmat, otsikot lauseen alkukirjaimella ja dialogin varjossa hieno reuna.
+
 ### Changed
 - Plainer wording in a few places: the rhythm hints, the vertical-movement hint, the speech-from-picture note, the unassigned-tracks note, and "Copied" without the exclamation mark.
 - Muutamaan tekstiin selkeämpi sanamuoto: rytmivihjeet, pystyliikkeen vihje, puhe kuvasta -huomautus, sijoittamattomien raitojen huomautus ja "Kopioitu" ilman huutomerkkiä.
