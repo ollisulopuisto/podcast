@@ -1,23 +1,39 @@
+/* Värit ja mitat tulevat Selkeältä (selkea.css, kopio sellaisenaan). Vanhat
+   nimet ovat tässä yhdessä lohkossa aliaksina eikä niillä ole omaa arvoa;
+   uudet säännöt käyttävät semanttisia nimiä, ja aliakset poistuvat kun
+   niiden säännöt on kirjoitettu uusiksi. Testi (test_selkea.py) vahtii sitä. */
+/* selkea-aliases:start */
 :root {
-  color-scheme: dark;
-  --bg: #16181c;
-  --panel: #1e2127;
-  --line: #2c313a;
-  --text: #e6e8ec;
-  --muted: #8b93a1;
-  --accent: #6ea8fe;
-  --warn: #f0a35e;
-  --error: #f0736a;
-  --wide: #6b7280;
-  --sp0: #4ea3ff;
-  --sp1: #f2a03d;
-  --sp2: #59c98a;
-  --sp3: #c78bf0;
-  --sp4: #f06a9b;
-  /* Ryhmäkuvat: erottuvat puhujista, koska kuva ei ole kenenkään yksin. */
-  --grp0: #2fb7c4;
-  --grp1: #d9c35a;
-  --grp2: #b0b8ff;
+  color-scheme: light dark;
+  --bg: var(--surface-app);
+  --panel: var(--surface-panel);
+  --line: var(--border);
+  --muted: var(--text-secondary);
+  --error: var(--danger);
+  /* Sisältövärit: puhujat, kamerat ja ryhmäkuvat ovat sovelluksen oma
+     ryhmänsä, joka käyttää Selkeän sisältöpaletteja (vaalea ja tumma). */
+  --wide: var(--text-tertiary);
+  --sp0: var(--track-0-wave);
+  --sp1: var(--track-1-wave);
+  --sp2: var(--track-2-wave);
+  --sp3: var(--track-3-wave);
+  --sp4: var(--track-4-wave);
+  --grp0: var(--bus-1-spine);
+  --grp1: var(--bus-2-spine);
+  --grp2: var(--bus-3-spine);
+}
+/* selkea-aliases:end */
+
+/* Aksentti on järjestelmän oma (Selkeä, Decisions 2026-12-12); teal selkea.css:ssä
+   on varaväri jos moottori ei tunne AccentColoria. */
+@supports (color: AccentColor) {
+  :root, [data-theme] {
+    --accent: AccentColor;
+    --accent-text: AccentColor;
+    --text-on-accent: AccentColorText;
+    --accent-subtle: color-mix(in srgb, AccentColor 22%, transparent);
+    --focus-ring: AccentColor;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -65,10 +81,8 @@ body.native-menus .header-utilities { display: none; }
 .titles h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 h1 { font-size: 17px; margin: 0; font-weight: 600; }
-h2 { font-size: 12px; margin: 0 0 12px; text-transform: uppercase;
-     letter-spacing: .08em; color: var(--muted); font-weight: 600; }
-h3 { font-size: 12px; margin: 20px 0 10px; text-transform: uppercase;
-     letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+h2 { font-size: 12px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 12px; margin: 20px 0 10px; color: var(--muted); font-weight: 600; }
 p { margin: 0; }
 
 .muted { color: var(--muted); }
@@ -88,7 +102,7 @@ p { margin: 0; }
 .export-dest { display: inline-flex; align-items: center; gap: 4px; }
 .export-dest button { min-height: 36px; white-space: nowrap; }
 .export-dest button[aria-checked="true"] { font-weight: 600; border-color: var(--accent, currentColor); }
-.export-dest-hint { flex-basis: 100%; font-size: 0.85em; color: var(--muted, #888); }
+.export-dest-hint { flex-basis: 100%; font-size: 12px; color: var(--muted); }
 .render-controls { display: inline-flex; align-items: center; gap: 8px; }
 
 /* Historiahaara näyttää samalta kuin muu työkalurivi, myös macOS:n omalla
@@ -101,7 +115,7 @@ p { margin: 0; }
   min-width: 7rem;
   padding: 6px 28px 6px 10px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 6px;
   color: var(--text);
   background-color: var(--panel);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b93a1' d='m2 4 4 4 4-4z'/%3E%3C/svg%3E");
@@ -113,7 +127,7 @@ p { margin: 0; }
 
 button {
   font: inherit;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid var(--line);
   padding: 7px 13px;
   min-height: 36px;
@@ -121,9 +135,9 @@ button {
   color: var(--text);
   cursor: pointer;
 }
-button:hover { border-color: #3d4450; }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #0d1420;
+button:hover { border-color: var(--border-strong); }
+button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent);
                  font-weight: 600; }
 button.primary:hover { filter: brightness(1.08); }
 button.ghost { background: transparent; }
@@ -162,13 +176,13 @@ button.busy::before {
   width: 100%;
   height: 6px;
   margin: 10px 0 6px;
-  border-radius: 3px;
+  border-radius: 4px;
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   overflow: hidden;
 }
 .progress-fill {
   height: 100%;
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--accent);
   transition: width .4s ease;
 }
@@ -187,15 +201,15 @@ button.busy::before {
 }
 
 .banner {
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 10px 14px;
   margin-bottom: 14px;
-  background: #3a2a22;
-  border: 1px solid #5c4130;
-  color: var(--warn);
+  background: var(--warn-subtle);
+  border: 1px solid var(--warn);
+  color: var(--warn-text);
   white-space: pre-line;
 }
-.banner.error { background: #3a2224; border-color: #5c3033; color: var(--error); }
+.banner.error { background: var(--danger-subtle); border-color: var(--danger); color: var(--danger-text); }
 
 /* Viennin tulosrivi. Tiedostonimi on oma kenttänsä eikä osa lausetta:
    polun seuraava käyttäjä on aina jokin toinen ohjelma, ja lauseen keskeltä
@@ -205,7 +219,7 @@ button.busy::before {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 8px 12px;
   margin-bottom: 14px;
   background: var(--panel);
@@ -215,7 +229,7 @@ button.busy::before {
 .exported input {
   flex: 1 1 260px;
   min-width: 0;
-  font: 12.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line);
@@ -267,12 +281,12 @@ main {
 .coverage-track, .coverage-audio {
   display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1.3fr);
   align-items: center; gap: 14px; padding: 9px;
-  border: 1px solid var(--line); border-radius: 8px;
+  border: 1px solid var(--line); border-radius: 6px;
 }
 .coverage-track .card, .coverage-audio .card { cursor: default; }
 .coverage-track .card:active, .coverage-audio .card:active { cursor: default; }
 .coverage-track .shot-coverage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.coverage-title { flex-basis: 100%; margin: 0; font-size: 11px; color: var(--muted); }
+.coverage-title { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
 .coverage-person, .coverage-context {
   display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
   cursor: pointer;
@@ -297,7 +311,7 @@ main {
 
 .patch-head { align-items: end; }
 .col-head {
-  font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  font-size: 12px;
   color: var(--muted); font-weight: 600; padding: 0 9px 2px;
 }
 .patch-head .col-head:last-child { text-align: right; }
@@ -310,13 +324,13 @@ main {
   min-height: 66px;
   padding: 7px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: background-color .12s ease, border-color .12s ease;
 }
 .cell.empty { border: 1px dashed var(--line); }
 .cell .placeholder {
   text-align: center; color: var(--muted);
-  font-size: 11.5px; letter-spacing: .04em;
+  font-size: 12px;
 }
 
 /* Puhujan väri on koko paikan sävy. Ulkoreunan palkit sulkevat parin väliinsä
@@ -357,12 +371,12 @@ main {
 }
 .strip .speaker {
   position: relative; z-index: 1;
-  text-align: center; font-size: 12.5px; padding: 5px 6px;
+  text-align: center; font-size: 13px; padding: 5px 6px;
 }
 .strip-label {
   position: relative; z-index: 1;
-  background: var(--panel); padding: 2px 7px; border-radius: 5px;
-  font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  background: var(--panel); padding: 2px 7px; border-radius: 4px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -373,12 +387,12 @@ main {
   display: flex; flex-direction: column; gap: 6px;
   padding: 7px 9px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #191c22;
+  border-radius: 6px;
+  background: var(--surface-lane);
   cursor: grab;
 }
 .card:active { cursor: grabbing; }
-.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .card.is-picked { border-color: var(--accent);
                   box-shadow: 0 0 0 1px var(--accent); }
 .card.is-dragging { opacity: .4; }
@@ -386,7 +400,7 @@ main {
 .card-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .card .thumb {
   width: 84px; aspect-ratio: 16 / 9; flex: none;
-  object-fit: cover; border-radius: 4px; background: #101216;
+  object-fit: cover; border-radius: 4px; background: var(--surface-sunken);
 }
 .card .thumb-missing { visibility: hidden; }
 .card .glyph {
@@ -398,9 +412,9 @@ main {
 .card .meta { min-width: 0; }
 .card .name { font-weight: 500; font-size: 13px;
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .tags { font-size: 11px; color: var(--muted); margin-top: 2px;
+.card .tags { font-size: 12px; color: var(--muted); margin-top: 2px;
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card .warn { color: var(--warn); font-size: 11.5px; }
+.card .warn { color: var(--warn); font-size: 12px; }
 
 /* Mikin säätimet kortin sisällä. Kapeampi kuin paneelissa, koska sarake on
    puolet entisestä leveydestä. */
@@ -410,7 +424,7 @@ main {
    värit ja kortin valinnat luetaan samalla silmäyksellä. */
 .card .covers { display: flex; flex-wrap: wrap; gap: 5px; }
 .card .chip {
-  font: inherit; font-size: 11.5px;
+  font: inherit; font-size: 12px;
   padding: 2px 9px; border-radius: 999px;
   border: 1px solid var(--line); background: transparent; color: var(--muted);
   cursor: pointer;
@@ -420,12 +434,12 @@ main {
   border-color: var(--tint);
   background: color-mix(in srgb, var(--tint) 22%, transparent);
 }
-.card .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card .chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .card .seats { display: flex; flex-direction: column; gap: 4px; }
 .card .seat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .card .knob { flex: 1 1 auto; gap: 7px; }
-.card .knob label { min-width: 58px; font-size: 11px; }
-.card .knob output { min-width: 44px; font-size: 11px; }
+.card .knob label { min-width: 58px; font-size: 12px; }
+.card .knob output { min-width: 44px; font-size: 12px; }
 
 /* Uuden puhujan rivi. Himmeä kunnes siihen ollaan pudottamassa. */
 .slot-new .cell { min-height: 44px; opacity: .55; }
@@ -436,13 +450,13 @@ main {
 .tray-head { display: flex; align-items: baseline; justify-content: space-between;
              gap: 12px; margin-bottom: 6px; }
 .tray-head h3.group {
-  font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  font-size: 12px;
   color: var(--muted); margin: 0; font-weight: 600;
 }
 .tray-box {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   min-height: 56px; padding: 8px;
-  border: 1px dashed var(--line); border-radius: 8px;
+  border: 1px dashed var(--line); border-radius: 6px;
 }
 .tray-box.empty { justify-content: center; }
 .tray-box .card { flex: 1 1 240px; max-width: 340px; }
@@ -462,9 +476,9 @@ main {
   .slot.is-tinted .cell-audio { border-right: 0; border-left: 3px solid var(--tint); }
 }
 
-select, input[type="text"] {
+select, input[type="text"], input[type="number"] {
   font: inherit;
-  background: #14161a;
+  background: var(--surface-sunken);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -495,8 +509,8 @@ input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 90px; }
 .preview-head h2 { margin: 0; }
 
 #bar { width: 100%; height: 120px; display: block; border-radius: 6px;
-       background: #101216; cursor: crosshair; }
-.ruler { position: relative; height: 16px; margin-top: 4px; font-size: 11px;
+       background: var(--surface-sunken); cursor: crosshair; }
+.ruler { position: relative; height: 16px; margin-top: 4px; font-size: 12px;
          color: var(--muted); }
 .ruler span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12px; }
@@ -506,13 +520,12 @@ input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 90px; }
 /* ------------------------------------------------------------ leikkauslista */
 
 .table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--line);
-              border-radius: 8px; }
+              border-radius: 6px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line);
          font-size: 13px; }
-th { position: sticky; top: 0; background: #191c22; color: var(--muted);
-     font-weight: 600; font-size: 11px; text-transform: uppercase;
-     letter-spacing: .06em; }
+th { position: sticky; top: 0; background: var(--surface-lane); color: var(--muted);
+     font-weight: 600; font-size: 12px; }
 tbody tr:last-child td { border-bottom: 0; }
 td .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px;
              margin-right: 7px; }
@@ -528,12 +541,12 @@ td .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px;
 #audio-panel button { margin-top: .5rem; }
 
 /* Toissijainen painike säädinryhmän lopussa. */
-button.small { font-size: .85em; padding: 4px 9px; margin-top: .6rem; opacity: .8; }
+button.small { font-size: 12px; padding: 4px 9px; margin-top: .6rem; opacity: .8; }
 button.small:hover { opacity: 1; }
 
 /* Kielivalitsin: kaksi pientä nappia, valittu himmeänä. */
 .langs { display: inline-flex; gap: 4px; }
-.langs .lang { font-size: 11px; padding: 4px 8px; letter-spacing: .04em; }
+.langs .lang { font-size: 12px; padding: 4px 8px; }
 .langs .lang:disabled { opacity: .45; }
 
 /* Käsittelypainike kertoo tilansa. Valmis on hillitty eikä kutsu painamaan;
@@ -573,7 +586,7 @@ button.small:hover { opacity: 1; }
   .mix-run button { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
 }
 .mix-run button.done { opacity: .75; cursor: default; }
-.mix-run button.done::before { content: "✓ "; color: var(--ok, #4c9); }
+.mix-run button.done::before { content: "✓ "; color: var(--ok-text); }
 .mix-run button.warn { border-color: var(--warn); color: var(--warn); }
 
 /* --- Ääni-paneelin avautuvat rivit ---------------------------------------
@@ -616,20 +629,20 @@ button.small:hover { opacity: 1; }
   text-align: left;
   cursor: pointer;
 }
-.arow-open:hover { background: rgba(255, 255, 255, .045); }
-.arow-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.arow-open:hover { background: var(--surface-hover); }
+.arow-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
 .arow-toggle {
   margin: 0 4px 0 0;
   width: 15px; height: 15px;
   cursor: pointer;
 }
-.arow-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.arow-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
 .arow-name { min-width: 0; }
 .arow-name b { display: block; font-size: 13px; font-weight: 500; }
 .arow-name small {
-  display: block; color: var(--muted); font-size: 11.5px; line-height: 1.45;
+  display: block; color: var(--muted); font-size: 12px; line-height: 1.45;
 }
 
 .arow-value {
@@ -638,7 +651,7 @@ button.small:hover { opacity: 1; }
 }
 
 .arow-chev {
-  width: 14px; text-align: center; color: var(--muted); font-size: 10px;
+  width: 14px; text-align: center; color: var(--muted); font-size: 12px;
   transition: transform .15s ease;
 }
 .arow.open .arow-chev { transform: rotate(90deg); }
@@ -646,7 +659,7 @@ button.small:hover { opacity: 1; }
 /* Poikkeama näkyy aina tasoa ylempänä — sama periaate kuin
    `project.name_tag`illa vientitiedoston nimessä. */
 .arow-dev {
-  display: none; margin-top: 3px; font-size: 11px; color: var(--warn);
+  display: none; margin-top: 3px; font-size: 12px; color: var(--warn);
 }
 .arow.deviates .arow-dev { display: block; }
 
@@ -658,10 +671,10 @@ button.small:hover { opacity: 1; }
 .why {
   margin: 2px 0 0; padding-left: 10px;
   border-left: 1px solid var(--line);
-  font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  font-size: 12px; line-height: 1.5; color: var(--muted);
 }
 
-button.ghost.small { font-size: 11.5px; padding: 4px 10px; margin-bottom: 10px; }
+button.ghost.small { font-size: 12px; padding: 4px 10px; margin-bottom: 10px; }
 button.ghost.small[disabled] { opacity: .35; cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -670,18 +683,18 @@ button.ghost.small[disabled] { opacity: .35; cursor: default; }
 
 /* Selitteen reaktiomerkki: matala palkki kuten palkissakin, ei täysi
    neliö — muuten se lupaisi yhtä painavaa kerrosta kuin puhujat. */
-.legend i.thin { height: 5px; align-self: center; background: #8b93a1; }
+.legend i.thin { height: 5px; align-self: center; background: var(--text-secondary); }
 
 /* Reaktiorivit leikkauslistassa: sisennettyinä ja himmeämpinä, koska ne
    eivät ole leikkauksia vaan päällyksiä omalla lanellaan. Numerosarake on
    tyhjä samasta syystä — numerointi on leikkausten juokseva järjestys. */
-tr.reaction td { color: var(--muted); font-size: 12.5px; }
+tr.reaction td { color: var(--muted); font-size: 13px; }
 tr.reaction td:nth-child(2) { padding-left: 22px; }
 .swatch.thin { height: 4px; align-self: center; }
 
 /* Zoomausvihje viivaimen oikeaan reunaan. Absoluuttinen kuten muutkin
    viivaimen merkinnät, mutta oikeaan reunaan kiinnitettynä. */
-.preview-head .zoomed { color: var(--accent); font-size: 12px; margin-left: auto;
+.preview-head .zoomed { color: var(--accent-text); font-size: 12px; margin-left: auto;
                         margin-right: 12px; }
 #bar { cursor: ew-resize; touch-action: none; }
 
@@ -706,9 +719,9 @@ dialog.sheet {
   border-radius: 10px;
   background: var(--panel);
   color: var(--text);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+  box-shadow: var(--shadow-dialog);
 }
-dialog.sheet::backdrop { background: rgba(8, 9, 11, .62); }
+dialog.sheet::backdrop { background: var(--surface-scrim); }
 .sheet-head {
   position: sticky;
   top: 0;
@@ -723,7 +736,7 @@ dialog.sheet::backdrop { background: rgba(8, 9, 11, .62); }
 .sheet-head h2 { margin: 0; }
 .sheet-close { font-size: 12px; padding: 4px 9px; }
 .sheet-close kbd { margin-left: 0; }
-.sheet-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sheet-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sheet-body { padding: 4px 16px 16px; }
 .sheet-group h3 { margin: 16px 0 6px; }
 .sheet-group dl { margin: 0; }
@@ -757,7 +770,7 @@ dialog.sheet::backdrop { background: rgba(8, 9, 11, .62); }
   background: var(--bg);
   border: 1px solid var(--line);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: 4px;
 }
 .sheet-row .gesture { color: var(--text); }
 
@@ -770,10 +783,10 @@ dialog.palette {
   border-radius: 10px;
   background: var(--panel);
   color: var(--text);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+  box-shadow: var(--shadow-dialog);
 }
-dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
-.palette-input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; }
+dialog.palette::backdrop { background: var(--surface-scrim); }
+.palette-input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 10px 12px; }
 .palette-list { list-style: none; margin: 12px 0 0; padding: 0; min-height: 22em; }
 .palette-row {
   display: grid;
@@ -785,7 +798,7 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
   cursor: pointer;
 }
 .palette-row:hover { background: var(--bg); }
-.palette-row.active { background: #3a4a7c; }
+.palette-row.active { background: var(--accent-subtle); }
 .palette-keys { color: var(--muted); font-size: 13px; }
 .palette-slot {
   justify-self: end;
@@ -793,7 +806,7 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
   font-family: inherit;
   font-size: 12px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--bg);
   color: var(--text);
 }
@@ -824,11 +837,11 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
 .sync-head p { margin: 4px 0 12px; }
 .sync-panel > .field { max-width: 520px; }
 .sync-sources { display: grid; gap: 8px; margin: 12px 0; }
-.sync-source { display: grid; grid-template-columns: 96px minmax(110px, 190px) minmax(160px, 260px) minmax(120px, 1fr) 80px 120px; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.sync-source { display: grid; grid-template-columns: 96px minmax(110px, 190px) minmax(160px, 260px) minmax(120px, 1fr) 80px 120px; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 .sync-source input { width: 100%; }
 .sync-source small { display: block; color: var(--muted); }
 .sync-actions { justify-content: flex-end; }
-.sync-timeline { margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 7px; }
+.sync-timeline { margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
 .sync-timeline h3 { margin: 0 0 4px; }
 .sync-timeline p { margin: 0 0 12px; color: var(--muted); }
 .sync-tl-row { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 110px; gap: 12px; align-items: center; margin: 6px 0; }
@@ -836,13 +849,13 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
 .sync-tl-name small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .sync-tl-track { position: relative; height: 30px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .sync-tl-zero { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--muted); }
-.sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 22px; padding: 0 6px; color: #0d1117; background: var(--accent); }
+.sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 22px; padding: 0 6px; color: var(--text-on-accent); background: var(--accent); }
 /* Luokat tl-*: pelkkä .check/.good osuisi muihin sääntöihin. */
-.sync-tl-bar.tl-good { background: var(--sp2); }
+.sync-tl-bar.tl-good { background: var(--ok); }
 .sync-tl-bar.tl-check { background: var(--warn); }
-.sync-tl-bar.tl-none { background: var(--wide); color: var(--text); }
-.sync-tl-bar.tl-notFound { background: var(--error); }
-.sync-tl-bar.tl-manual { background: var(--sp3); }
+.sync-tl-bar.tl-none { background: var(--surface-active); color: var(--text); }
+.sync-tl-bar.tl-notFound { background: var(--danger); }
+.sync-tl-bar.tl-manual { background: var(--text-secondary); color: var(--surface-app); }
 .sync-tl-scale { margin: 8px 0 0; font-size: 12px; }
 .sync-tl-status { font-size: 13px; color: var(--muted); }
 @media (max-width: 720px) { .sync-tl-row { grid-template-columns: 1fr; gap: 3px; } }
@@ -854,29 +867,29 @@ dialog.palette::backdrop { background: rgba(8, 9, 11, .62); }
 .range-controls button.active { border-color: var(--accent); color: var(--text); }
 .timeline-wrap { position: relative; }
 .range-overlay { position: absolute; inset: 0; pointer-events: none; }
-.range-shade { position: absolute; top: 0; bottom: 0; background: #ffffff12; border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+.range-shade { position: absolute; top: 0; bottom: 0; background: var(--selection-range); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
 .range-handle { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); }
-.range-handle::before { content: ''; position: absolute; top: 0; left: -5px; width: 12px; height: 12px; border-radius: 3px; background: var(--accent); }
+.range-handle::before { content: ''; position: absolute; top: 0; left: -5px; width: 12px; height: 12px; border-radius: 4px; background: var(--accent); }
 #bar { cursor: crosshair; }
 
 /* Trailer-sivu */
 .tr-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; padding: 0 16px 24px; }
 .tr-stage { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-.tr-frame { position: relative; flex: 1 1 360px; max-width: 720px; touch-action: none; cursor: ew-resize; background: #000; line-height: 0; }
+.tr-frame { position: relative; flex: 1 1 360px; max-width: 720px; touch-action: none; cursor: ew-resize; background: #000; line-height: 0; } /* exempt: kuvan musta tausta */
 .tr-frame img { width: 100%; height: auto; display: block; user-select: none; }
 .tr-box { position: absolute; top: 0; bottom: 0; pointer-events: none; box-sizing: border-box; }
-.tr-box-half { border: 2px solid #3ddc84; }
-.tr-box-full { border: 2px solid #4da3ff; }
+.tr-box-half { border: 2px solid #3ddc84; } /* exempt: näkyy mille tahansa kuvalle */
+.tr-box-full { border: 2px solid #4da3ff; } /* exempt: näkyy mille tahansa kuvalle */
 /* Option pohjassa: puolikaspaneeli on muokkauksen kohteena. */
 body.tr-panel-drag .tr-frame { cursor: grab; }
 body.tr-panel-drag .tr-box-half { border-color: var(--warn); border-width: 3px; }
 body.tr-panel-drag .tr-box-full { opacity: 0.35; }
-.tr-comp { width: 202px; height: 360px; background: #111; border: 1px solid var(--line); }
+.tr-comp { width: 202px; height: 360px; background: #111; border: 1px solid var(--line); } /* exempt: kuvan musta tausta */
 .tr-field { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0; }
 .tr-output { flex-wrap: wrap; }
 .tr-list { list-style: none; padding: 0; margin: 8px 0 0; max-height: 50vh; overflow-y: auto; }
 .tr-piece { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
-.tr-piece.selected .tr-piece-main { border-color: #4da3ff; }
+.tr-piece.selected .tr-piece-main { border-color: var(--accent); }
 .tr-piece-main { flex: 1; text-align: left; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .tr-main { grid-template-columns: 1fr; } }
 .header-utilities a.ghost, #tr-back { color: inherit; text-decoration: none; }
@@ -888,14 +901,14 @@ body.tr-panel-drag .tr-box-full { opacity: 0.35; }
 .tr-layout-field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tr-layout-field .export-dest { display: flex; gap: 6px; flex-wrap: wrap; }
 
-.tr-layout-field button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.tr-layout-field button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
 
 .insert-row, .insert-form { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; min-width: 0; }
 .insert-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .insert-span, .insert-time { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .insert-form input[type=number] { width: 80px; }
 .insert-form .ghost { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.insert-no-longer-matches, .insert-skipped-title-card, .insert-outside-range { color: var(--warn, #b45309); }
+.insert-no-longer-matches, .insert-skipped-title-card, .insert-outside-range { color: var(--warn-text); }
 
 /* ------------------------------------------------------------ kehys */
 /* Esikatselu vasemmalla, tarkastin oikealla, ei sivun vieritystä
@@ -905,12 +918,12 @@ main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap
 .stage, .inspector { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .stage > .panel { margin-bottom: 10px; }
 .tabs { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line);
-        border-radius: 8px; background: var(--panel); margin-bottom: 10px; }
+        border-radius: 6px; background: var(--panel); margin-bottom: 10px; }
 .tabs label { flex: 1; text-align: center; cursor: pointer; }
 .tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .tabs span { display: block; padding: 4px 2px; border-radius: 6px; font-size: 12px; }
 .tabs input:checked + span { background: var(--line); font-weight: 600; }
-.tabs input:focus-visible + span { outline: 2px solid var(--accent); }
+.tabs input:focus-visible + span { outline: 2px solid var(--focus-ring); }
 .tab-body { flex: 1; min-height: 0; overflow: auto; }
 /* Raitojen leveä ruudukko yhteen sarakkeeseen kapeassa tarkastimessa. */
 .inspector .coverage-track, .inspector .coverage-audio {
@@ -932,7 +945,7 @@ main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap
    työkaluvihjeissä, eivät rivin napeissa: niille ei ole leveyttä. */
 header { flex-wrap: nowrap; display: flex; align-items: center; gap: 8px; padding: 10px 0; }
 header .titles { flex: 0 1 220px; margin-right: 4px; }
-header .titles p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+header .titles p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 header button, header summary, header select#history-branches {
   min-height: 30px; padding: 4px 9px; font-size: 13px; white-space: nowrap; }
 header kbd { display: none; }
@@ -947,12 +960,12 @@ header #mix-host button { max-width: 11rem; overflow: hidden; text-overflow: ell
                     background: var(--panel); padding: 4px 8px; border-radius: 6px; }
 .menu { position: relative; }
 .menu summary { cursor: pointer; list-style: none; border: 1px solid var(--line);
-                border-radius: 7px; display: flex; align-items: center; }
+                border-radius: 6px; display: flex; align-items: center; }
 .menu summary::-webkit-details-marker { display: none; }
 .menu summary::after { content: "⌄"; margin-left: 5px; }
 .menu-items { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 15rem;
               display: grid; padding: 5px; background: var(--panel);
-              border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px #0008; }
+              border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-raised); }
 .menu-items button { border: 0; text-align: left; display: flex; justify-content: space-between; }
 .app-prefs { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
 body.native-menus header { flex-wrap: nowrap; }
@@ -963,7 +976,7 @@ body.native-menus header { flex-wrap: nowrap; }
 .card-head { padding-right: 24px; }
 .card .meta { flex: 1; }
 .card-details > summary { position: absolute; top: 6px; right: 6px; list-style: none;
-                          cursor: pointer; color: var(--muted); font-size: 15px;
+                          cursor: pointer; color: var(--muted); font-size: 14px;
                           width: 22px; height: 22px; text-align: center; }
 .card-details > summary::-webkit-details-marker { display: none; }
 .card-details .tags { white-space: normal; margin-bottom: 6px; }
@@ -976,7 +989,7 @@ body.native-menus header { flex-wrap: nowrap; }
 body.empty header, body.empty #status, body.empty main.workspace { display: none; }
 body.empty .start { display: flex; flex-direction: column; align-items: center; justify-content: center;
                     min-height: calc(100vh - 40px); margin-top: 16px; border: 2px dashed var(--line);
-                    border-radius: 12px; text-align: center; }
+                    border-radius: 10px; text-align: center; }
 body.empty #media-sync:not(.hidden) ~ #start { display: none; }
 body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overflow: auto; }
 .start-actions { display: flex; gap: 8px; }
@@ -985,17 +998,17 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 .inspector .coverage-audio { border: 0; padding: 0; }
 
 /* Lisäasetukset yhtenä suljettuna korttina. */
-.more { border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; margin-top: 10px; }
+.more { border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; margin-top: 10px; }
 .more > summary { cursor: pointer; padding: 9px 0; font-weight: 500; }
 .more[open] { padding-bottom: 10px; }
 
 /* Esikatselun rivien nimet palkin vasemmassa reunassa. */
 .lane-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.lane-labels span { position: absolute; left: 4px; margin-top: 3px; padding: 0 5px; font-size: 11px;
-                    line-height: 16px; border-radius: 4px; background: #101216d9; color: #e6e8ec; }
+.lane-labels span { position: absolute; left: 4px; margin-top: 3px; padding: 0 5px; font-size: 12px;
+                    line-height: 16px; border-radius: 4px; background: var(--surface-raised); color: var(--text); }
 
 /* Tuonnin rivi: kuva tai kuuntelu, nimi, kuka, synkkapalkki, tila, tarkistus. */
-.sync-source .thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #101216; }
+.sync-source .thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--surface-sunken); }
 .sync-source .play { justify-self: center; width: 40px; height: 32px; }
 .sync-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sync-covers { display: flex; flex-wrap: wrap; gap: 4px 12px; }
@@ -1023,11 +1036,11 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 .angle-head strong { margin-right: auto; }
 .angle-row { display: flex; gap: 8px; overflow-x: auto; }
 .angle { flex: 0 1 164px; min-width: 110px; padding: 3px; background: none;
-         border: 2px solid transparent; border-radius: 8px; color: inherit; cursor: pointer; }
+         border: 2px solid transparent; border-radius: 6px; color: inherit; cursor: pointer; }
 .angle[aria-pressed="true"] { border-color: var(--accent); }
 .angle img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
-             border-radius: 5px; background: #101216; }
+             border-radius: 4px; background: var(--surface-sunken); }
 .angle span { display: block; margin-top: 4px; font-size: 12px; }
 tr.shot { cursor: pointer; }
 tr.shot.selected td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-tr.shot.manual td:first-child { color: var(--accent); font-weight: 600; }
+tr.shot.manual td:first-child { color: var(--accent-text); font-weight: 600; }
