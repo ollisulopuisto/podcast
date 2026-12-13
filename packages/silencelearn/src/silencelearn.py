@@ -70,7 +70,9 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from math import floor
+from itertools import pairwise
+from math import floor, isnan
+from operator import itemgetter
 from typing import Protocol
 
 # Digitaalinen hiljaisuus on -inf, ja persentiili -inf:istä päästäisi minkä
@@ -285,6 +287,7 @@ class _Words:
     def __init__(self, source: Source):
         self.source = source
         self._by_ref: dict[str, list[tuple[float, float]]] = {}
+        self._sorted: dict[str, bool] = {}
 
     def of(self, ref: str) -> list[tuple[float, float]]:
         if ref not in self._by_ref:
@@ -297,8 +300,24 @@ class _Words:
         Sanan loppu leikataan alueen loppuun. Alueen ulkopuolelle jäävä osa ei
         ole olemassa aikajanalla.
         """
-        for ws, wl in self.of(region.ref):
-            if ws < region.offset or ws >= region.offset + region.length:
+        seen = region.ref in self._by_ref
+        words = self.of(region.ref)
+        lower = region.offset
+        upper = lower + region.length
+        # Yhdelle alueelle riittää läpikäynti. Toisella haulla tarkistetaan
+        # järjestys kerran. Järjestämätön syöte käsitellään alkuperäisessä
+        # järjestyksessään (myös NaN-alkuajat säilyttävät vanhan käytöksen).
+        if seen and region.ref not in self._sorted:
+            self._sorted[region.ref] = (
+                len(words) != 1 or not isnan(words[0][0])
+            ) and all(a[0] <= b[0] for a, b in pairwise(words))
+        if self._sorted.get(region.ref) and not (isnan(lower) or isnan(upper)):
+            key = itemgetter(0)
+            first = bisect_left(words, lower, key=key)
+            last = bisect_left(words, upper, key=key)
+            words = words[first:last]
+        for ws, wl in words:
+            if ws < lower or ws >= upper:
                 continue
             start = region.start + (ws - region.offset)
             end = min(region.end, start + wl)
