@@ -7,6 +7,14 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.13.1] - 2026-12-13
+
+### Changed
+- Speech detection (speech grid) reads long recordings in small pieces instead of copying whole tracks, so it needs far less memory. The results are identical.
+- Learning the silence threshold from a transcript is faster on long sessions. The results are identical.
+- Puheen tunnistus (puheruudukko) lukee pitkät äänitteet pieninä paloina eikä kopioi kokonaisia raitoja, joten muistia kuluu selvästi vähemmän. Tulokset ovat samat.
+- Hiljaisuuskynnyksen oppiminen litteroinnista on nopeampaa pitkissä istunnoissa. Tulokset ovat samat.
+
 ## [2026.12.12.1] - 2026-12-12
 
 ### Changed
