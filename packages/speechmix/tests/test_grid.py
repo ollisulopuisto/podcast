@@ -280,3 +280,39 @@ def test_speech_grid_preserves_quiet_tail_after_long_loud_passage():
     expected_db = float(dsp.lin_to_db(1e-5))
     np.testing.assert_allclose(result.levels["mic"][-100:], expected_db, atol=1e-4)
     assert abs(grid.noise_floor(result.levels["mic"]) - expected_db) < 1e-4
+
+
+def _dense_frame_mean_square(arr, n_samples, hop, frame, n_frames):
+    """The pre-chunking computation: padded track, squared, gathered."""
+    idx = np.minimum(np.arange(n_frames) * hop + hop // 2, n_samples - 1)
+    offset = frame // 2
+    padded = np.zeros(n_samples)
+    padded[: arr.size] = arr
+    padded_sq = np.pad(padded**2, (offset, frame - 1 - offset), mode="edge")
+    windows = np.lib.stride_tricks.sliding_window_view(padded_sq, frame)
+    return windows[idx].mean(axis=1)
+
+
+@pytest.mark.parametrize(
+    "hop,frame,length,stem",
+    [
+        (960, 1920, 480_000, 480_000),  # the measured geometry, 48 kHz
+        (882, 1764, 441_000, 300_000),  # a stem that ends early
+        (3, 5, 1_100_000, 1_100_000),  # odd geometry, crosses a chunk
+        (7, 7, 50_000, 49_999),  # frame == hop, one sample short
+        (960, 1920, 500, 500),  # shorter than one hop
+        (960, 1920, 100_000, 0),  # an empty stem beside a real one
+    ],
+)
+def test_chunked_frame_mean_square_matches_the_dense_computation(
+    hop, frame, length, stem
+):
+    rng = np.random.default_rng(20261213)
+    arr = (rng.standard_normal(stem) * 0.1).astype(np.float32)
+    if stem:
+        arr[::997] *= 30.0  # loud samples among quiet ones, edges included
+    n_frames = max(1, length // hop)
+    got = grid._frame_mean_square(arr, length, hop, frame, n_frames)
+    wanted = _dense_frame_mean_square(arr, length, hop, frame, n_frames)
+    # Same windows, same float64 sums: equality is exact, not approximate.
+    np.testing.assert_array_equal(got, wanted)
