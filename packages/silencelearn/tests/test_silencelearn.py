@@ -319,3 +319,48 @@ def test_a_threshold_exactly_guard_db_below_the_speech_level_is_refused():
         {"a": [(1.0, 9.0, -30.5), *speech([12, 14, 20, 30], db=speech_db + 0.2)]},
         {"a": [word(t) for t in (12.0, 14.0, 20.0, 30.0)]})
     assert sl.calibrate([head("a")], just_above)["a"].threshold is not None
+
+
+def test_sorted_transcript_does_not_rescan_every_word_for_every_region():
+    class _MeasuredStart(float):
+        comparisons = 0
+
+        def __lt__(self, other):
+            type(self).comparisons += 1
+            return super().__lt__(other)
+
+        def __ge__(self, other):
+            type(self).comparisons += 1
+            return super().__ge__(other)
+
+    starts = [_MeasuredStart(i) for i in range(12_000)]
+    words = sl._Words(Fake({}, {"a": [(start, 0.1) for start in starts]}))
+    for i in range(250, 350):
+        got = list(words.in_region(Region("a", i, 0.25, i)))
+        assert len(got) == 1 and got[0][0] == i
+    assert _MeasuredStart.comparisons < 30_000
+
+
+def test_word_regions_match_a_linear_scan_in_source_order():
+    rng = np.random.default_rng(260913)
+    for i in range(160):
+        starts = sorted(rng.integers(-10, 30, size=i % 51) / 4)
+        if i % 3 == 1:
+            rng.shuffle(starts)
+        if i % 7 == 1 and starts:
+            starts[-1] = float("nan")
+        entries = [(start, (j % 9 - 1) / 8) for j, start in enumerate(starts)]
+        words = sl._Words(Fake({}, {"a": entries}))
+        for offset in (-2.0, 0.0, 1.25, 4.0, float("nan")):
+            region = Region("a", 2.0, i % 6 / 4, offset)
+            expected = []
+            for ws, wl in entries:
+                if ws < region.offset or ws >= region.offset + region.length:
+                    continue
+                start = region.start + (ws - region.offset)
+                end = min(region.end, start + wl)
+                if end <= start:
+                    continue
+                expected.append((ws, wl, start, end))
+            got = list(words.in_region(region))
+            np.testing.assert_array_equal(np.asarray(got), np.asarray(expected))
