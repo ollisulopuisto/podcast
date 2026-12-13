@@ -21,7 +21,7 @@ EPS = 1e-12
 FLOOR_DB = -120.0
 
 
-def as_mono(audio, name="track"):
+def as_mono(audio, name="track", dtype=np.float64):
     """Return ``audio`` as a 1-D float64 array, refusing anything multi-channel.
 
     A microphone is always mono out.  Two channels break the arithmetic in
@@ -36,7 +36,9 @@ def as_mono(audio, name="track"):
         raise NotMono(
             f"{name}: expected a mono microphone track, got shape {arr.shape}"
         )
-    return arr.astype(np.float64, copy=False)
+    # dtype=None keeps the caller's dtype: a float32 stem stays float32
+    # instead of materialising a float64 copy of the whole track.
+    return arr if dtype is None else arr.astype(dtype, copy=False)
 
 
 def db_to_lin(db):

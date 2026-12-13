@@ -227,6 +227,57 @@ class SpeechGrid:
         return float(flags.mean()) if flags.size else 0.0
 
 
+def _frame_mean_square(arr, n_samples, hop, frame, n_frames):
+    """Mean square of the ``frame``-sample window centred on each hop.
+
+    The track is read in bounded segments instead of materialising a
+    zero-padded float64 copy of it and a second squared copy: at 48 kHz
+    those two copies are ~460 MB per stem per ten minutes, ~3.5 GB for
+    the 77-minute material this grid is measured on. Each segment is
+    squared in float64 and its windows summed independently -- a
+    whole-track prefix sum loses quiet energy after loud passages
+    (156 s synthetic loud-to-quiet input previously turned a -100 dB
+    tail into -240 dB) -- so the values are the same ones the dense
+    computation produced, window for window.
+
+    ``arr`` may be shorter than ``n_samples`` (a stem that ends early):
+    the missing tail is silence, and a window reaching past either end
+    of the padded track repeats its edge sample, as ``np.pad`` with
+    ``mode="edge"`` did.
+    """
+    offset = frame // 2
+    mean_sq = np.empty(n_frames, dtype=np.float64)
+    left = float(arr[0]) if arr.size else 0.0
+    right = float(arr[-1]) if arr.size == n_samples and arr.size else 0.0
+    # Bound a segment to roughly a million samples whatever the hop is.
+    frames_per_chunk = max(1, (1 << 20) // hop)
+    for start in range(0, n_frames, frames_per_chunk):
+        stop = min(start + frames_per_chunk, n_frames)
+        centres = np.minimum(
+            np.arange(start, stop) * hop + hop // 2, n_samples - 1
+        )
+        first = int(centres[0]) - offset
+        last = int(centres[-1]) - offset + frame
+        segment = np.zeros(last - first, dtype=np.float64)
+        lo, hi = max(first, 0), min(last, arr.size)
+        if hi > lo:
+            segment[lo - first:hi - first] = arr[lo:hi]
+        if first < 0:
+            segment[:min(-first, len(segment))] = left
+        if last > n_samples:
+            segment[max(0, n_samples - first):] = right
+        windows = np.lib.stride_tricks.sliding_window_view(segment ** 2, frame)
+        starts = centres - offset - first
+        if stop - start > 1 and starts[-1] - starts[0] == hop * (stop - start - 1):
+            # The usual case: starts step by hop, so the strided view is
+            # averaged in place instead of gathering a copy of every
+            # (overlapping) window first.
+            mean_sq[start:stop] = windows[starts[0]:starts[-1] + 1:hop].mean(axis=1)
+        else:
+            mean_sq[start:stop] = windows[starts].mean(axis=1)
+    return mean_sq
+
+
 def speech_grid(
     stems: Mapping[str, np.ndarray],
     rate,
@@ -253,32 +304,20 @@ def speech_grid(
         raise EmptyResult("a speech grid was asked for with no microphones")
 
     names = list(stems)
-    arrays = {name: dsp.as_mono(stems[name], name) for name in names}
+    # dtype=None: the frame sums square bounded segments in float64, so
+    # a float32 stem needs no float64 copy of the whole track first.
+    arrays = {name: dsp.as_mono(stems[name], name, dtype=None) for name in names}
     n_samples = max(a.size for a in arrays.values())
     hop = max(1, int(hop_sec * rate))
     frame = max(hop, int(frame_sec * rate))
     n_frames = max(1, n_samples // hop)
 
-    levels = {}
-    idx = np.minimum(np.arange(n_frames) * hop + hop // 2, n_samples - 1)
-    offset = frame // 2
-    pad_left = offset
-    pad_right = frame - 1 - offset
-    # Sum each sampled window independently: a whole-track prefix sum loses
-    # quiet energy after loud passages (156 s synthetic loud-to-quiet input
-    # previously turned a -100 dB tail into -240 dB). Chunk the gathered
-    # windows to bound the temporary copy to roughly 2 MiB, not track length.
-    windows_per_chunk = max(1, 262144 // frame)
-    for name, arr in arrays.items():
-        padded = np.zeros(n_samples)
-        padded[: arr.size] = arr
-        padded_sq = np.pad(padded ** 2, (pad_left, pad_right), mode="edge")
-        windows = np.lib.stride_tricks.sliding_window_view(padded_sq, frame)
-        mean_sq = np.empty(n_frames, dtype=np.float64)
-        for start in range(0, n_frames, windows_per_chunk):
-            stop = min(start + windows_per_chunk, n_frames)
-            mean_sq[start:stop] = windows[idx[start:stop]].mean(axis=1)
-        levels[name] = dsp.lin_to_db(np.sqrt(mean_sq))
+    levels = {
+        name: dsp.lin_to_db(
+            np.sqrt(_frame_mean_square(arr, n_samples, hop, frame, n_frames))
+        )
+        for name, arr in arrays.items()
+    }
 
     speaking = {}
     for name in names:
