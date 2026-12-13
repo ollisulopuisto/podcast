@@ -269,3 +269,187 @@ def test_api_relink_endpoint(tmp_path):
 
         # After relink, path points to real_file
         assert state.timeline.media[0].path == str(real_file.resolve())
+
+
+def _indexed(stem, ext=".wav", folder="media"):
+    from autoraffkat.relink import (
+        IndexedFile,
+        extract_tokens_and_discriminators,
+        normalize_stem,
+    )
+
+    tokens, disc = extract_tokens_and_discriminators(stem)
+    return IndexedFile(
+        path=Path("/") / folder / f"{stem}{ext}",
+        name=f"{stem}{ext}",
+        stem=stem,
+        ext=ext,
+        norm_stem=normalize_stem(stem),
+        tokens=tokens,
+        discriminators=disc,
+    )
+
+
+def _reference_score(cand, target_name, target_stem, target_ext,
+                     target_norm, target_tokens, target_disc, target_rel_parts):
+    """Vanha score_candidate sellaisenaan: karsinnan on palautettava samat luvut."""
+    import difflib
+
+    from autoraffkat.relink import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS
+
+    if target_disc:
+        for disc in target_disc:
+            if disc not in cand.discriminators and disc not in cand.tokens:
+                return 0.0
+        for disc in cand.discriminators:
+            if len(disc) == 1 and disc.isalpha() and disc not in target_disc:
+                return 0.0
+    if cand.name.casefold() == target_name.casefold():
+        score = 1.0
+    elif cand.stem.casefold() == target_stem.casefold():
+        score = 0.95
+    elif cand.norm_stem == target_norm:
+        score = 0.90
+    else:
+        if not target_tokens:
+            return 0.0
+        common = target_tokens & cand.tokens
+        if not common:
+            return 0.0
+        jaccard = len(common) / len(target_tokens | cand.tokens)
+        seq_ratio = difflib.SequenceMatcher(None, target_norm, cand.norm_stem).ratio()
+        fuzzy = 0.5 * jaccard + 0.5 * seq_ratio
+        if fuzzy < 0.65:
+            return 0.0
+        score = 0.80 * fuzzy
+    if cand.ext == target_ext:
+        score += 0.05
+    elif (cand.ext in AUDIO_EXTENSIONS and target_ext in AUDIO_EXTENSIONS) or (
+        cand.ext in VIDEO_EXTENSIONS and target_ext in VIDEO_EXTENSIONS
+    ):
+        score += 0.02
+    cand_parts = [p.casefold() for p in cand.path.parts]
+    for rel_p in target_rel_parts:
+        if rel_p.casefold() in cand_parts:
+            score += 0.03
+    return score
+
+
+def test_score_candidate_matches_reference_on_generated_names():
+    """Karsinta (jaccard-/pituus-/quick-raja) ei saa muuttaa yhtään pistettä."""
+    import random
+
+    from autoraffkat.relink import (
+        extract_tokens_and_discriminators,
+        normalize_stem,
+        score_candidate,
+    )
+
+    words = [
+        "haastattelu", "keskustelu", "jakso", "nyman", "wancke", "studio",
+        "nauhoitus", "vieras", "tarina", "historia", "tiede", "kulttuuri",
+        "musiikki", "aihe", "juontaja", "combo", "track", "osa", "mix",
+        "a", "b", "1", "2", "53",
+    ]
+    rng = random.Random(20261213)
+    stems = [
+        " ".join(rng.choice(words) for _ in range(rng.randint(1, 7)))
+        for _ in range(300)
+    ]
+    # Rajatapaukset käsin: jaccard tasan 3/10, tarkka nimi/kanta/normalisoitu,
+    # erotinristiriita, tyhjät tokenit.
+    stems += [
+        "yksi kaksi kolme nelja viisi kuusi seitseman",
+        "nyman a Track2-Combo 2",
+        "nyman b Track2-Combo 2",
+        "---",
+        "haastattelu nyman studio",
+    ]
+    targets = [
+        " ".join(rng.choice(words) for _ in range(rng.randint(1, 7)))
+        for _ in range(40)
+    ]
+    targets += [
+        "yksi kaksi kolme kahdeksan yhdeksan kymmenen",
+        "nyman a Track2-Combo 2 [mix]",
+        "haastattelu nyman studio",
+        "---",
+    ]
+    checked = 0
+    for target_stem in targets:
+        target_norm = normalize_stem(target_stem)
+        target_tokens, target_disc = extract_tokens_and_discriminators(target_stem)
+        for stem in stems:
+            cand = _indexed(stem, ext=rng.choice([".wav", ".mp3", ".mov"]))
+            args = (
+                cand,
+                f"{target_stem}.wav",
+                target_stem,
+                ".wav",
+                target_norm,
+                target_tokens,
+                target_disc,
+                ["media", "vertailu"],
+            )
+            assert score_candidate(*args) == _reference_score(*args), args
+            checked += 1
+    assert checked == len(targets) * len(stems)
+
+
+def test_score_candidate_prunes_hopeless_fuzzy_candidates(monkeypatch):
+    """Toivottomat ehdokkaat eivät saa maksaa SequenceMatcher.ratio()-kutsua.
+
+    fuzzy = 0.5*jaccard + 0.5*seq_ratio ja seq_ratio <= 1, joten jaccard
+    alle 0.3 ei voi ylittää 0.65:n kynnystä; pituusraja ja quick_ratio
+    rajaavat seq_ration ylhäältä samoin. Ennen karsintaa jokainen yhteisen
+    tokenin jakava ehdokas maksoi täyden ratio()-laskennan.
+    """
+    import difflib
+
+    import autoraffkat.relink as relink
+    from autoraffkat.relink import (
+        extract_tokens_and_discriminators,
+        normalize_stem,
+        score_candidate,
+    )
+
+    ratio_calls = 0
+    real_matcher = difflib.SequenceMatcher
+
+    class CountingMatcher(real_matcher):
+        def ratio(self):
+            nonlocal ratio_calls
+            ratio_calls += 1
+            return super().ratio()
+
+    monkeypatch.setattr(relink.difflib, "SequenceMatcher", CountingMatcher)
+
+    target_stem = "haastattelu nyman studio nauhoitus vieras"
+    target_norm = normalize_stem(target_stem)
+    target_tokens, target_disc = extract_tokens_and_discriminators(target_stem)
+
+    def score(stem):
+        return score_candidate(
+            _indexed(stem),
+            f"{target_stem}.wav",
+            target_stem,
+            ".wav",
+            target_norm,
+            target_tokens,
+            target_disc,
+            [],
+        )
+
+    # Yksi yhteinen token viidestä: jaccard 1/9, toivoton.
+    for i in range(200):
+        assert score(f"haastattelu aihe{i} tarina{i} historia{i} tiede{i}") == 0.0
+    # Kolme yhteistä tokenia mutta moninkertainen pituus: pituusraja karsii.
+    for _i in range(50):
+        long_stem = "haastattelu nyman studio " + " ".join(
+            f"sana{j}" for j in range(40)
+        )
+        assert score(long_stem) == 0.0
+    assert ratio_calls == 0
+
+    # Lähellä oleva ehdokas pisteytetään yhä oikein (ja saa maksaa ratio()n).
+    assert score("haastattelu nyman studio nauhoitus vieras2") > 0.0
