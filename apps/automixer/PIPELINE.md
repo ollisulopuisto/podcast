@@ -123,6 +123,17 @@ one person's chain does cannot reach another's.
 
 5. **Panning**, ±10 %, and ad-spot splitting, in the bus.
 
+### Cache
+
+The channel strip is the slow part, and its result for one track depends only
+on that track's stem (after block levelling), its own speaker's mask, the
+other microphones when de-bleeding is on, the chain settings, the plug-in and
+its settings, and the code. `stem_cache` keys a processed track on exactly
+those, so a second mix after a change to one track, the balance, the music or
+a mastered track runs the strip again only where its inputs changed.
+Everything from the balance step on runs every time. `--no-cache` or
+`AUTOMIXER_CACHE=0` turns it off.
+
 ## 2. Music bus
 
 Automixer's own, and staying that way: none of it takes samples in and returns

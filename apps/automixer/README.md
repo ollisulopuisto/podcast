@@ -195,6 +195,7 @@ as `episode automixer.wav`. Plain audio files work as before.
 - `--target-lufs`: Target loudness (default: `-16.0`).
 - `--ad-spot`: Ad spot time in seconds.
 - `--ad-duration`: Ad duration in seconds (default: `30.0`).
+- `--no-cache`: process every speech track again. By default a speech track whose own stem, own speaker mask and chain settings (plug-in, its settings and version included) are unchanged since an earlier mix is taken from the cache instead of running the chain again; with de-bleeding on, the other microphones count too. Balance, music, mastered tracks and mastering always run. The cache is in `~/Library/Caches/automixer` on a Mac (`~/.cache/automixer` elsewhere), keeps up to 20 GB, oldest used first out. `AUTOMIXER_CACHE=0` turns it off, `AUTOMIXER_CACHE_DIR` moves it and `AUTOMIXER_CACHE_MAX_GB` sets the size.
 
 Stages that read the speech grid, all off under `--minimal`:
 - `--no-debleed`: keep the cross-bleed between microphones.
