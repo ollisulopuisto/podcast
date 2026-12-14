@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
+
 from mlx_modules import NEEDS_MLX
+
+# Testit eivät lue eivätkä kirjoita käyttäjän välimuistia, eikä toisen ajon tulos
+# tule välimuistista (``stem_cache``). Istunnon alussa eikä fixturessa: moduulin
+# laajuiset fixturet miksaavat ennen funktiokohtaisia. Välimuistin omat testit
+# kytkevät sen päälle omaan kansioonsa.
+os.environ["AUTOMIXER_CACHE"] = "0"
+os.environ["AUTOMIXER_CACHE_DIR"] = tempfile.mkdtemp(prefix="automixer-test-cache-")
 
 
 def _has_mlx() -> bool:

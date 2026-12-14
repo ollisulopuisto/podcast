@@ -712,6 +712,15 @@ def main():
     )
     # Three stages that need the speech grid, and could not exist before it.
     parser.add_argument(
+        "--no-cache",
+        action="store_const",
+        const=False,
+        default=None,
+        dest="cache",
+        help="Process every speech track again instead of taking unchanged ones from "
+        "the cache (AUTOMIXER_CACHE=0 does the same; AUTOMIXER_CACHE_DIR moves it)",
+    )
+    parser.add_argument(
         "--no-debleed",
         action="store_false",
         dest="speech_debleed",
@@ -1098,6 +1107,7 @@ def _mix_session(args, path: str, loader=None) -> None:
         progress=_print_progress if args.progress else None,
         events=args.events,
         keep_music_level=args.keep_music_level,
+        cache=args.cache,
     )
 
 

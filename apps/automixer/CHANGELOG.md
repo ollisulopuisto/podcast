@@ -7,6 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.14.2] - 2026-12-14
+
+### Added
+- **Unchanged speech tracks come from a cache.** A second mix of the same session no longer runs the speech chain (plug-in, rider, normalisation) on a track whose own stem, own speaker mask and chain settings are the same as in an earlier mix; with de-bleeding on, the other microphones count too. Changing one track, the speaker balance, the music or a mastered track runs the chain only where its inputs changed. The cache is in the user's cache folder (`~/Library/Caches/automixer` on a Mac), keeps up to 20 GB with the least recently used going first, and can be turned off with `--no-cache` or `AUTOMIXER_CACHE=0`.
+
 ## [2026.12.14.1] - 2026-12-14
 
 ### Fixed

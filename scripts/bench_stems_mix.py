@@ -289,6 +289,8 @@ def _hash_file(path: Path) -> str:
 
 def run(args) -> dict:
     from automixer import stems_mix
+    # Penkki mittaa ketjua, ei välimuistin osumia (``stem_cache``).
+    os.environ["AUTOMIXER_CACHE"] = "0"
     from speechmix import log as smlog
     from speechmix import stems
 

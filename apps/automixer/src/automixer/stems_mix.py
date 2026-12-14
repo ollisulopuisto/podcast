@@ -22,6 +22,7 @@ import math
 import os
 import shutil
 import tempfile
+import threading
 from dataclasses import asdict
 from types import SimpleNamespace
 
@@ -30,6 +31,7 @@ from speechmix.timeline import Span, Track
 
 from . import events as live
 from . import session as hindenburg
+from . import stem_cache
 from .domain.settings import HIGH_PASS_HZ, SpeechSettings
 
 # Lippujen välit ja tarkistukset asuvat kevyessä moduulissa, jotta ``cli_mix``
@@ -318,6 +320,7 @@ def mix(
     balance_speakers_max_db: float | None = None,
     balance_speakers_tolerance_db: float = 0.0,
     keep_music_level: bool = False,
+    cache: bool | None = None,
     loader=None,
     progress=None,
     events: bool = False,
@@ -344,6 +347,10 @@ def mix(
     puhujan tasoa ryhmän mediaaniin päin (0 = käyttäjän tasot jäävät); ``None``
     on täysi tasaus kuten ennen. ``balance_speakers_tolerance_db``: jos puhujat
     ovat enintään näin lähellä toisiaan, heitä ei koske.
+
+    ``cache``: käsitellyt puheraidat otetaan välimuistista, kun raidan syöte ja
+    ketjun asetukset ovat samat (``stem_cache``). ``None`` on
+    ``AUTOMIXER_CACHE`` (oletus päällä), ``False`` ohittaa välimuistin.
     """
     if keep_music_level and bed_under_speech_db is not None:
         raise ValueError(
@@ -455,28 +462,80 @@ def mix(
 
         pools: dict = {}
 
-        def plugin_for(name: str):
-            if not plugin_path:
-                return None
+        def params_for(name: str) -> dict:
             params = dict(plugin_params or {})
             for track, per_plugin in (track_params or {}).items():
                 if track and track in name.lower():
                     for key, values in per_plugin.items():
                         if key in os.path.basename(plugin_path).lower():
                             params.update(values)
+            return params
+
+        pools_lock = threading.Lock()
+
+        def plugin_for(name: str):
+            if not plugin_path:
+                return None
+            params = params_for(name)
             key = tuple(sorted(params.items()))
-            if key not in pools:
-                pools[key] = chain.load_pool(
-                    plugin_path, params, chain.worker_count(0), plugin_state or None
-                )
-            return pools[key]
+            with pools_lock:
+                if key not in pools:
+                    pools[key] = chain.load_pool(
+                        plugin_path, params, chain.worker_count(0), plugin_state or None
+                    )
+                return pools[key]
 
         speech_names = [j["name"] for j in jobs if j.get("speech")]
+
+        caching = stem_cache.enabled(cache)
+        inputs = {j["key"]: stem_cache.audio_digest(j["source"]) for j in jobs} if caching else {}
+        plugin_id = stem_cache.plugin_digest(plugin_path) if caching else ""
+
+        def cache_key(job) -> str:
+            # Ks. ``stem_cache``: vain se mistä tämän raidan ketjun tulos riippuu.
+            mixing_in = bool(settings.debleed) and len(jobs) > 1
+            return stem_cache.key({
+                "source": inputs[job["key"]],
+                "job": {k: job.get(k) for k in
+                        ("target_lufs", "gain_db", "speech", "mono", "bit_depth")},
+                "settings": vars(settings),
+                "own": stem_cache.mask_digest((speaking or {}).get(job["speaker"])),
+                "others": sorted(
+                    (o["name"], inputs[o["key"]],
+                     stem_cache.mask_digest(solos.get(o["speaker"])))
+                    for o in jobs if o is not job
+                ) if mixing_in else None,
+                "solo": stem_cache.mask_digest(solos.get(job["speaker"])) if mixing_in else None,
+                "plugin": {
+                    "id": plugin_id,
+                    "params": params_for(job["name"]) if plugin_path else None,
+                    "state": stem_cache.key({"s": plugin_state}) if plugin_state else "",
+                },
+            })
+
+        # Avaimet pääsäikeessä: liitännäistä ei ladata raidoille, jotka tulevat
+        # välimuistista (dxRevive-varanto vie sekunteja).
+        entries = {j["key"]: cache_key(j) for j in jobs} if caching else {}
+        ready = {k for k, entry in entries.items() if stem_cache.has(entry)}
+
+        def cached(job, trail):
+            entry = entries[job["key"]]
+            meta = stem_cache.fetch(entry, job["target"]) if job["key"] in ready else None
+            if meta is None:
+                return entry, None
+            if meta.get("notes"):
+                result.notes[job["key"]] = list(meta["notes"])
+            if meta.get("backoff") is not None:
+                result.backoffs[job["key"]] = meta["backoff"]
+            for stage in trail.order:
+                if stage not in trail.skipped:
+                    trail.reached(stage)
+            _log(f"  {job['name']}: from the cache, chain not run")
+            return entry, float(meta["gain_db"])
 
         def work(job):
             _log(f"{job['name']}: processing")
             partners = [o for o in jobs if o is not job]
-            plugin = plugin_for(job["name"])
             if job.get("speech"):
                 live.emit("track", index=speech_names.index(job["name"]) + 1,
                           total=len(speech_names), name=job["name"])
@@ -485,7 +544,7 @@ def mix(
             # one stage that is switched off per track (``stems.process_stem``).
             trail = live.StageTrail(
                 job["name"],
-                ["read", "debleed", *(chain.STAGES_PLUGIN if plugin else chain.STAGES_PLAIN),
+                ["read", "debleed", *(chain.STAGES_PLUGIN if plugin_path else chain.STAGES_PLAIN),
                  "duck", "write"],
                 skipped=set() if (debleed and job.get("speech") and partners) else {"debleed"},
             )
@@ -495,16 +554,32 @@ def mix(
                 _log(f"  {who}: {name}")
                 trail.reached(name)
 
-            return stems.process_stem(
+            entry = None
+            if caching:
+                entry, gain = cached(job, trail)
+                if gain is not None:
+                    return gain
+            # Lukon takana: välimuistin raita voi kadota avainten laskun jälkeen,
+            # ja silloin varanto ladataan tässä säikeessä.
+            plugin = plugin_for(job["name"])
+            gain = stems.process_stem(
                 job, settings, plugin, 0.0, stage_done, 0.0, solos, partners, result,
                 speaking,
             )
+            if entry is not None:
+                stem_cache.store(entry, job["target"], {
+                    "gain_db": gain,
+                    "notes": list(result.notes.get(job["key"], [])),
+                    "backoff": result.backoffs.get(job["key"]),
+                })
+            return gain
 
         # Liitännäisvarannot luodaan pääsäikeessä ennen rinnakkaisia ajoja:
         # ``plugin_for`` täyttää sanakirjaa, eikä kahden säikeen pidä luoda
         # samaa varantoa kahdesti.
         for job in jobs:
-            plugin_for(job["name"])
+            if job["key"] not in ready:
+                plugin_for(job["name"])
         workers = stems.parallel_count(
             [stems.stem_size(j["source"]) for j in jobs], report=_log
         )
@@ -520,6 +595,8 @@ def mix(
             for pool in pools.values():
                 if hasattr(pool, "close"):
                     pool.close()
+        if caching:
+            stem_cache.prune()
 
         # Puhujien keskinäinen taso. Ketju nosti jokaisen samalle tasolle; raja
         # palauttaa osan erosta, jonka käyttäjä halusi jättää.
