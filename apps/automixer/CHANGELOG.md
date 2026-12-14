@@ -7,6 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.14.1] - 2026-12-14
+
+### Fixed
+- **A mastered clip no longer clips in the export.** The programme lift that brings speech to the target (+8.8 dB in one real episode) was applied to the mastered stem too, while the ceiling curve that catches the peaks was applied only to speech, so a clip between the speech went far past 0 dBFS. A mastered stem now keeps its own level (no lift) and does get the ceiling curve; the curve is still worked out from the speech.
+
 ## [2026.12.10.1] - 2026-12-10
 
 ### Added
