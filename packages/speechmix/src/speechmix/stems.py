@@ -587,7 +587,7 @@ def _ceiling_pass_timeline(members: list[dict], AudioFile,
             high = min(last, position + chunk + margin)
             blocks = [
                 _programme_block(job, h, low, high, rate)
-                * _linear((extra or {}).get(job["key"], 0.0) + boost_db)
+                * _lift(job, extra, boost_db)
                 for job, h in zip(members, handles, strict=True)
             ]
             times = np.arange(low, high) / rate
@@ -632,8 +632,8 @@ def _ceiling_pass_timeline(members: list[dict], AudioFile,
         for job, handle, ridden in zip(members, handles, _ridden(members),
                                        strict=True):
             _write_with_gain(job, handle, rate,
-                             stored if job.get("speech") else [],
-                             _linear((extra or {}).get(job["key"], 0.0) + boost_db),
+                             stored if job.get("speech") or job.get("finished") else [],
+                             _lift(job, extra, boost_db),
                              ride_db if ridden else None, ride_step)
     finally:
         for handle in handles:
@@ -794,7 +794,7 @@ def _ceiling_pass(members: list[dict], frames: int, AudioFile,
                 # sinne missä huiput osuvat yhteen, eikä yksikään stemi
                 # maksa crestiä toisen puolesta.
                 blocks.append(
-                    block * _linear((extra or {}).get(job["key"], 0.0) + boost_db)
+                    block * _lift(job, extra, boost_db)
                 )
             if ride_db is not None and ride_step > 0:
                 # Hidas veto näytteille: käyrä on ohjelman aikaa, ja
@@ -952,8 +952,7 @@ def _ceiling_write(members: list[dict], frames: int, AudioFile, group: tuple,
                 slide = (10.0 ** (curve / 20.0)).astype(np.float32)
             for out, job, handle, rides in zip(outs, members, handles, ridden, strict=True):
                 handle.seek(position)
-                block = handle.read(count) * _linear(
-                    (extra or {}).get(job["key"], 0.0) + boost_db)
+                block = handle.read(count) * _lift(job, extra, boost_db)
                 if slide is not None and rides:
                     block = block * slide
                 out.write(np.ascontiguousarray(block * _applied(job, gain)))
@@ -983,17 +982,34 @@ def _ridden(members: list[dict]) -> list[bool]:
     Ryhmä jossa ei ole puhetta (autoraffkatin yksi stemi) vetää kaikkia.
     """
     speech = [bool(job.get("speech")) for job in members]
-    return speech if any(speech) else [True] * len(members)
+    if any(speech):
+        return speech
+    return [not job.get("finished") for job in members]
 
 
 def _applied(job: dict, gain: np.ndarray):
-    """Yhteisen käyrän osuus jolle stemille: vain puheelle.
+    """Yhteisen käyrän osuus jolle stemille: puheelle ja valmiille äänelle.
 
     Käyrä lasketaan summasta, mutta musiikkipohjalle se tuli samanlaisena
     ja pohja «pumppasi» aina kun puhe osui kattoon. Pohjalla on vain
     staattinen taso (``extra``); summan huippu jää puheen vastuulle.
+    Valmis ääni (``finished``) soi usein yksin, kun kukaan ei puhu: silloin
+    puheen vaimennus ei pidä summaa katon alla, joten käyrä koskee sitäkin.
     """
-    return gain if job.get("speech") else 1.0
+    return gain if job.get("speech") or job.get("finished") else 1.0
+
+
+def _lift(job: dict, extra: dict | None, boost_db: float) -> float:
+    """Stemin kiinteä taso kertoimena: oma ``extra`` ja ohjelman yhteinen nosto.
+
+    Valmis ääni (``finished``: kuulaksen MASTERED-raita) ei saa nostoa eikä
+    vetoa: se soi omalla tasollaan. kuulas, vst s13e08 (2026-12-14): −16 LUFS
+    klippi sai puheen +6,7 dB noston, ja koska katon käyrä meni vain puheelle,
+    klippi kirjoittui hiljaisessa kohdassa yli täyden skaalan. Katon käyrä
+    koskee sitä yhä (``_applied``), joten summa pysyy katon alla.
+    """
+    own = (extra or {}).get(job["key"], 0.0)
+    return _linear(own if job.get("finished") else own + boost_db)
 
 
 def _linear(db: float) -> float:
