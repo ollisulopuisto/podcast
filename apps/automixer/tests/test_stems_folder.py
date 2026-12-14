@@ -315,6 +315,34 @@ def test_a_mastered_stem_alone_passes_through_the_mix_unchanged(tmp_path):
     assert abs(20 * np.log10(ratio)) < 0.3, "a stem already at the target gets no lift"
 
 
+def test_a_mastered_clip_between_the_speech_is_not_lifted_or_clipped(tmp_path):
+    """kuulas, vst s13e08 (2026-12-14): a −16 LUFS clip on the MASTERED track came out
+    of the mix clipping hard. The programme lift that brings the speech to the target
+    reached the clip too, but the ceiling's gain only reached the speech stems, so in a
+    stretch where nobody speaks the clip went through lifted and unlimited. Finished
+    audio keeps its own level: no lift, and the ceiling still guards the sum."""
+    folder = _folder(tmp_path, bed=False)
+    n = int(40.0 * RATE)
+    rng = np.random.default_rng(13)
+    clip = np.zeros((n, 2), dtype=np.float32)
+    seg = slice(int(21 * RATE), int(27 * RATE))  # nobody speaks from 20 to 28 s
+    clip[seg] = rng.normal(0, 1.0, (seg.stop - seg.start, 2))
+    clip[seg] *= np.float32(10 ** (-6.0 / 20) / np.abs(clip[seg]).max())  # peaks −6 dBFS
+    name = "Pääeditio – klipit MASTERED.wav"
+    sf.write(folder / name, clip, RATE, subtype="FLOAT")
+    _edit(folder, lambda d: d["tracks"].append({
+        "id": "tk", "name": "klipit", "kind": "mastered", "speaker": "",
+        "channels": 2, "file": name, "audible": True, "gain_db": 0.0, "pan": 0.0,
+    }))
+    mixed = _mix(folder, tmp_path / "out.wav")
+    heard = mixed[seg]
+    peak_db = 20 * np.log10(np.abs(heard).max())
+    assert peak_db < -1.0 + 0.1, f"the clip peaks at {peak_db:.1f} dBFS, over the ceiling"
+    ratio = float(np.sum(heard * clip[seg]) / np.sum(clip[seg] ** 2))
+    assert abs(20 * np.log10(ratio)) < 0.5, (
+        f"the clip was changed by {20 * np.log10(ratio):+.1f} dB; finished audio is not lifted")
+
+
 def test_a_manifest_that_is_not_json_is_refused(tmp_path):
     folder = _folder(tmp_path)
     (folder / "tracks.json").write_text("{ ei json", encoding="utf-8")

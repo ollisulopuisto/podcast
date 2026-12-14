@@ -563,13 +563,14 @@ def mix(
             # puheketjua, ei sovitusta puheeseen, ei vaimennusta eikä
             # keskikaistan leikkausta (``ducked``/``carve_db`` jätetään pois).
             # Mukana ``programme``, joten loppumiksauksen mittaus ja katto
-            # näkevät sen summassa.
+            # näkevät sen summassa. ``finished``: ei ohjelman nostoa eikä
+            # vetoa, mutta katon käyrä koskee sitä (``stems._lift``).
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": "",
                 "track": placed(t["path"], t["name"]),
                 "source": t["path"], "target": t["path"],
                 "speech": False, "programme": True, "stereo": True,
-                "bit_depth": 32,
+                "finished": True, "bit_depth": 32,
             })
 
         ducks = {}
