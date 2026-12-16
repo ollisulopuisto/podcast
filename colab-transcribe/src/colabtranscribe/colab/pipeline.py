@@ -125,14 +125,18 @@ def install_dependencies(model="whisper"):
         ])
     else:
         packages.append("moondream==2.6.1")
-    subprocess.run(["apt-get", "update", "-qq"], check=True, timeout=APT_TIMEOUT)
-    subprocess.run(
-        ["apt-get", "install", "-y", "-qq", "ffmpeg"], check=True, timeout=APT_TIMEOUT
-    )
+    install_ffmpeg()
     subprocess.run(
         ["pip", "install", "-q", *packages], check=True, timeout=PIP_TIMEOUT
     )
     configure_cuda_libs()
+
+
+def install_ffmpeg():
+    subprocess.run(["apt-get", "update", "-qq"], check=True, timeout=APT_TIMEOUT)
+    subprocess.run(
+        ["apt-get", "install", "-y", "-qq", "ffmpeg"], check=True, timeout=APT_TIMEOUT
+    )
 
 
 # 2. Aikaleimojen apufunktiot
@@ -1210,6 +1214,9 @@ def words_document(raw, language, timing="parakeet-ultra", rejected=0):
     mihin kohdistin osuu, ja siirtäminen kasaisi virheen eteenpäin (sama sääntö
     kuin podcast-magicin ``nhsx/write.py``:ssä). Jos alut ovat alle lattian
     päässä toisistaan, edeltävä saa lattian ja päällekkäisyys jää.
+
+    Sanan ``i`` (jos raakatuloksessa on) kulkee mukana: se on sanan paikka
+    nopeassa tiedostossa, josta ``--align-only`` lähti.
     """
     words = []
     for segment in raw.get("segments", []):
@@ -1220,7 +1227,7 @@ def words_document(raw, language, timing="parakeet-ultra", rejected=0):
                 continue
             text = (word.get("word") or "").strip()
             if text:
-                words.append([text, start, max(end, start + WORD_FLOOR_S)])
+                words.append([text, start, max(end, start + WORD_FLOOR_S), word.get("i")])
     words.sort(key=lambda w: w[1])
     for before, after in pairwise(words):
         if before[2] > after[1]:
@@ -1232,7 +1239,8 @@ def words_document(raw, language, timing="parakeet-ultra", rejected=0):
         "rejected": rejected,
         "words": [
             {"w": text, "s": round(start, 3), "e": round(end, 3)}
-            for text, start, end in words
+            | ({} if index is None else {"i": index})
+            for text, start, end, index in words
         ],
     }
 
@@ -1518,6 +1526,81 @@ def run_audio(input_dir, output_dir, model, language, initial_prompt, align=Fals
         print(f"Sanat luotu: {output_path} ({len(document['words'])} sanaa)", flush=True)
 
 
+def run_align(input_dir, output_dir):
+    """Valmiiden ``<nimi>.words.json``ien alut kohdistetaan ääneen; ei litterointia.
+
+    Jokaisen äänitiedoston vieressä syötekansiossa on sen nopea sanatiedosto.
+    Sanat ja niiden teksti pysyvät, ajat korjataan (``ctc-v1``), ja jokainen
+    sana saa ``i``:n, paikkansa nopeassa tiedostossa: kohdistettu sana voi
+    siirtyä naapurinsa ohi, jolloin järjestys muuttuu ja kuulas tarvitsee
+    pysyvän tunnisteen siirtääkseen omat muokkauksensa. Puuttuva sanatiedosto
+    on virhe ennen kuin kohdistinta ladataan.
+    """
+    names = sorted(f for f in os.listdir(input_dir) if f.lower().endswith(AUDIO_EXTENSIONS))
+    if not names:
+        raise RuntimeError(f"Syötekansiosta {input_dir} ei löydy yhtään äänitiedostoa.")
+    documents = {}
+    for name in names:
+        words_path = os.path.join(input_dir, _swap_audio_ext(name, ".words.json"))
+        if not os.path.isfile(words_path):
+            raise RuntimeError(
+                f"{os.path.basename(words_path)} puuttuu: kohdistus tarvitsee valmiin litteroinnin."
+            )
+        with open(words_path, encoding="utf-8") as f:
+            documents[name] = json.load(f)
+    os.makedirs(output_dir, exist_ok=True)
+    print("[kohdistin] Asennetaan torch ja ladataan kohdistin...", flush=True)
+    install_aligner()
+    check_aligner()
+    raws = {
+        name: {
+            "words": [
+                {"word": w["w"], "start": w["s"], "end": w["e"]}
+                for w in doc.get("words", [])
+            ]
+        }
+        for name, doc in documents.items()
+    }
+    aligned = align_files(
+        [
+            {"name": name, "audio": os.path.join(input_dir, name), "raw": raws[name]}
+            for name in names
+        ]
+    )
+    import wordalign
+
+    for name in names:
+        rows = aligned[name]["rows"]
+        given = raws[name]["words"]
+        if [r["word"] for r in rows] != [w["word"] for w in given]:
+            raise RuntimeError(
+                f"{name}: kohdistimen sanat eivät vastaa sanatiedostoa. Tiedostoa ei kirjoitettu."
+            )
+        if not any(r.get("ctc_start") is not None for r in rows):
+            raise RuntimeError(
+                f"Kohdistus oli päällä, mutta yksikään {name}:n sanoista ei kohdistunut. "
+                "Tiedostoa ei kirjoitettu."
+            )
+        words = [
+            word | {"i": index}
+            for index, word in enumerate(wordalign.refined(rows))
+        ]
+        unplaced = sum(1 for r in rows if r.get("ctc_start") is None)
+        document = words_document(
+            {"segments": [{"words": words}]},
+            documents[name].get("language", "fi"),
+            timing=ALIGN_TIMING,
+            rejected=unplaced,
+        )
+        print(f"  {name}: kohdistettu {len(rows) - unplaced}/{len(rows)} sanaa.", flush=True)
+        for reason in aligned[name]["rejected"][:10]:
+            print(f"    hylätty: {reason}", flush=True)
+        output_path = os.path.join(output_dir, _swap_audio_ext(name, ".words.json"))
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(document, f, ensure_ascii=False)
+        print(f"Sanat luotu: {output_path} ({len(document['words'])} sanaa)", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Hindenburg Litterointi ja Auto-Silence CLI"
@@ -1563,10 +1646,11 @@ def main():
     )
     parser.add_argument(
         "--source",
-        choices=["tracks", "downmix", "audio"],
+        choices=["tracks", "downmix", "audio", "align"],
         default="tracks",
         help="downmix: koko miksaus litteroidaan kerran ilman puhujia; "
-        "audio: pelkät äänitiedostot, sanat JSONina",
+        "audio: pelkät äänitiedostot, sanat JSONina; "
+        "align: valmiiden sanatiedostojen alut kohdistetaan, ei litterointia",
     )
     parser.add_argument(
         "--model",
@@ -1608,6 +1692,12 @@ def main():
     os.makedirs(input_dir, exist_ok=True)
     os.makedirs(output_dir, exist_ok=True)
 
+    if args.source == "align":
+        # Vain kohdistus: puheentunnistinta ei asenneta, ffmpeg purkaa äänen.
+        install_ffmpeg()
+        run_align(input_dir, output_dir)
+        print("\nKoko putki suoritettu onnistuneesti.", flush=True)
+        return
     print("[vaihe 1/4] Asennetaan riippuvuudet (apt ja pip)...", flush=True)
     install_dependencies(args.model)
     print("[vaihe 1/4] Riippuvuudet asennettu.", flush=True)
