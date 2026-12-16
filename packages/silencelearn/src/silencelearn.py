@@ -257,6 +257,32 @@ def _region_at(regions: list[Region], programme_time: float) -> Region | None:
     return None
 
 
+class _RegionLookup:
+    """Index disjoint spans; overlapping input keeps the first-match scan."""
+
+    def __init__(self, regions: list[Region]):
+        self.regions = regions
+        self.starts: list[float] | None = None
+        if len(regions) <= 1:
+            return
+        previous_end = float("-inf")
+        for region in regions:
+            if not previous_end <= region.start < region.end:
+                return
+            previous_end = region.end
+        self.starts = [r.start for r in regions]
+
+    def at(self, point: float) -> Region | None:
+        if self.starts is None:
+            return _region_at(self.regions, point)
+        index = bisect_right(self.starts, point) - 1
+        if index >= 0:
+            region = self.regions[index]
+            if region.start <= point < region.end:
+                return region
+        return None
+
+
 def _muted_blocks(regions: list[Region]) -> list[tuple[float, float]]:
     """Vaimennetut alueet lohkoina ``(alku, pituus)``: vierekkäiset yhdistetty."""
     spans = sorted((r.start, r.end) for r in regions if r.muted)
@@ -336,6 +362,7 @@ def calibrate(tracks: list[Track], source: Source) -> dict[str, Calibration]:
     """
     words = _Words(source)
     regions = {t.name: sorted(t.regions, key=lambda r: r.start) for t in tracks}
+    region_lookup = {name: _RegionLookup(spans) for name, spans in regions.items()}
     edited = horizon(tracks)
 
     unmuted: dict[str, list[tuple[float, float]]] = {}
@@ -352,7 +379,7 @@ def calibrate(tracks: list[Track], source: Source) -> dict[str, Calibration]:
         starts[track.name] = [w[0] for w in unmuted[track.name]]
 
     def level_at(name: str, begin: float, end: float) -> float | None:
-        region = _region_at(regions[name], begin)
+        region = region_lookup[name].at(begin)
         if region is None:
             return None
         file_start = region.offset + (begin - region.start)
