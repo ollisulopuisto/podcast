@@ -114,12 +114,15 @@ def make_aligner(install: str = INSTALL):
         ) from exc
 
     bundle = torchaudio.pipelines.MMS_FA
-    model = bundle.get_model(with_star=False).eval()
+    # GPU:lla jos sellainen on: Colabin CPU:lla neljä tunnin raitaa ei
+    # kohdistunut kolmessa tunnissa (omistaja, 2026-12-16).
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = bundle.get_model(with_star=False).eval().to(device)
     tokenizer = bundle.get_tokenizer()
     aligner = bundle.get_aligner()
 
     def align(chunk, words):
-        waveform = torch.from_numpy(np.array(chunk, dtype=np.float32))[None, :]
+        waveform = torch.from_numpy(np.array(chunk, dtype=np.float32))[None, :].to(device)
         with torch.inference_mode():
             emission, _ = model(waveform)
         spans = aligner(emission[0], tokenizer(words))
