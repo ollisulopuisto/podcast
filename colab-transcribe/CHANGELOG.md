@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+- **`--align` runs the aligner on the GPU.** The forced aligner (`wordalign`, MMS_FA) loaded its model on the CPU even on a GPU runtime, so four one-hour tracks had not aligned when the 3 h limit for one remote command ran out (exit 124 in stage `align`, file 2 of 4). The model and the audio now go to CUDA when it is there. Unit-tested with a fake torch; not yet run on a real Colab.
+
 - **The Colab run installs PyAV 18.1.1 instead of 18.1.0**, which was pulled from PyPI for memory corruption. Not run on a real Colab.
 - **`--events` sends a `heartbeat` every 30 s while the remote run is going.** The forced aligner (and a long Whisper pass) can print nothing for minutes, so a host could not tell a slow run from a dead one. The `heartbeat` event has `elapsed` seconds and, in a stage, `stage` (with `index`, `total`, `name` for `transcribe` and `align`). Contract: `docs/KUULAS-COLAB.md`. Tested with a silent fake process; not run on a real Colab.
 

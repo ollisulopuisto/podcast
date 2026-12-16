@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- `make_aligner` runs the model on CUDA when it is available, on the CPU otherwise. On Colab it ran on the CPU and did not finish four one-hour tracks in 3 h.
+
 ## [2026.10.19.1] - 2026-10-19
 
 ### Added

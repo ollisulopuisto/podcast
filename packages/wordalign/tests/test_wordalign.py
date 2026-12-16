@@ -266,12 +266,19 @@ class _Spans(list):
     pass
 
 
-def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),)):
-    """Valekirjastot: kaikki muu kuin neuroverkko on oikeaa koodia."""
+def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),), cuda=False):
+    """Valekirjastot: kaikki muu kuin neuroverkko on oikeaa koodia.
+
+    Palauttaa listan laitteista, joille malli ja ääni siirrettiin."""
+    moved = []
 
     class Tensor:
         def __init__(self, array):
             self.array = array
+
+        def to(self, device):
+            moved.append(("audio", device))
+            return self
 
         def __getitem__(self, index):
             return Tensor(self.array[index])
@@ -290,6 +297,7 @@ def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),)):
             return False
 
     torch.inference_mode = lambda: _Mode()
+    torch.cuda = types.SimpleNamespace(is_available=lambda: cuda)
 
     class Span:
         def __init__(self, start, end):
@@ -303,6 +311,10 @@ def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),)):
 
             class Model:
                 def eval(self):
+                    return self
+
+                def to(self, device):
+                    moved.append(("model", device))
                     return self
 
                 def __call__(self, waveform):
@@ -331,6 +343,21 @@ def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),)):
     torchaudio.pipelines = types.SimpleNamespace(MMS_FA=Bundle())
     monkeypatch.setitem(sys.modules, "torch", torch)
     monkeypatch.setitem(sys.modules, "torchaudio", torchaudio)
+    return moved
+
+
+def test_the_aligner_runs_on_the_gpu_when_there_is_one(monkeypatch):
+    """On Colab the model ran on the CPU: 4 one-hour tracks did not align in
+    the 3 h a remote command may take (owner, 2026-12-16)."""
+    moved = _fake_libraries(monkeypatch, cuda=True)
+    align.make_aligner()(np.zeros(RATE, dtype=np.float32), ["niin"])
+    assert moved == [("model", "cuda"), ("audio", "cuda")]
+
+
+def test_without_a_gpu_the_aligner_stays_on_the_cpu(monkeypatch):
+    moved = _fake_libraries(monkeypatch, cuda=False)
+    align.make_aligner()(np.zeros(RATE, dtype=np.float32), ["niin"])
+    assert moved == [("model", "cpu"), ("audio", "cpu")]
 
 
 def test_the_torchaudio_aligner_turns_frames_into_seconds(monkeypatch):
