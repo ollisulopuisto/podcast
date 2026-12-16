@@ -122,6 +122,29 @@ Run on the 10-minute clip `olli.wav` (600 s cut from the raw `Olli 1.wav`, 760 w
 - **Still unmeasured:** wall time and cost for the whole run and per stage (install, weights, transcribe, align) - the log has no timestamps, and the number should be taken from a timed run, not from memory; a long recording (drift); a second speaker.
 
 
+## Fast transcript first, exact starts later: `--align-only` (2026-12-16)
+
+The owner's wish: kuulas shows the transcript as soon as possible and gets the corrected word starts afterwards.
+`--align` makes the whole run wait for the torch install, the 1.2 GB of aligner weights and the alignment.
+
+1. Run `--audio <file>... --json <folder>` **without** `--align` (add `--keep-session` to reuse the VM next).
+   The result is `timing: "whisper"` (or `"parakeet-ultra"`). Show it.
+2. Run the same command with `--align-only` instead. Nothing is transcribed and no speech recognizer is installed.
+   Each `<folder>/<stem>.words.json` must exist and must not already be `ctc-v1` (otherwise exit 1 with the reason).
+   The file is uploaded next to its audio, aligned, and **replaced** with `timing: "ctc-v1"`. With the same session
+   the audio comes from the upload cache and is not sent again.
+3. **Same words, new times.** The aligned file has the same words with the same text. Each word has
+   **`i`: its index in the fast file's `words`**. Use `i` to carry the editor's own changes over. Do not use array position:
+   a corrected word can move past its neighbour, and the list is in time order.
+4. **Failure keeps the fast file.** If the run fails or does not bring back a `ctc-v1` file, the fast file stays as it was
+   and the exit code is 1 (`missing_words` event with `files`). Nothing aligned at all is a failure, as with `--align`.
+   kuulas keeps showing the fast version.
+
+`--events`, `--progress` and SIGTERM work as in the transcription run. The stages are `upload` (audio, words, aligner)
+and `align`, with no `install` for the recognizer. Colab only: `--backend orukeet` already aligns as part of
+transcription and `--backend parakeet` has no aligner. **Tested against a fake aligner and a fake Colab
+transport; not run on a real Colab.**
+
 ## Live events: `--events` (kuulas BUGS 107, 2026-10-23)
 
 kuulas reads `PROGRESS` lines and finds the Colab CLI's own notices and "Session ... appears to be lost" in the text

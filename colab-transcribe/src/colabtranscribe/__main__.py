@@ -86,6 +86,12 @@ def build_parser() -> argparse.ArgumentParser:
         "Asentaa torchin Colab-koneelle; ei vielä mitattu kuinka kauan se kestää",
     )
     parser.add_argument(
+        "--align-only",
+        action="store_true",
+        help="--audio: älä litteroi, vaan kohdista --json-kansion valmiiden "
+        "<nimi>.words.json-tiedostojen alut ääneen Colabissa ja korvaa ne (timing: ctc-v1)",
+    )
+    parser.add_argument(
         "--progress",
         action="store_true",
         help="--audio: kirjoita rivit 'PROGRESS <0-100> <viesti>' (prosentti ei laske)",
@@ -259,7 +265,7 @@ def _audio_problem(args: argparse.Namespace) -> str | None:
     if not args.audio:
         if args.json:
             return "--json vaatii vähintään yhden --audio-tiedoston."
-        if args.align:
+        if args.align or args.align_only:
             return "--align kuuluu --audio-tilaan: anna myös --audio ja --json."
         if args.events:
             return "--events kuuluu --audio-tilaan: anna myös --audio ja --json."
@@ -288,6 +294,25 @@ def _audio_problem(args: argparse.Namespace) -> str | None:
                 f"Kahdella tiedostolla on sama nimi ({path.stem}): {previous} ja {name}. "
                 "Tulokset kirjoittaisivat toistensa päälle."
             )
+    if args.align_only:
+        return _align_only_problem(args)
+    return None
+
+
+def _align_only_problem(args: argparse.Namespace) -> str | None:
+    """``--align-only``: jokaisella äänellä on nopea, vielä kohdistamaton sanatiedosto."""
+    if args.align:
+        return "--align-only ja --align eivät mene yhteen: --align litteroi ja kohdistaa kerralla."
+    for name in args.audio:
+        words = Path(args.json) / f"{Path(name).stem}.words.json"
+        try:
+            doc = json.loads(words.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return f"--align-only tarvitsee valmiin litteroinnin: {words} puuttuu."
+        except (OSError, ValueError) as error:
+            return f"--align-only: {words} ei ole luettava sanatiedosto ({error})."
+        if doc.get("timing") == driver.ALIGN_TIMING:
+            return f"{words.name} on jo kohdistettu ({driver.ALIGN_TIMING})."
     return None
 
 
@@ -402,6 +427,18 @@ def run_audio_mode(args: argparse.Namespace, dry_run: bool) -> int:
     return code
 
 
+def _is_result(path: Path, align_only: bool) -> bool:
+    """Onko ``path`` tämän ajon tulos: kohdistusajossa vain ``ctc-v1``-tiedosto käy."""
+    if not path.is_file():
+        return False
+    if not align_only:
+        return True
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("timing") == driver.ALIGN_TIMING
+    except (OSError, ValueError):
+        return False
+
+
 def _run_audio_mode(
     args: argparse.Namespace, dry_run: bool, defer_done: bool = False
 ) -> int:
@@ -420,6 +457,7 @@ def _run_audio_mode(
         model=args.model or env_opts.model,
         language=args.language or "fi",
         align=args.align,
+        align_only=args.align_only,
         allow_low_memory=args.allow_low_memory,
         backend=args.backend if args.backend is not None else env_opts.backend,
         parakeet_model=args.parakeet_model or env_opts.parakeet_model,
@@ -482,7 +520,8 @@ def _run_audio_mode(
     expected = [out_dir / f"{Path(a).stem}.words.json" for a in audio]
     # Vanha tiedosto ei saa mennä uuden ajon tuloksesta: puuttuva tulos olisi
     # muuten hiljaa «onnistunut».
-    for path in expected:
+    # --align-only: tiedostot ovat syöte; ne korvataan vasta onnistuneella latauksella.
+    for path in expected if not options.align_only else ():
         path.unlink(missing_ok=True)
 
     lost = {"seen": False, "update_told": False}
@@ -547,7 +586,7 @@ def _run_audio_mode(
                 stage=stopped_in,
             )
         return code
-    missing = [p for p in expected if not p.is_file()]
+    missing = [p for p in expected if not _is_result(p, options.align_only)]
     if missing:
         names = ", ".join(p.name for p in missing)
         message = (

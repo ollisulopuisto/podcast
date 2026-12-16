@@ -144,6 +144,11 @@ asennuksen koko ja kesto sekä se, sopiiko kohdistin yhteen litteroinnin CUDA-ki
 mittaamatta. `docs/KUULAS-TIMECODES.md` sisältää aiemman Whisper-ajon mittauksen; sitä ei voi
 siirtää Parakeet Ultralle. Parakeet Ultran podcast-tarkkuutta ei ole tässä repossa mitattu.
 
+`--align-only` (`--audio`n ja `--json`in kanssa) ei litteroi: se kohdistaa kansion valmiin
+`<nimi>.words.json`in sanat ääneen ja korvaa tiedoston (`ctc-v1`, jokaisella sanalla `i`, sen paikka
+nopeassa tiedostossa). Litteroi ensin ilman `--align`ia nopeaa tulosta varten ja aja tämä sitten;
+kun ensimmäisessä ajossa on `--keep-session`, ääntä ei ladata kahdesti. Vain Colab. Ei vielä ajettu oikeassa Colabissa.
+
 ## Vaatimukset
 
 * [uv](https://docs.astral.sh/uv/) (`brew install uv`). `colab`-komentorivityökalu on riippuvuus ja tulee `uvx`:n mukana, kiinnitettynä yhteensopivaan `jupyter-kernel-client` 0.9.0 -pyörään.

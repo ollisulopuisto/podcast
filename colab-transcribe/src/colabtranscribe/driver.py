@@ -42,6 +42,8 @@ LEARN_REMOTE = "/content/silencelearn.py"
 #: Colabiin skriptin viereen vain kun ``--align`` on päällä.
 ALIGN_MODULE = Path(wordalign.__file__)
 ALIGN_REMOTE = "/content/wordalign.py"
+#: Kohdistetun sanatiedoston ``timing``; sama sääntö kuin pilviskriptin ``ALIGN_TIMING``.
+ALIGN_TIMING = "ctc-v" + wordalign.VERSION.removeprefix("ctc")
 
 #: Suora siirto: tätä isommat syötteet lähetetään paloina. 88,1 MB:n FLAC
 #: kaatui `colab upload`issa HTTP 400:een; 4 MB:n WAV on mennyt läpi. Raja ja
@@ -507,7 +509,7 @@ def plan_audio_commands(
     commands.append(
         ["colab", "upload", "-s", options.session, str(PIPELINE_SCRIPT), "/content/pipeline.py"]
     )
-    if options.align:
+    if options.align or options.align_only:
         commands.append(
             ["colab", "upload", "-s", options.session, str(ALIGN_MODULE), ALIGN_REMOTE]
         )
@@ -523,6 +525,16 @@ def plan_audio_commands(
             remote = remote_input
         uploads.append((str(source), remote, remote_input))
     commands.extend(_upload_commands(options, uploads))
+    if options.align_only:
+        # Nopea sanatiedosto äänen viereen; ääni itse tulee välimuistista,
+        # jos sama istunto litteroi sen juuri (--keep-session).
+        out_dir = options.resolved_output_dir()
+        for f in audio_files:
+            words = f"{Path(f).stem}.words.json"
+            commands.append(
+                ["colab", "upload", "-s", options.session, str(out_dir / words),
+                 f"{REMOTE_INPUT}/{words}"]
+            )
     remote_call = " ".join(
         ["python3", "/content/pipeline.py", *map(shlex.quote, pipeline_args(options))]
     )

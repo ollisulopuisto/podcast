@@ -76,6 +76,11 @@ class RunOptions:
     # Vain ``source="audio"``: sanojen alut kohdistetaan ääneen Colabissa
     # (``wordalign``), ja tiedoston ``timing`` on silloin ``ctc-v1``.
     align: bool = False
+    # Vain ``source="audio"`` ja Colab: litterointia ei ajeta, vaan
+    # ``--json``-kansion valmiin ``<nimi>.words.json``in alut kohdistetaan
+    # ääneen (``ctc-v1``). kuulas saa näin ensin nopean litteroinnin ja
+    # tarkat alut myöhemmin (``docs/KUULAS-COLAB.md``).
+    align_only: bool = False
     # Litterointitausta: "colab" (Colab GPU, oletus) tai "parakeet" (paikallinen Apple Silicon).
     allow_low_memory: bool = False
     backend: str = "colab"
@@ -109,6 +114,12 @@ class RunOptions:
             )
         if self.align and self.source != "audio":
             raise ValueError("align vaatii source=audio")
+        if self.align_only and (
+            self.source != "audio" or self.backend != "colab" or self.align
+        ):
+            raise ValueError(
+                "align_only vaatii source=audio ja backend=colab eikä käy yhteen alignin kanssa"
+            )
         if not self.model.strip():
             raise ValueError("model ei saa olla tyhjä")
         if self.backend == "colab" and self.model not in CLOUD_MODELS:
@@ -213,7 +224,9 @@ def pipeline_args(options: RunOptions) -> list[str]:
         "--prompt",
         options.prompt,
     ]
-    if options.source != "tracks":
+    if options.align_only:
+        args += ["--source", "align"]
+    elif options.source != "tracks":
         args += ["--source", options.source]
     args += ["--model", options.model]
     if options.source == "audio":

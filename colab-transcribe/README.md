@@ -137,6 +137,10 @@ own folder on the VM and loads about 1.2 GB of weights, and it checks that **bef
 broken aligner stops the run without spending GPU time. If no word at all gets aligned the run fails
 instead of writing a file marked as corrected. **Not run on a real Colab yet:** the install size and
 time, and whether the aligner coexists with the transcriber's CUDA libraries, are unmeasured.
+`--align-only` (with `--audio` and `--json`) skips transcription: it aligns the words already in
+`<folder>/<name>.words.json` and replaces the file (`ctc-v1`, each word with `i`, its index in the
+fast file). Transcribe without `--align` first for a fast result, then run this; with
+`--keep-session` on the first run the audio is not uploaded twice. Colab only. Not run on a real Colab yet.
 `docs/KUULAS-TIMECODES.md` records measurements from the former Whisper backend; they do not
 transfer to Parakeet Ultra. Podcast accuracy has not been measured in this repository.
 
