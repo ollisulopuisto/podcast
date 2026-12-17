@@ -114,7 +114,7 @@ Kaikki `--audio`-tiedostot menevät samaan Colab-istuntoon ja `sanat/<nimi>.word
 takaisin: `{"version":1,"timing":"whisper","language":"fi","rejected":0,"words":[{"w","s","e"}]}`,
 sekunteja kyseisen tiedoston alusta, aikajärjestyksessä ja `s < e` (päällekkäisyys lyhentää
 aiempaa sanaa). Ei `.nhsx`:ää eikä Auto-Silencea. Siirto on aina suora: ääni menee Googlen
-Colab-koneelle eikä Driven kautta. Whisper large-v3-turbo on oletus; `--model parakeet-ultra` valitsee Parakeet Ultran. Molemmat palauttavat sanakohtaiset ajat. `--prompt` välitetään Faster-Whisperille; Parakeet Ultra ohittaa sen. `--backend orukeet` käyttää Orukeetin natiivia paikallisruntimea ilman Colabia;
+Colab-koneelle eikä Driven kautta. Se lähtee puheen taajuudella: 16 kHz, mono, 16 bittiä, FLACina (noin viidesosa 48 kHz:n 24-bittisestä WAVista), koska Whisper ja kohdistin muuntavat äänen Colabissa joka tapauksessa 16 kHz:n monoksi. Ajat eivät muutu. `--no-compress` lähettää tiedoston sellaisenaan, samoin tiedoston jota libsndfile ei lue (m4a, mp4). Whisper large-v3-turbo on oletus; `--model parakeet-ultra` valitsee Parakeet Ultran. Molemmat palauttavat sanakohtaiset ajat. `--prompt` välitetään Faster-Whisperille; Parakeet Ultra ohittaa sen. `--backend orukeet` käyttää Orukeetin natiivia paikallisruntimea ilman Colabia;
 se kohdistaa lauseiden sanat CTC:llä (`timing: "orukeet-ctc"`). `--progress` tulostaa rivit `PROGRESS <0-100> <viesti>`, joiden luku ei
 laske. Sanaton tiedosto tai puuttuva tulos antaa poistumiskoodin 1 ja syyn stderriin; samannimiset
 vanhat `*.words.json` poistetaan ennen ajoa, ettei vanha kelpaa uudeksi. SIGTERM ja Ctrl+C

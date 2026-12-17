@@ -456,6 +456,7 @@ def _upload_commands(
     options: RunOptions,
     uploads: list[tuple[str, str, str]],
     extra_dirs: list[str] = (),
+    speech: frozenset[str] = frozenset(),
 ) -> list[list[str]]:
     """Kansiot, lataukset ja kovat linkit: ``(lähde, välimuistipolku, syötepolku)``."""
     commands: list[list[str]] = []
@@ -473,7 +474,9 @@ def _upload_commands(
             big = Path(source_str).stat().st_size > CHUNK_ABOVE
         except OSError:
             big = False
-        if big and options.compress and _flac_bitdepth(Path(source_str)):
+        if source_str in speech:
+            commands.append(["speech-upload", options.session, source_str, remote])
+        elif big and options.compress and _flac_bitdepth(Path(source_str)):
             commands.append(["flac-upload", options.session, source_str, remote])
         elif big:
             commands.append(["chunked-upload", options.session, source_str, remote])
@@ -516,15 +519,22 @@ def plan_audio_commands(
     if reuse_session:
         commands.append(["cache-list", options.session])
     uploads = []
+    speech = set()
     for f in audio_files:
         source = Path(f)
         remote_input = f"{REMOTE_INPUT}/{source.name}"
+        # Puheen taajuudella (16 kHz mono): skripti purkaa äänen siihen joka
+        # tapauksessa. ``--no-compress`` ja tiedosto jota libsndfile ei lue
+        # (m4a, mp4) lähtevät sellaisinaan.
+        as_speech = options.compress and speech_readable(source)
         try:
-            remote = cache_path(source)
+            remote = speech_cache_path(source) if as_speech else cache_path(source)
         except OSError:
             remote = remote_input
+        if as_speech:
+            speech.add(str(source))
         uploads.append((str(source), remote, remote_input))
-    commands.extend(_upload_commands(options, uploads))
+    commands.extend(_upload_commands(options, uploads, speech=frozenset(speech)))
     if options.align_only:
         # Nopea sanatiedosto äänen viereen; ääni itse tulee välimuistista,
         # jos sama istunto litteroi sen juuri (--keep-session).
@@ -594,6 +604,8 @@ def describe_command(command: list[str]) -> str:
     cmd0 = command[0]
     if cmd0 == "flac-upload":
         return f"Pakataan ja siirretään {Path(command[2]).name} FLACina..."
+    if cmd0 == "speech-upload":
+        return f"Siirretään {Path(command[2]).name} puheen taajuudella (16 kHz FLAC)..."
     if cmd0 == "chunked-upload":
         return f"Siirretään isoa tiedostoa {Path(command[2]).name} paloina..."
     if cmd0 == "drive" and len(command) > 1 and command[1] == "upload":
@@ -632,7 +644,7 @@ def stage_of(command: list[str]) -> str | None:
     if not command:
         return None
     cmd0 = command[0]
-    if cmd0 in ("flac-upload", "chunked-upload", "drive"):
+    if cmd0 in ("flac-upload", "speech-upload", "chunked-upload", "drive"):
         return "upload"
     if cmd0 != "colab" or len(command) < 2:
         return None
@@ -703,7 +715,7 @@ def upload_info(command: list[str]) -> tuple[str | None, int | None, str | None]
     cmd0 = command[0] if command else ""
     local: str | None = None
     via = "direct"
-    if cmd0 in ("flac-upload", "chunked-upload") and len(command) >= 3:
+    if cmd0 in ("flac-upload", "speech-upload", "chunked-upload") and len(command) >= 3:
         local = command[2]
     elif cmd0 == "colab" and len(command) >= 6 and command[1] == "upload":
         local = command[4]
@@ -984,7 +996,6 @@ def _upload_as_flac(
     if decoder is None:
         return _upload_in_chunks(
             session, source, remote, log, timeout, on_bytes, verbose=verbose)
-    remote_flac = f"{remote}.flac"
     with tempfile.TemporaryDirectory() as tmp:
         flac = Path(tmp) / "a.flac"
         log(f"Pakataan {source.name} FLACiksi (häviötön)...")
@@ -993,27 +1004,111 @@ def _upload_as_flac(
         ) as dst:
             while len(block := src.read(1 << 20, dtype="int32")):
                 dst.write(block)
-        log(f"{source.stat().st_size / 1e6:.0f} MB -> {flac.stat().st_size / 1e6:.0f} MB")
-        # 2026-11-02: Colab's single-file endpoint returned HTTP 400 for an
-        # observed 88 MB FLAC; use the already-tested 64 MiB chunk transport.
-        if flac.stat().st_size > CHUNK_BYTES:
-            original = source.stat().st_size
+        return _send_packed(session, source, flac, remote, decoder, log, timeout,
+                            on_bytes, verbose)
 
-            def packed(done: int, total: int) -> None:
-                # Tavut ovat lähetettävän FLACin: käyttäjä näkee, paljonko oikeasti
-                # siirtyy. ``original`` kertoo alkuperäisen koon vertailuksi.
-                if on_bytes is not None:
-                    on_bytes(done, total, packed="flac", original=original)
 
-            code = _upload_in_chunks(
-                session, flac, remote_flac, log, timeout, packed, verbose=verbose)
-        else:
-            code = _execute_single(
-                ["colab", "upload", "-s", session, str(flac), remote_flac],
-                log,
-                timeout=timeout,
-                verbose=verbose,
-            )
+#: Puheen taajuus: Colabin skripti purkaa äänen tähän (``pipeline.DOWNMIX_RATE``) ja
+#: kohdistin samoin (``wordalign.RATE``). Kaikki tämän yli on siirrossa turhaa.
+SPEECH_RATE = 16000
+#: Lohko jonka puhekopion teko lukee kerrallaan (kehyksiä).
+SPEECH_BLOCK = 1 << 18
+
+
+def speech_readable(path: Path) -> bool:
+    """Voiko tiedostosta tehdä puhekopion tässä (libsndfile lukee sen)?"""
+    import soundfile as sf
+
+    try:
+        sf.info(path)
+    except (OSError, RuntimeError):
+        return False
+    return True
+
+
+def speech_cache_path(source: Path) -> str:
+    """Puhekopion paikka välimuistissa: oma kansio, jotta sama tiedosto täydellä
+    taajuudella (``cache_path``, .nhsx-tila) ei löydä tätä."""
+    return f"{REMOTE_CACHE}/{_content_key(str(source))}-16k/data.wav"
+
+
+def _upload_as_speech(
+    session: str,
+    source: Path,
+    remote: str,
+    log: Callable[[str], None],
+    timeout: float | None = None,
+    on_bytes: Callable[..., None] | None = None,
+    verbose: bool = True,
+) -> int:
+    """Tee äänestä 16 kHz:n 16-bittinen mono-FLAC, lähetä se ja pura Colabissa
+    WAViksi polkuun ``remote``.
+
+    Kanavat keskiarvoistetaan kuten ``ffmpeg -ac 1``; taajuus muunnetaan soxrilla,
+    joka ei siirrä aikaa (sanojen alut pysyvät paikallaan). Liian kova näyte
+    leikataan, ei kierrä ympäri."""
+    import numpy as np
+    import soundfile as sf
+    import soxr
+
+    top = 32767 / 32768
+    with tempfile.TemporaryDirectory() as tmp:
+        flac = Path(tmp) / "a.flac"
+        log(f"Tehdään {source.name}sta puhekopio (16 kHz, mono, FLAC)...")
+        with sf.SoundFile(source) as src, sf.SoundFile(
+            flac, "w", SPEECH_RATE, 1, format="FLAC", subtype="PCM_16"
+        ) as dst:
+            stream = soxr.ResampleStream(src.samplerate, SPEECH_RATE, 1, dtype="float32",
+                                         quality="HQ")
+            while True:
+                block = src.read(SPEECH_BLOCK, dtype="float32", always_2d=True)
+                last = len(block) < SPEECH_BLOCK
+                mono = np.ascontiguousarray(block.mean(axis=1, dtype="float32"))
+                out = stream.resample_chunk(mono, last=last)
+                if len(out):
+                    dst.write(np.clip(out, -1.0, top))
+                if last:
+                    break
+        return _send_packed(session, source, flac, remote, "pcm_s16le", log, timeout,
+                            on_bytes, verbose)
+
+
+def _send_packed(
+    session: str,
+    source: Path,
+    flac: Path,
+    remote: str,
+    decoder: str,
+    log: Callable[[str], None],
+    timeout: float | None,
+    on_bytes: Callable[..., None] | None,
+    verbose: bool,
+) -> int:
+    """Lähetä ``source``sta tehty FLAC ja pura se Colabissa WAViksi ``remote``en.
+
+    Siirron tavut ovat FLACin; ``original`` kertoo lähteen koon vertailuksi."""
+    remote_flac = f"{remote}.flac"
+    original = source.stat().st_size
+    log(f"{original / 1e6:.0f} MB -> {flac.stat().st_size / 1e6:.0f} MB")
+    # 2026-11-02: Colab's single-file endpoint returned HTTP 400 for an
+    # observed 88 MB FLAC; use the already-tested chunk transport.
+    if flac.stat().st_size > CHUNK_BYTES:
+
+        def packed(done: int, total: int) -> None:
+            # Tavut ovat lähetettävän FLACin: käyttäjä näkee, paljonko oikeasti
+            # siirtyy. ``original`` kertoo alkuperäisen koon vertailuksi.
+            if on_bytes is not None:
+                on_bytes(done, total, packed="flac", original=original)
+
+        code = _upload_in_chunks(
+            session, flac, remote_flac, log, timeout, packed, verbose=verbose)
+    else:
+        code = _execute_single(
+            ["colab", "upload", "-s", session, str(flac), remote_flac],
+            log,
+            timeout=timeout,
+            verbose=verbose,
+        )
     if code != 0:
         return code
     q, qf = shlex.quote(remote), shlex.quote(remote_flac)
@@ -1095,7 +1190,7 @@ def _upload_in_chunks(
 
 def _upload_target(command: list[str]) -> tuple[str, str] | None:
     """``(paikallinen, Colabin polku)`` jos komento on lataus, muuten None."""
-    if command[0] in ("flac-upload", "chunked-upload") and len(command) >= 4:
+    if command[0] in ("flac-upload", "speech-upload", "chunked-upload") and len(command) >= 4:
         return command[2], command[3]
     if command[:2] == ["colab", "upload"] and len(command) >= 6:
         return command[4], command[5]
@@ -1250,6 +1345,15 @@ def run(
             target = _upload_target(command)
             if target is not None and target[1] in cached:
                 log(f"{Path(target[0]).name}: jo Colabissa, ei ladata uudestaan.")
+                continue
+
+            if command[0] == "speech-upload":
+                code = _upload_as_speech(
+                    command[1], Path(command[2]), command[3], log, timeout, on_bytes,
+                    verbose=verbose,
+                )
+                if code != 0:
+                    return code
                 continue
 
             if command[0] == "flac-upload":

@@ -111,7 +111,7 @@ Every `--audio` file goes up in the same Colab session and `words/<name>.words.j
 back: `{"version":1,"timing":"whisper","language":"fi","rejected":0,"words":[{"w","s","e"}]}`,
 seconds from the start of that file, in time order with `s < e` (an overlap shortens the
 earlier word). No `.nhsx`, no Auto-Silence. The transfer is always direct: the audio goes to
-a Google Colab VM and not through Drive. Whisper large-v3-turbo is the default through Faster-Whisper; choose Parakeet Ultra
+a Google Colab VM and not through Drive. It goes at speech rate: 16 kHz, mono, 16-bit, as FLAC (about a fifth of a 48 kHz 24-bit WAV), because Whisper and the aligner turn the audio into 16 kHz mono on Colab anyway. Times are unchanged. `--no-compress` sends the file as it is, and so does a file libsndfile cannot read (m4a, mp4). Whisper large-v3-turbo is the default through Faster-Whisper; choose Parakeet Ultra
 with `--model parakeet-ultra`. Both return word timestamps. `--prompt` is passed to Faster-Whisper; Parakeet Ultra ignores it.
 `--backend orukeet` uses Orukeet's native local runtime without a Colab session and aligns its
 segment text to word times with CTC (`timing: "orukeet-ctc"`). `--progress` prints `PROGRESS <0-100> <message>`
