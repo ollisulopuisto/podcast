@@ -970,7 +970,7 @@ def _upload_as_flac(
     remote: str,
     log: Callable[[str], None],
     timeout: float | None = None,
-    on_bytes: Callable[[int, int], None] | None = None,
+    on_bytes: Callable[..., None] | None = None,
     verbose: bool = True,
 ) -> int:
     """Pakkaa WAV FLACiksi, lähetä, ja pura Colabissa samannimiseksi WAViksi.
@@ -1000,10 +1000,10 @@ def _upload_as_flac(
             original = source.stat().st_size
 
             def packed(done: int, total: int) -> None:
-                # Tavut ovat alkuperäisen tiedoston: ``done`` ja ``total`` eivät
-                # saa olla eri yksiköissä kuin vaiheen alun ``total``.
+                # Tavut ovat lähetettävän FLACin: käyttäjä näkee, paljonko oikeasti
+                # siirtyy. ``original`` kertoo alkuperäisen koon vertailuksi.
                 if on_bytes is not None:
-                    on_bytes(int(done / total * original), original)
+                    on_bytes(done, total, packed="flac", original=original)
 
             code = _upload_in_chunks(
                 session, flac, remote_flac, log, timeout, packed, verbose=verbose)
@@ -1038,7 +1038,7 @@ def _upload_in_chunks(
     remote: str,
     log: Callable[[str], None],
     timeout: float | None = None,
-    on_bytes: Callable[[int, int], None] | None = None,
+    on_bytes: Callable[..., None] | None = None,
     verbose: bool = True,
 ) -> int:
     """Lähetä iso tiedosto paloina ja liitä ne Colabissa: yhden palan virhe
@@ -1181,9 +1181,10 @@ def run(
                     if target is None or target[1] not in cached:  # ei jo Colabissa
                         trail.enter(stage, name=name, via=via, size=size)
 
-                        def on_bytes(done, total, name=name, via=via):
+                        def on_bytes(done, total, name=name, via=via, **packed):
                             events.emit(
-                                "transfer", name=name, via=via, done=done, total=total
+                                "transfer", name=name, via=via, done=done, total=total,
+                                **packed,
                             )
                 else:
                     trail.enter(stage)

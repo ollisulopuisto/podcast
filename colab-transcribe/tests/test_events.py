@@ -13,6 +13,7 @@ import json
 import os
 import tarfile
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -469,9 +470,10 @@ def test_a_big_file_reports_bytes_after_every_chunk(tmp_path, monkeypatch, capsy
                    ("Big.wav", "direct", 25, 25)]
 
 
-def test_a_packed_big_file_reports_bytes_of_the_original_file(tmp_path, monkeypatch, capsys):
-    """FLACina lähetettäessä lukua ei pidä näyttää eri yksiköissä: tavut ovat
-    alkuperäisen tiedoston, jotta ``done`` ja ``total`` kuuluvat yhteen."""
+def test_a_packed_big_file_reports_the_bytes_that_are_sent(tmp_path, monkeypatch, capsys):
+    """FLACina lähetettäessä ``done`` ja ``total`` ovat lähetettävän FLACin tavuja:
+    käyttäjä näkee, paljonko oikeasti siirtyy. ``packed`` ja ``original`` kertovat,
+    että tiedosto on pakattu ja kuinka iso alkuperäinen oli."""
     import numpy as np
     import soundfile as sf
 
@@ -480,16 +482,37 @@ def test_a_packed_big_file_reports_bytes_of_the_original_file(tmp_path, monkeypa
     sf.write(source, np.random.default_rng(1).normal(0, 0.1, 48000).astype("float32"), 48000,
              subtype="PCM_24")
     size = source.stat().st_size
+    sent: list[int] = []
+
+    def fake_execute(command, *a, **k):
+        if command[:2] == ["colab", "upload"]:
+            sent.append(Path(command[4]).stat().st_size)
+        return 0
+
     monkeypatch.setattr(driver, "CHUNK_ABOVE", 1)   # pakattukin menee paloina
     monkeypatch.setattr(driver, "CHUNK_BYTES", 5000)
-    monkeypatch.setattr(driver, "_execute_single", lambda *a, **k: 0)
+    monkeypatch.setattr(driver, "_execute_single", fake_execute)
     plan = [["flac-upload", "s", str(source), "/content/input/Take.wav"]]
     assert driver.run(plan, lambda _: None, trail=events.StageTrail()) == 0
     got = [e for e in _events(capsys.readouterr().out) if e["event"] == "transfer"]
-    assert len(got) >= 2
-    assert all(e["total"] == size for e in got)
+    packed = sum(sent)
+    assert len(got) >= 2 and packed < size
+    assert all(e["total"] == packed for e in got)
+    assert all(e["packed"] == "flac" and e["original"] == size for e in got)
     done = [e["done"] for e in got]
-    assert done == sorted(done) and done[-1] == size
+    assert done == sorted(done) and done[-1] == packed
+
+
+def test_an_unpacked_big_file_says_nothing_about_packing(tmp_path, monkeypatch, capsys):
+    events.enable(True)
+    source = tmp_path / "Big.wav"
+    source.write_bytes(b"x" * 25)
+    monkeypatch.setattr(driver, "CHUNK_BYTES", 10)
+    monkeypatch.setattr(driver, "_execute_single", lambda *a, **k: 0)
+    plan = [["chunked-upload", "s", str(source), "/content/input/Big.wav"]]
+    driver.run(plan, lambda _: None, trail=events.StageTrail())
+    got = [e for e in _events(capsys.readouterr().out) if e["event"] == "transfer"]
+    assert got and all("packed" not in e and "original" not in e for e in got)
 
 
 def test_a_drive_upload_says_via_drive(monkeypatch, capsys):
