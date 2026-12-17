@@ -32,6 +32,10 @@ dependencies = [
     # FLAC-pakkaus ennen suoraa siirtoa; pyörän mukana tulee libsndfile, joten
     # ffmpegiä ei tarvita paikallisesti. Sama määrittely kuin automixerissa.
     "soundfile>=0.13.1",
+    # Puheen taajuus (16 kHz) ennen siirtoa: Whisper ja kohdistin muuntavat
+    # äänen joka tapauksessa siihen, joten 48 kHz:n tiedostosta lähti turhaan
+    # kolminkertainen määrä. Sama kirjasto kuin librosassa; ei ffmpegiä.
+    "soxr>=1.0",
 ]
 
 [project.optional-dependencies]

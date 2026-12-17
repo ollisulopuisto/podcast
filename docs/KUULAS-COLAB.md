@@ -178,7 +178,7 @@ list of wishes from `docs/PODCAST-MAGIC.md`, built as asked.
   - `transfer` (new): progress **inside** an upload, `name`, `via`, `done`, `total` (bytes, `done` never falls). Only the
     chunked route reports it, once after every 64 MiB chunk, for files above 128 MiB (a smaller file goes up in one command
     that reports nothing until it is done). The bytes are the ones sent: when the tool packs a WAV as FLAC, `done` and
-    `total` are the FLAC's, and the event adds `packed` (`"flac"`) and `original` (bytes of the WAV), so a reader can
+    `total` are the FLAC's (in the plain-audio mode a 16 kHz mono 16-bit copy: what the script decodes to anyway), and the event adds `packed` (`"flac"`) and `original` (bytes of the WAV), so a reader can
     say how much really goes up. `done / total` is a progress bar either way. A separate event rather than another `state` of `stage`, so a reader that only knows
     `start` and `done` cannot take an update for the end of the stage.
   - `heartbeat` (new): a sign of life while the long remote command (the transcribe and align run) is going, every 30 s
