@@ -170,6 +170,15 @@ step. Intel Macs need a package of their own: GitHub no longer offers free
 Intel runners, so build it on an Intel machine with `scripts/build_app.py
 --dmg`, which fetches the matching Intel binaries by itself.
 
+From 2026.12.18.3 the app updates itself with [Sparkle](https://sparkle-project.org):
+it checks once a day, and **autoraffkat → Check for Updates…** checks now. The feed is
+`appcast.xml` on the `autoraffkat-updates` pre-release, rewritten by every
+`autoraffkat-v*` release. Each disk image is signed with an EdDSA key (the
+`SPARKLE_ED_PRIVATE_KEY` secret) whose public half is `sparkle_public_ed_key.txt`;
+the release fails if they do not match. Versions before 2026.12.18.3 have no updater:
+install one release by hand. Hand-built Intel packages are not offered the arm64
+updates.
+
 ### Install from source
 
 ```

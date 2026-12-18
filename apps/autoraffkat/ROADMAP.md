@@ -467,7 +467,20 @@ control audit:
   (after Help) while the import sheet was open (user's screenshot 2026-12-18). The
   extra pair is pywebview's own default menus. `native_menu._take_pywebview_menus`
   removes them on every redraw, so something put them back after the last redraw.
-  Not reproduced yet; steps unknown.
+  Reproduces on a plain launch (local build 2026-12-18: menu bar `… Ohje, Edit, View`).
+- **In flight (2026.12.18.3), Sparkle updates:** Sparkle 2.10.1 (official release,
+  sha256-pinned in `scripts/sparkle.py`) is embedded after PyInstaller and signed
+  inside-out; `autoraffkat.updates` starts `SPUStandardUpdaterController` and adds
+  Check for Updates… to the app menu; tag builds sign the stapled DMG with
+  `sign_update` and publish `appcast.xml` on the `autoraffkat-updates` pre-release.
+  **Waiting on the owner:** the EdDSA key pair (public key in
+  `sparkle_public_ed_key.txt`, private key as the `SPARKLE_ED_PRIVATE_KEY` secret);
+  until both exist a tag release fails at the signing step. **Verified locally**
+  (ad hoc build, throwaway key): the framework loads, the menu item appears, and
+  clicking it shows Sparkle's dialog. Sparkle's own texts are in English (the
+  bundle declares no Finnish localisation). **Not verified:** an
+  update from one signed release to the next; notarisation with the embedded
+  framework. Open: automixer and podcast-magic, Windows (WinSparkle), delta updates.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

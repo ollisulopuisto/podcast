@@ -214,6 +214,14 @@ def register_drop(window) -> None:
     window.dom.get_element("#drop-bridge").on("drop", DOMEventHandler(on_drop))
 
 
+def _after_start(window) -> None:
+    """Ikkunan latauduttua: pudotukset ja Sparkle-päivittäjä (vain pakattuna macOS:llä)."""
+    register_drop(window)
+    from . import updates
+
+    updates.start()
+
+
 def name_the_app(name: str) -> bool:
     """Valikkorivin ja Dockin nimi. ``False`` jos ei ole macOS tai ei onnistu.
 
@@ -301,7 +309,7 @@ def launch_gui(
         # DOM-API odottaa ikkunan latautumista, joten pudotuskäsittelijät
         # rekisteröidään vasta käynnistyksen jälkeen: ennen startia kutsu
         # kaatoi sovelluksen («Main window failed to start»).
-        webview.start(register_drop, window, debug=debug, icon=icon_str)
+        webview.start(_after_start, window, debug=debug, icon=icon_str)
     finally:
         server.stop()
         server.thread.join(timeout=2.0)

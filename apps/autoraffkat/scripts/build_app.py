@@ -93,6 +93,13 @@ def build(clean: bool = False, fetch_bins: bool = True, dmg: bool = False) -> in
     if sys.platform == "darwin":
         app_bundle = dist_dir / "autoraffkat.app"
         if app_bundle.exists():
+            # Sparkle upotetaan PyInstallerin jälkeen: kehyksen symboliset
+            # linkit säilyvät vain dittolla (scripts/sparkle.py).
+            from sparkle import embed, fetch
+
+            framework = fetch(ROOT_DIR / "vendor" / "sparkle")
+            embed(app_bundle, framework, os.environ.get("APPLE_SIGNING_IDENTITY"),
+                  ROOT_DIR / "autoraffkat.entitlements")
             print(f"\nValmis! macOS-sovelluspaketti löytyy polusta:\n  {app_bundle}")
         if dmg:
             from make_dmg import make_dmg
