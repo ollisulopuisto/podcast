@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.18.4] - 2026-12-18
+
+### Added
+- **The app updates itself (Sparkle).** It checks for a new version once a day, and autoraffkat → Check for Updates… checks now. Updates are signed; an update that does not match the app's key is refused. Install this version by hand once; later versions arrive through the updater. Apple silicon only.
+- **Sovellus päivittää itsensä (Sparkle).** Se tarkistaa uuden version kerran päivässä, ja autoraffkat → Tarkista päivitykset… tarkistaa heti. Päivitykset on allekirjoitettu; päivitys, joka ei täsmää sovelluksen avaimeen, hylätään. Asenna tämä versio kerran käsin, myöhemmät tulevat päivittäjän kautta. Vain Apple Silicon.
+
 ## [2026.12.18.3] - 2026-12-18
 
 ### Fixed

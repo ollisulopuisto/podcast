@@ -545,6 +545,10 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "Resolve export does not support a multicam source yet. Export "
               "for Final Cut, or use a «Synchronize Clips» source.",
     },
+    "updates.check": {
+        "fi": "Tarkista päivitykset…",
+        "en": "Check for Updates…",
+    },
     "trailer.no_file": {
         "fi": "Valitse videotiedosto.",
         "en": "Choose a video file.",

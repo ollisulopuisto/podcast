@@ -170,6 +170,17 @@ Intel-Macille tarvitaan oma paketti: GitHubilla ei ole enää ilmaisia
 Intel-ajureita, joten se käännetään Intel-koneella komennolla
 `scripts/build_app.py --dmg`, joka hakee itse oikean arkkitehtuurin binäärit.
 
+Versiosta 2026.12.18.4 alkaen sovellus päivittää itsensä
+[Sparklella](https://sparkle-project.org): se tarkistaa kerran päivässä, ja
+**autoraffkat → Tarkista päivitykset…** tarkistaa heti. Syöte on
+`autoraffkat-updates`-esijulkaisun `appcast.xml`, jonka jokainen `autoraffkat-v*`-julkaisu
+kirjoittaa uudelleen. Jokainen levykuva allekirjoitetaan EdDSA-avaimella,
+`SPARKLE_ED_PRIVATE_KEY`-salaisuudella (oma avainpari, ei kuulasin); käännös laskee
+siitä julkisen puolen `Info.plist`iin, joten repoon ei commitoida mitään eivätkä
+avaimet voi erkaantua. Tagijulkaisu kaatuu ilman salaisuutta. Ennen versiota
+2026.12.18.4 päivittäjää ei ole: asenna yksi julkaisu käsin. Käsin käännetyille
+Intel-paketeille arm64-päivityksiä ei tarjota.
+
 ### Asennus lähteestä
 
 ```

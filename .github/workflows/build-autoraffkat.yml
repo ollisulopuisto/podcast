@@ -100,11 +100,26 @@ jobs:
       # Versio ympäristöstä, jotta paketti kantaa saman numeron kuin
       # `pyproject.toml`. `.spec`in oletus on sama luku, ja
       # `tests/test_workspace_agrees.py` vahtii ettei se jää jälkeen.
+      # Sparklen julkinen avain lasketaan salaisuudesta (kuulasin malli): sama
+      # avainpari allekirjoittaa ja tarkistaa, eikä repossa ole avainta.
+      # Yksityinen avain poistetaan ympäristöstä ennen käännöstä.
       - name: Build app and disk image
         env:
           AR_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           APPLE_SIGNING_IDENTITY: "Developer ID Application: Olli Sulopuisto (LWSR8T5392)"
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
         run: |
+          if [ -n "$SPARKLE_ED_PRIVATE_KEY" ]; then
+            SPARKLE_PUBLIC_KEY="$(printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | uv run --locked python scripts/sparkle_public_key.py)"
+            export SPARKLE_PUBLIC_KEY
+            echo "Sparkle: päivitykset päällä, julkinen avain $SPARKLE_PUBLIC_KEY"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::SPARKLE_ED_PRIVATE_KEY puuttuu; julkaisun pitää osata päivittää itsensä."
+            exit 1
+          else
+            echo "::warning::Ei SPARKLE_ED_PRIVATE_KEY-salaisuutta: tämä käännös ei päivitä itseään."
+          fi
+          unset SPARKLE_ED_PRIVATE_KEY
           if [ -n "$AR_VERSION" ]; then
             export AR_VERSION="${AR_VERSION#autoraffkat-v}"
           else
@@ -211,10 +226,40 @@ jobs:
           xcrun stapler validate "$DMG_PATH"
           spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG_PATH"
 
+      # Sparkle: nidottu DMG allekirjoitetaan EdDSA-avaimella (nitominen muuttaa
+      # tavuja, joten vasta nyt), ja appcast kirjoitetaan vain jos allekirjoitus
+      # täsmää repon julkiseen avaimeen. Avain menee sign_updatelle stdinistä,
+      # ei komentoriville eikä levylle.
+      - name: Sign the update for Sparkle
+        if: startsWith(github.ref, 'refs/tags/autoraffkat-v')
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SPARKLE_ED_PRIVATE_KEY" ]; then
+            echo "::error::SPARKLE_ED_PRIVATE_KEY puuttuu; julkaisu ei saa jäädä ilman päivityssyötettä."
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#autoraffkat-v}"
+          dmg="dist/autoraffkat-${{ steps.inside.outputs.arch }}.dmg"
+          sig=$(printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | vendor/sparkle/bin/sign_update --ed-key-file - -p "$dmg")
+          public=$(printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | uv run --locked python scripts/sparkle_public_key.py)
+          unset SPARKLE_ED_PRIVATE_KEY
+          # Sama avain kuin paketin Info.plistissä: tarkistetaan vielä itse paketista.
+          plist_key=$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" dist/autoraffkat.app/Contents/Info.plist)
+          test "$plist_key" = "$public"
+          uv run --locked python scripts/sparkle_appcast.py \
+            --version "$version" --dmg "$dmg" --signature "$sig" \
+            --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$(basename "$dmg")" \
+            --changelog CHANGELOG.md \
+            --out dist/appcast.xml
+
       - uses: actions/upload-artifact@v7
         with:
           name: autoraffkat-${{ steps.inside.outputs.arch }}
-          path: apps/autoraffkat/dist/autoraffkat-*.dmg
+          path: |
+            apps/autoraffkat/dist/autoraffkat-*.dmg
+            apps/autoraffkat/dist/appcast.xml
           if-no-files-found: error
 
       - name: Remove signing keychain
@@ -339,3 +384,20 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes-file notes.md \
             --generate-notes
+
+      # Sparklen syöte pysyvässä osoitteessa (autoraffkat.updates.FEED_URL):
+      # oma esijulkaisu, jonka appcast.xml korvataan joka julkaisulla.
+      # Esijulkaisu ei koskaan näy «Latest»-julkaisuna.
+      - name: Publish the update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f dist/appcast.xml
+          if ! gh release view autoraffkat-updates --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create autoraffkat-updates --repo "$GITHUB_REPOSITORY" \
+              --prerelease --target "$GITHUB_SHA" \
+              --title "autoraffkat update feed" \
+              --notes "Sparkle appcast for autoraffkat. Not a release: download autoraffkat from the autoraffkat-v* releases."
+          fi
+          gh release upload autoraffkat-updates dist/appcast.xml --repo "$GITHUB_REPOSITORY" --clobber

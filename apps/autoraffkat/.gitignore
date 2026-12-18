@@ -23,3 +23,6 @@ out/
 *.swp
 *.swo
 *.tmp
+
+# Sparkle-kehys ja sign_update: haetaan kiinnitetyllä tarkisteella (scripts/sparkle.py).
+vendor/
