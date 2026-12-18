@@ -595,3 +595,58 @@ def test_render_preview_clip_runs_the_resolved_ffmpeg_not_a_bare_name(tmp_path, 
 
     assert len(commands) == 2, "mpeg4-varakomento ajettiin"
     assert [cmd[0] for cmd in commands] == ["/bundle/ffmpeg", "/bundle/ffmpeg"]
+
+
+def test_a_camera_with_timecode_is_addressed_from_its_timecode(tmp_path, monkeypatch):
+    """pp 61 (2026-12-18): kameroissa on upotettu aikakoodi 16:44:36:21, ja
+    Final Cut osoittaa kuvaa sen mukaan (oma vienti: start="1506921/25s").
+    Lähde kirjoitti start="0s", joten jokainen leikkauksen kameraklippi osui
+    ennen kuvan alkua: «Invalid edit with no respective media»."""
+    camera = tmp_path / "STATUS CAM 1.mp4"
+    microphone = tmp_path / "mic.wav"
+    camera.touch()
+    microphone.touch()
+    metadata = {
+        str(camera): {
+            "duration": 12.0, "timecode": "16:44:36:21",
+            "video": {"width": 1920, "height": 1080, "fps": 25.0},
+            "audio": {"channels": 2, "rate": 48000},
+        },
+        str(microphone): {"duration": 10.0, "audio": {"channels": 1, "rate": 48000}},
+    }
+    monkeypatch.setattr(media_import.probe, "info", metadata.__getitem__)
+    source_path = media_import.write_source_project(
+        [str(camera), str(microphone)], {str(microphone): 0.5})
+    xml = open(source_path, encoding="utf-8").read()
+    assert 'name="Autoraffkat"' not in xml  # Final Cut hylkää tuntemattoman muotonimen
+    timeline = read_fcpxml(source_path)
+    cam = next(m for m in timeline.media if m.has_video)
+    mic = next(m for m in timeline.media if not m.has_video)
+    tc = Fraction(1506921, 25)
+    assert cam.asset_start == tc
+    assert cam.placements[0].start == tc
+    assert cam.placements[0].offset == 0
+    # Tiedoston aika ei muutu: aikajanan alku on tiedoston alku.
+    assert cam.file_time_at(Fraction(1)) == 1
+    assert mic.asset_start == 0 and mic.placements[0].start == 0
+
+
+def test_timecode_strings_become_seconds():
+    assert media_import.timecode_seconds("16:44:36:21", Fraction(1, 25)) == Fraction(1506921, 25)
+    assert media_import.timecode_seconds("00:00:01:00", Fraction(1, 25)) == 1
+    assert media_import.timecode_seconds("", Fraction(1, 25)) == 0
+    assert media_import.timecode_seconds("rubbish", Fraction(1, 25)) == 0
+    assert media_import.timecode_seconds("01:00:00:00", None) == 3600
+
+
+@needs_ffmpeg
+def test_probe_reads_an_embedded_timecode(tmp_path):
+    import subprocess
+
+    from autoraffkat import probe
+
+    path = tmp_path / "tc.mp4"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    "testsrc2=s=160x90:d=1:r=25", "-timecode", "16:44:36:21",
+                    "-pix_fmt", "yuv420p", str(path)], check=True)
+    assert probe.info(str(path)).get("timecode") == "16:44:36:21"
