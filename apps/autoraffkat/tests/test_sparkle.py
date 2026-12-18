@@ -33,6 +33,7 @@ def _script(name):
 
 sparkle = _script("sparkle")
 appcast = _script("sparkle_appcast")
+public_key = _script("sparkle_public_key")
 
 
 # --- haku ---------------------------------------------------------------------
@@ -116,20 +117,34 @@ def test_embed_without_an_identity_signs_ad_hoc_without_a_timestamp(tmp_path):
         assert "--timestamp" not in cmd
 
 
-def test_the_spec_points_sparkle_at_the_feed_and_the_committed_key():
+def test_the_spec_takes_the_public_key_derived_from_the_secret():
+    """Ei commitoitua avainta: julkaisu laskee julkisen puolen salaisuudesta
+    (kuulasin malli), joten allekirjoittava ja tarkistava avain eivät erkaannu."""
     spec = (ROOT / "autoraffkat.spec").read_text(encoding="utf-8")
-    assert '"SUFeedURL": updates.FEED_URL' in spec or "SUFeedURL" in spec
-    assert "SUPublicEDKey" in spec and "sparkle_public_ed_key.txt" in spec
+    assert '"SUFeedURL": FEED_URL' in spec
+    assert 'os.environ.get("SPARKLE_PUBLIC_KEY"' in spec
+    assert "sparkle_public_ed_key.txt" not in spec
     assert updates.FEED_URL == (
         "https://github.com/ollisulopuisto/podcast/releases/download/"
         "autoraffkat-updates/appcast.xml")
 
 
-def test_the_committed_public_key_is_32_bytes_if_present():
-    path = ROOT / "sparkle_public_ed_key.txt"
-    if not path.exists():
-        pytest.skip("julkinen avain ei vielä repossa")
-    assert len(base64.b64decode(path.read_text().strip(), validate=True)) == 32
+@pytest.mark.parametrize("form", ["seed", "seed+public", "legacy96"])
+def test_the_public_key_is_derived_from_every_export_format(form):
+    from cryptography.hazmat.primitives import serialization
+
+    key, public = _keys()
+    seed = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
+                             serialization.NoEncryption())
+    pub = base64.b64decode(public)
+    raw = {"seed": seed, "seed+public": seed + pub, "legacy96": b"\0" * 64 + pub}[form]
+    assert public_key.public_key(base64.b64encode(raw).decode() + "\n") == public
+
+
+def test_a_non_key_is_refused_without_echoing_it():
+    with pytest.raises(SystemExit) as err:
+        public_key.public_key("c2VjcmV0")
+    assert "c2VjcmV0" not in str(err.value)
 
 
 # --- käynnistys ---------------------------------------------------------------------
@@ -271,12 +286,11 @@ def test_main_refuses_a_signature_that_does_not_match_the_key(tmp_path, capsys):
     dmg = tmp_path / "autoraffkat-arm64.dmg"
     dmg.write_bytes(b"disk image")
     key, public = _keys()
-    (tmp_path / "pub.txt").write_text(public + "\n")
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
     other, _ = _keys()
     args = ["--version", "2026.12.19.1", "--dmg", str(dmg), "--url", "https://x/y.dmg",
             "--changelog", str(tmp_path / "CHANGELOG.md"),
-            "--public-key-file", str(tmp_path / "pub.txt"), "--out", str(tmp_path / "appcast.xml")]
+            "--public-key", public, "--out", str(tmp_path / "appcast.xml")]
     bad = base64.b64encode(other.sign(b"disk image")).decode()
     assert appcast.main([*args, "--signature", bad]) == 1
     assert not (tmp_path / "appcast.xml").exists()
@@ -293,6 +307,11 @@ def test_the_release_workflow_signs_after_stapling_and_publishes_the_feed():
     assert staple < sign
     assert "secrets.SPARKLE_ED_PRIVATE_KEY" in wf
     assert "--ed-key-file -" in wf
+    # julkinen avain lasketaan salaisuudesta ennen käännöstä, ja yksityinen
+    # poistetaan ympäristöstä ennen kuin mitään muuta ajetaan
+    build = wf[wf.index("name: Build app and disk image"):wf.index("name: Report what is inside")]
+    assert "scripts/sparkle_public_key.py" in build and "unset SPARKLE_ED_PRIVATE_KEY" in build
+    assert build.index("unset SPARKLE_ED_PRIVATE_KEY") < build.index("scripts/build_app.py")
     assert "scripts/sparkle_appcast.py" in wf
     assert "autoraffkat-updates" in wf and "--clobber" in wf
 

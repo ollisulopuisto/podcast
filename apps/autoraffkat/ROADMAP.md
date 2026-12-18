@@ -473,9 +473,10 @@ control audit:
   inside-out; `autoraffkat.updates` starts `SPUStandardUpdaterController` and adds
   Check for Updates… to the app menu; tag builds sign the stapled DMG with
   `sign_update` and publish `appcast.xml` on the `autoraffkat-updates` pre-release.
-  **Waiting on the owner:** the EdDSA key pair (public key in
-  `sparkle_public_ed_key.txt`, private key as the `SPARKLE_ED_PRIVATE_KEY` secret);
-  until both exist a tag release fails at the signing step. **Verified locally**
+  The public key is derived from the secret at build time (kuulas's model,
+  `scripts/sparkle_public_key.py`); nothing is committed. **Waiting on the owner:**
+  a key pair of its own (not kuulas's) as the `SPARKLE_ED_PRIVATE_KEY` secret; until
+  then a tag release fails at the build step. **Verified locally**
   (ad hoc build, throwaway key): the framework loads, the menu item appears, and
   clicking it shows Sparkle's dialog. Sparkle's own texts are in English (the
   bundle declares no Finnish localisation). **Not verified:** an

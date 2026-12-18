@@ -153,15 +153,16 @@ if sys.platform == "darwin":
     version = os.environ.get("AR_VERSION", "2026.12.18.3")
     bundle_icon_file = os.path.basename(darwin_icon) if darwin_icon else "autoraffkat.icns"
     # Sparkle (``autoraffkat.updates``, ``scripts/sparkle.py``): syöte ja
-    # julkinen EdDSA-avain. Ilman avainta päivittäjä ei käynnisty lainkaan,
-    # jottei allekirjoittamatonta päivitystä voi asentaa.
+    # julkinen EdDSA-avain. Julkaisu laskee avaimen salaisuudesta
+    # (``scripts/sparkle_public_key.py``) ennen käännöstä; ilman sitä
+    # päivittäjä ei käynnisty lainkaan, jottei allekirjoittamatonta
+    # päivitystä voi asentaa.
     sys.path.insert(0, str(SRC_DIR))
     from autoraffkat.updates import FEED_URL
 
-    sparkle_key_file = BASE_DIR / "sparkle_public_ed_key.txt"
     sparkle_keys = {"SUFeedURL": FEED_URL, "SUEnableAutomaticChecks": True}
-    if sparkle_key_file.exists():
-        sparkle_keys["SUPublicEDKey"] = sparkle_key_file.read_text(encoding="utf-8").strip()
+    if os.environ.get("SPARKLE_PUBLIC_KEY", "").strip():
+        sparkle_keys["SUPublicEDKey"] = os.environ.get("SPARKLE_PUBLIC_KEY").strip()
     app = BUNDLE(
         coll,
         name="autoraffkat.app",

@@ -2,7 +2,7 @@
 
 Ajetaan julkaisussa notarisoinnin ja nitomisen jälkeen (nitominen muuttaa
 DMG:n tavuja). Allekirjoitus tehdään Sparklen omalla ``sign_update``lla; tämä
-tarkistaa sen vielä repossa olevaa julkista avainta vasten ennen kuin appcast
+tarkistaa sen vielä paketin julkista avainta vasten ennen kuin appcast
 kirjoitetaan. Väärällä avaimella allekirjoitettu päivitys hylättäisiin
 käyttäjän koneella hiljaa, ja kaikki jäisivät vanhaan versioon.
 
@@ -103,15 +103,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dmg", required=True, type=Path)
     parser.add_argument("--url", required=True)
     parser.add_argument("--signature", required=True)
-    parser.add_argument("--public-key-file", required=True, type=Path)
+    parser.add_argument("--public-key", required=True,
+                        help="base64; sama joka on paketin SUPublicEDKey")
     parser.add_argument("--changelog", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
-    public = args.public_key_file.read_text(encoding="utf-8").strip()
+    public = args.public_key.strip()
     signature = args.signature.strip()
     if not verify(args.dmg, signature, public):
-        print("Allekirjoitus ei täsmää repon julkiseen avaimeen (SUPublicEDKey): "
-              "SPARKLE_ED_PRIVATE_KEY on eri avainparista. Appcastia ei kirjoitettu.",
+        print("Allekirjoitus ei täsmää paketin julkiseen avaimeen (SUPublicEDKey). "
+              "Appcastia ei kirjoitettu.",
               file=sys.stderr)
         return 1
     notes = release_notes(args.changelog.read_text(encoding="utf-8"), args.version)
