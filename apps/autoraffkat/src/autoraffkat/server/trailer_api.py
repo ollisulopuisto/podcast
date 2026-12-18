@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import os
 import subprocess
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
@@ -107,6 +108,7 @@ def register(app, state: "AppState", _static_dir, versioned) -> None:
             "fps": float(1 / src.frame_duration),
             "duration": float(src.duration),
             "has_audio": src.has_audio,
+            "area": list(src.area) if src.area else None,
             "pieces": [{"start": a, "end": b, "x": x}
                        for (a, b), x in zip(cuts, xs, strict=True)],
         }
@@ -166,6 +168,7 @@ def register(app, state: "AppState", _static_dir, versioned) -> None:
             xs_panel.append(_number(item.get("x_panel", x), "x_panel", 0.0, 1.0))
         try:
             src = trailer.probe_source(video)
+            src = replace(src, area=trailer.active_area(video))
             if pieces[-1][1] > float(src.duration) + 1e-3:
                 raise HTTPException(400, t("trailer.bad_pieces"))
             target = _unique_output(video)

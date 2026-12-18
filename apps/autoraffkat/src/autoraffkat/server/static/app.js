@@ -4964,6 +4964,8 @@ $('bar').addEventListener('click', (event) => {
 $('open').addEventListener('click', () => openXml());
 $('start-import').addEventListener('click', () => openMedia());
 $('start-open').addEventListener('click', () => openXml());
+/* Aloitusnäkymä piilottaa otsakkeen Trailer-linkin; sama polku kuin valikossa. */
+$('start-trailer').addEventListener('click', () => nativeRun('trailer'));
 /* Päänäkymän Tuo media -nappi on sama toiminto kuin paneelin Lisää
    tiedostoja -nappi: auki olevaan synkkausvalintaan se YHDISTÄÄ uudet
    tiedostot, ei aloita alusta. Kamerat ja mikrofonit ovat usein eri

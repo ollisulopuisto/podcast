@@ -148,7 +148,8 @@ class FcpPanel:
 
 def fcp_panel(panel: Panel, window: tuple[float, float, float, float],
               src_w: int, src_h: int, project_w: int = PROJECT_W,
-              project_h: int = PROJECT_H, zoom: float = 1.0) -> FcpPanel:
+              project_h: int = PROJECT_H, zoom: float = 1.0,
+              area: tuple[float, float, float, float] | None = None) -> FcpPanel:
     """Ikkuna → ``adjust-transform`` (konformi ``none``), EI ``adjust-crop``ia.
 
     Final Cut skaalaa rajatun alueen akselikohtaisesti TÄYTTÄMÄÄN
@@ -165,9 +166,13 @@ def fcp_panel(panel: Panel, window: tuple[float, float, float, float],
     kerrottuna ``zoom``illa. ``zoom`` > 1 kiristää näkyvää ikkunaa.
 
     **Sijainnin yksikkö** on prosenttia projektin korkeudesta, y ylöspäin.
+
+    ``area`` (kuva-ala palkkien sisällä): skaala peittää paneelin kuva-alalla,
+    ei palkillisella ruudulla. Paneelin yli menevä osa leikkautuu kuten ennen.
     """
     wx, wy, ww, wh = window
-    s = max(panel.w / src_w, panel.h / src_h) * zoom
+    cover_w, cover_h = (area[2], area[3]) if area else (src_w, src_h)
+    s = max(panel.w / cover_w, panel.h / cover_h) * zoom
     cx, cy = panel.centre
     unit = project_h / 100.0
     return FcpPanel(

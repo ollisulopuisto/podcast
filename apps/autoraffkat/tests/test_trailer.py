@@ -172,3 +172,45 @@ def test_offline_tables_found_through_an_old_untagged_index_row(tmp_path, monkey
     (cache / measure.INDEX_NAME).write_text(json.dumps({plain: "old"}), "utf-8")
     with pytest.raises((OSError, trailer.TrailerError)):
         trailer.saliency_table(path)
+
+
+def test_window_stays_inside_the_picture_area_of_a_letterboxed_source():
+    area = (0, 140, 1920, 800)
+    wx, wy, ww, wh = trailer.window(1920, 1080, 1080, 1920, 0.5, area=area)
+    assert (wy, wh) == (140, 800)
+    assert ww == pytest.approx(800 * 1080 / 1920)
+    assert wx == pytest.approx((1920 - ww) / 2)
+    # pillarbox: kohde reunalla, ikkuna pysyy kuva-alan sisällä
+    side = (240, 0, 1440, 1080)
+    wx, _, ww, _ = trailer.window(1920, 1080, 1080, 960, 0.99, area=side)
+    assert wx + ww == pytest.approx(240 + 1440)
+    wx, _, _, _ = trailer.window(1920, 1080, 1080, 960, 0.0, area=side)
+    assert wx == 240
+
+
+def test_cropdetect_output_gives_the_union_of_the_picture():
+    log = "\n".join([
+        "[Parsed_cropdetect_1 @ 0x1] x1:0 x2:1919 y1:140 y2:939 w:1920 h:800 x:0 y:140 "
+        "pts:1 t:0.5 limit:0.094 crop=1920:800:0:140",
+        "[Parsed_cropdetect_1 @ 0x1] x1:0 x2:1919 y1:138 y2:941 w:1920 h:800 x:0 y:140 "
+        "pts:2 t:1.0 limit:0.094 crop=1920:800:0:140",
+    ])
+    assert trailer.picture_area(log, 1920, 1080) == (0, 140, 1920, 800)
+    # ohuet reunat (alle 2 %) eivät ole palkkeja: koko ruutu
+    thin = log.replace("crop=1920:800:0:140", "crop=1920:1072:0:4")
+    assert trailer.picture_area(thin, 1920, 1080) is None
+    assert trailer.picture_area("", 1920, 1080) is None
+
+
+@needs_ffmpeg
+def test_a_letterboxed_video_is_measured_with_its_picture_area(tmp_path):
+    path = tmp_path / "lb.mp4"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i",
+        "testsrc2=s=320x134:d=3:r=25,pad=320:180:0:23:black",
+        "-pix_fmt", "yuv420p", str(path)], check=True)
+    area = trailer.active_area(str(path))
+    assert area is not None
+    x, y, w, h = area
+    assert (x, w) == (0, 320)
+    assert y == pytest.approx(23, abs=2) and h == pytest.approx(134, abs=4)

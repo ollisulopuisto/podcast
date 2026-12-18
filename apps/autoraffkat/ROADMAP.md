@@ -454,6 +454,15 @@ control audit:
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in
   the packaged app. Finnish translation of this section.
+- **Done (2026.12.18.1), trailer fixes:** each piece's top/bottom panel is offset
+  on its parent's own clock (it was 0, so every panel after piece 01 piled up at
+  the start in Final Cut); letterboxed sources are framed inside the picture area
+  (ffmpeg `cropdetect` in the subject pass, union of all frames, bars under 2 %
+  ignored); the start screen has "Make a 9:16 trailer…". **Not verified:** the
+  fixed export has not been opened in Final Cut or Resolve; the bar detection is
+  tested on a synthetic clip, not on the user's Avengers trailer. Trailers that
+  mix full-frame and letterboxed shots keep the whole frame (union), so their
+  letterboxed shots still show bars: per-piece areas are open.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

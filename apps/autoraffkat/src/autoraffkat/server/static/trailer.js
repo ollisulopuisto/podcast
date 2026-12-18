@@ -55,15 +55,23 @@ function laneZoom(frameH) {
   return frameH === HALF_H ? HALF_ZOOM : 1;
 }
 
+/* Kuva-ala mustien palkkien sisällä (trailer.active_area), tai koko ruutu. */
+function pictureArea() {
+  return plan.area || [0, 0, plan.width, plan.height];
+}
+
 /* Ikkunan leveys lähteen leveydestä kaistan kuvasuhteelle (täyttö, ks.
-   trailer.window): sama laskenta kuin palvelimella. */
+   trailer.window): sama laskenta kuin palvelimella, kuva-alan sisällä. */
 function windowFraction(frameH) {
-  const fill = Math.max(FRAME_W / plan.width, frameH / plan.height);
-  return Math.min(1, FRAME_W / fill / plan.width);
+  const [, , aw, ah] = pictureArea();
+  const fill = Math.max(FRAME_W / aw, frameH / ah);
+  return Math.min(aw / plan.width, FRAME_W / fill / plan.width);
 }
 
 function boxLeft(x, frac) {
-  return Math.min(Math.max(x - frac / 2, 0), 1 - frac);
+  const [ax, , aw] = pictureArea();
+  const lo = ax / plan.width;
+  return Math.min(Math.max(x - frac / 2, lo), Math.max(lo, (ax + aw) / plan.width - frac));
 }
 
 /* Viennin näkyvä ikkuna: peittävä ikkuna kiinnitetään lähteen sisään
@@ -84,6 +92,10 @@ function renderBoxes() {
     const box = $(id);
     box.style.left = `${win.left * 100}%`;
     box.style.width = `${win.frac * 100}%`;
+    // Laatikot rajaavat kuva-alan: palkkeja ei kehystetä.
+    const [, ay, , ah] = pictureArea();
+    box.style.top = `${ay / plan.height * 100}%`;
+    box.style.height = `${ah / plan.height * 100}%`;
   });
   drawComposite();
 }
@@ -101,8 +113,11 @@ function drawComposite() {
     const sw = img.naturalWidth * win.frac;
     const sh = sw * (dh / dw);
     const sx = win.left * img.naturalWidth;
-    const sy = Math.max(0, (img.naturalHeight - sh) / 2);
-    ctx.drawImage(img, sx, sy, sw, Math.min(sh, img.naturalHeight), dx, dy, dw, dh);
+    // Ruutukuva on pienennetty: kuva-ala lähteen pikseleistä kuvan pikseleihin.
+    const k = img.naturalHeight / plan.height;
+    const [, ay, , ah] = pictureArea();
+    const sy = ay * k + Math.max(0, (ah * k - sh) / 2);
+    ctx.drawImage(img, sx, sy, sw, Math.min(sh, ah * k), dx, dy, dw, dh);
   };
   const W = canvas.width;
   const H = canvas.height;
