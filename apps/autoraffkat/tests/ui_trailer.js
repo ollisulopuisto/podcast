@@ -224,6 +224,19 @@ const lastExport = () => {
     }
   }
   out.layouts = measurements;
+
+  // Palkillinen lähde (kuva-ala 1920×800 y=140): esikatselu rajaa kuva-alasta.
+  ev('plan.area = [0, 140, 1920, 800]');
+  const boxed = [];
+  for (const choice of ['wide', 'halves']) {
+    ev(`setLayout('${choice}')`);
+    elById('tr-lane').value = 'top';
+    ev('renderBoxes()');
+    boxed.push({choice, draws: JSON.parse(JSON.stringify(draws)),
+      full: { left: elById('tr-box-full').style.left, width: elById('tr-box-full').style.width },
+      half: { left: elById('tr-box-half').style.left, width: elById('tr-box-half').style.width }});
+  }
+  out.letterboxed = boxed;
   out.remembered = Object.fromEntries(stored);
   console.log(JSON.stringify(out));
 })().catch((err) => { console.error(err && err.stack || err); process.exit(1); });

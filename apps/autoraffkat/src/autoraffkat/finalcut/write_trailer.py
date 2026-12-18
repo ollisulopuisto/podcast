@@ -80,19 +80,19 @@ def _panel_for(kind: str, layout: str = "halves") -> screen_layout.Panel:
 
 def _lane_lines(kind: str, src: TrailerSource, x: float, indent: str) -> list[str]:
     panel = _panel_for(kind)
-    win = crop_window(src.width, src.height, panel.w, panel.h, x)
+    win = crop_window(src.width, src.height, panel.w, panel.h, x, area=src.area)
     return _panel_lines(
-        screen_layout.fcp_panel(panel, win, src.width, src.height),
+        screen_layout.fcp_panel(panel, win, src.width, src.height, area=src.area),
         indent)
 
 
 def _panel_inner_lines(src: TrailerSource, x: float, indent: str, layout: str) -> list[str]:
     """Paneelin muunto oman kokoisessa yhdistelmässä: 960 tai 608 px korkea."""
     panel = _panel_for("top", layout)  # molemmat puolikkaat ovat saman kokoiset
-    win = crop_window(src.width, src.height, panel.w, panel.h, x)
+    win = crop_window(src.width, src.height, panel.w, panel.h, x, area=src.area)
     inner = screen_layout.fcp_panel(
         screen_layout.Panel(0, 0, panel.w, panel.h), win,
-        src.width, src.height, project_w=panel.w, project_h=panel.h)
+        src.width, src.height, project_w=panel.w, project_h=panel.h, area=src.area)
     return _panel_lines(inner, indent)
 
 
@@ -197,10 +197,12 @@ def build_trailer_fcpxml(
                  'tcFormat="NDF" srcEnable="video">',
                  *_panel_inner_lines(src, x_panel, "            ", layout),
                  "          </asset-clip>"])
-            # FCP tulkitsee liitetyn klipin offsetin isännän aikajanalle
-            # (varmistettu 2026-11-19), joten suhteellinen nolla.
+            # Liitetyn klipin offset on isännän omalla kellolla, joka alkaa
+            # isännän startista (lähteen ajasta), ei nollasta. Nolla kasasi
+            # kaikki paneelit trailerin alkuun: käyttäjän Avengers-vienti
+            # 2026-12-18, jossa vain Top 01 (start 0) osui kohdalleen.
             c = [
-                f'ref="{media_id}"', f'lane="{lane}"', 'offset="0s"',
+                f'ref="{media_id}"', f'lane="{lane}"', f'offset="{start}"',
                 f"name={quoteattr(kind.capitalize() + ' ' + label)}",
                 f'duration="{dur}"', 'srcEnable="video"',
             ]

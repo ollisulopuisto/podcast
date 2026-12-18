@@ -124,3 +124,16 @@ def test_layout_preview_and_export_keep_the_same_panel_and_remaining_space(run):
         assert sw/sh == pytest.approx(540/height)
         assert sample["outlines"][0][1] == (height+2 if top else 2)
         assert sample["outlines"][0][3] == 960-height-4
+
+
+@needs_node
+def test_a_letterboxed_plan_previews_the_picture_not_the_bars(run):
+    """Kuva-ala 1920×800 (y 140): esikatselu ja laatikot vastaavat vientiä."""
+    for sample in run["letterboxed"]:
+        full, panel = sample["draws"]
+        for _sx, sy, _sw, sh, *_ in (full, panel):
+            assert sy >= 140 - 1e-6 and sy + sh <= 940 + 1e-6
+        # koko 9:16-ruutu täyttää kuva-alan korkeuden: 800 × 9/16 = 450 leveä
+        assert full[3] == pytest.approx(800)
+        assert full[2] == pytest.approx(450)
+        assert float(sample["full"]["width"].rstrip("%")) == pytest.approx(450 / 1920 * 100)

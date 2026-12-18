@@ -7,6 +7,18 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.18.1] - 2026-12-18
+
+### Fixed
+- **Trailer: every piece's panel lands on its piece in Final Cut.** The top and bottom panels were anchored to the start of the trailer, so only piece 01 had its panel and the rest piled up at the beginning. They now sit on their own piece.
+- **Trailer: letterboxed video is framed on the picture, not the black bars.** The black bars are detected once, in the same pass that finds the subject, and the 9:16 frame, the panels, the framing boxes and the preview all fill the picture area. Video without bars is unchanged.
+- **Traileri: jokaisen palan paneeli osuu palalleen Final Cutissa.** Ylä- ja alapaneelit ankkuroitiin trailerin alkuun, joten vain palalla 01 oli paneelinsa ja muut kasautuivat alkuun. Nyt ne ovat omalla palallaan.
+- **Traileri: mustilla palkeilla rajattu video kehystetään kuvasta, ei palkeista.** Palkit tunnistetaan kerran samalla ajolla, joka etsii kohteen, ja 9:16-ruutu, paneelit, kehyslaatikot ja esikatselu täyttyvät kuva-alalla. Palkiton video ei muutu.
+
+### Added
+- **The start screen leads to the trailer tool.** "Make a 9:16 trailer…" sits next to Import media and Open XML; before, the trailer page was only in the hidden header and the File menu.
+- **Aloitusnäkymästä pääsee traileriin.** "Tee 9:16-traileri…" on Tuo median ja Avaa XML:n vieressä; ennen trailer-sivu oli vain piilotetussa otsakkeessa ja Tiedosto-valikossa.
+
 ## [2026.12.13.1] - 2026-12-13
 
 ### Changed

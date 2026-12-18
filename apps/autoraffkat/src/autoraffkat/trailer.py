@@ -22,7 +22,7 @@ import functools
 import os
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
 
@@ -68,6 +68,9 @@ class TrailerSource:
     has_audio: bool = False
     audio_channels: int = 2
     audio_rate: int = 48000
+    #: Kuva-ala ``(x, y, leveys, korkeus)`` mustien palkkien sisällä, tai
+    #: ``None`` kun kuva täyttää ruudun (``active_area``).
+    area: tuple[int, int, int, int] | None = None
 
 
 #: Tasataajuuksien NTSC-versiot: ffprobe-liukuluku (29,97) ei ole 30000/1001.
@@ -242,7 +245,42 @@ def _blur(img: np.ndarray, r: int = 3) -> np.ndarray:
 
 def saliency_table(path: str) -> dict:
     """``{"times", "x", "y"}``: kohteen paikka ruudusta kahden ruudun sekuntinopeudella."""
-    return measure._cached(path, _Kind("subject", 2, ("times", "x", "y", "stamped")), lambda: _measure_subject(path))
+    return measure._cached(path, _Kind("subject", 3, ("times", "x", "y", "stamped", "area")),
+                           lambda: _measure_subject(path))
+
+
+#: Reuna joka on tätä kapeampi (osuus ruudun mitasta) ei ole palkki vaan
+#: koodauksen reunakohinaa: kuva-alaa ei rajata.
+BAR_MIN = 0.02
+
+
+def picture_area(log: str, width: int, height: int) -> tuple[int, int, int, int] | None:
+    """ffmpegin ``cropdetect``-lokista kuva-ala, kaikkien ruutujen yhdiste.
+
+    Käyttäjän Avengers-traileri (2026-12-18): 1920×1080, kuva 1920×800
+    palkkien välissä, ja koko ruudun ikkuna näytti palkit. ``None`` kun
+    kuva täyttää ruudun (palkit alle ``BAR_MIN``) tai mitään ei tunnistettu.
+    """
+    boxes = [tuple(map(int, m.groups()))
+             for m in re.finditer(r"crop=(-?\d+):(-?\d+):(-?\d+):(-?\d+)", log)]
+    boxes = [(x, y, w, h) for w, h, x, y in boxes if w > 0 and h > 0]
+    if not boxes or not width or not height:
+        return None
+    x0 = max(0, min(b[0] for b in boxes))
+    y0 = max(0, min(b[1] for b in boxes))
+    x1 = min(width, max(b[0] + b[2] for b in boxes))
+    y1 = min(height, max(b[1] + b[3] for b in boxes))
+    if x1 <= x0 or y1 <= y0:
+        return None
+    if (x1 - x0) >= width * (1 - BAR_MIN) and (y1 - y0) >= height * (1 - BAR_MIN):
+        return None
+    return x0, y0, x1 - x0, y1 - y0
+
+
+def active_area(path: str) -> tuple[int, int, int, int] | None:
+    """Trailerin kuva-ala mittaustaulusta (sama ajo kuin kohteen paikka)."""
+    area = [int(v) for v in np.asarray(saliency_table(path).get("area", []))]
+    return tuple(area) if len(area) == 4 else None
 
 
 @functools.lru_cache(maxsize=4)
@@ -269,7 +307,8 @@ def _measure_subject(path: str) -> dict:
     ffmpeg = get_binary_path("ffmpeg")
     cmd = [
         ffmpeg, "-nostdin", "-v", "info", "-i", path,
-        "-vf", f"fps={SAMPLE_FPS},showinfo,scale={SAL_W}:{sh},format=gray",
+        "-vf", f"fps={SAMPLE_FPS},cropdetect=round=2:reset=0,showinfo,"
+               f"scale={SAL_W}:{sh},format=gray",
         "-an", *_passthrough(ffmpeg), "-frames:v", str(MAX_SAMPLES),
         "-f", "rawvideo", "-pix_fmt", "gray", "-",
     ]
@@ -278,7 +317,9 @@ def _measure_subject(path: str) -> dict:
     if proc.returncode != 0:
         raise TrailerError(t("trailer.err.decode", name=os.path.basename(path)))
     # Ruutujen todelliset ajat: video voi alkaa myöhemmin kuin säiliö.
-    stamps = [float(m.group(1)) for line in proc.stderr.decode("utf-8", "replace").splitlines()
+    log = proc.stderr.decode("utf-8", "replace")
+    area = picture_area(log, width, height)
+    stamps = [float(m.group(1)) for line in log.splitlines()
               if "Parsed_showinfo" in line
               for m in [re.search(r"pts_time:\s*([-\d.]+)", line)] if m]
     frame = SAL_W * sh
@@ -295,7 +336,9 @@ def _measure_subject(path: str) -> dict:
     return {"times": np.asarray(stamps[:count], dtype=np.float32),
             "x": xs, "y": ys,
             # v2: ajat ovat ruutujen omia (v1:n taulussa tätä saraketta ei ole)
-            "stamped": np.ones(1, dtype=np.uint8)}
+            "stamped": np.ones(1, dtype=np.uint8),
+            # v3: kuva-ala palkkien sisällä, tyhjä kun kuva täyttää ruudun
+            "area": np.asarray(area or (), dtype=np.int32)}
 
 
 def piece_x(table: dict, start: float, end: float) -> float:
@@ -314,17 +357,22 @@ def piece_x(table: dict, start: float, end: float) -> float:
 
 
 def window(src_w: int, src_h: int, frame_w: int, frame_h: int,
-           x: float) -> tuple[float, float, float, float]:
+           x: float, area: tuple[int, int, int, int] | None = None,
+           ) -> tuple[float, float, float, float]:
     """Lähteen ikkuna ``(x, y, leveys, korkeus)`` pikseleinä kaistan kehykselle.
 
     Ikkuna on kehyksen kuvasuhde ja täyttää lähteen korkeuden; kun lähde on
     sitä kapeampi, täyttää leveyden. Keskipiste on kohteessa ``x`` ja ikkuna
     pysyy lähteen sisällä. Sama täyttö kuin ``layout.window_of``issa.
+
+    ``area`` (kuva-ala palkkien sisällä) korvaa lähteen: ikkuna täyttää
+    kuva-alan eikä näytä palkkeja. ``x`` on yhä osuus koko leveydestä.
     """
-    fill = max(frame_w / src_w, frame_h / src_h)
+    ax, ay, aw, ah = area or (0, 0, src_w, src_h)
+    fill = max(frame_w / aw, frame_h / ah)
     ww, wh = frame_w / fill, frame_h / fill
-    wx = min(max(x * src_w - ww / 2, 0.0), max(0.0, src_w - ww))
-    wy = max(0.0, (src_h - wh) / 2)
+    wx = min(max(x * src_w - ww / 2, ax), max(ax, ax + aw - ww))
+    wy = ay + max(0.0, (ah - wh) / 2)
     return wx, wy, ww, wh
 
 
@@ -337,6 +385,7 @@ def plan(path: str, threshold: float = SCENE_DEFAULT, min_len: float = MIN_PIECE
     """
     src = probe_source(path)
     length = float(src.duration)
+    src = replace(src, area=active_area(path))
     if every:
         cuts = fixed_pieces(length, every)
     else:

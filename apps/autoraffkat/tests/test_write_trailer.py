@@ -57,9 +57,11 @@ def test_each_spine_clip_carries_a_top_and_a_bottom_half_connected_lane():
         assert [k.get("lane") for k in kids] == ["1", "2"]
         assert kids[0].get("name").startswith("Top")
         assert kids[1].get("name").startswith("Bottom")
-        # FCP tulkitsee liitetyn klipin offsetin isännän aikajanalle, ei
-        # projektin aikajanalle (varmistettu 2026-11-19): suhteellinen nolla.
-        assert kids[0].get("offset") == "0s"
+        # Liitetyn klipin offset on isännän OMALLA kellolla, joka alkaa sen
+        # startista. Offset 0 kasasi kaikki paneelit trailerin alkuun
+        # (käyttäjän Avengers-vienti 2026-12-18: vain Top 01 osui kohdalleen).
+        assert kids[0].get("offset") == clip.get("start")
+        assert kids[1].get("offset") == clip.get("start")
         assert kids[0].get("duration") == clip.get("duration")
         # Yhdistelmän sisällä oleva klippi alkaa samasta lähteen kohdasta.
         media = _media_by_id(root, kids[0].get("ref"))
@@ -391,7 +393,7 @@ def test_wide_trailer_has_a_clipped_608_pixel_strip_and_frame_exact_offsets(lane
         assert active.get("enabled") is None
         assert active.find("adjust-transform").get("position") == anchor
         for strip in strips:
-            assert strip.get("offset") == "0s"
+            assert strip.get("offset") == clip.get("start")  # isännän kellolla
             assert strip.get("duration") == clip.get("duration")
             seq = _media_by_id(root, strip.get("ref")).find("sequence")
             fmt = root.find(f".//format[@id='{seq.get('format')}']")
@@ -413,3 +415,43 @@ def test_omitted_layout_remains_byte_identical_to_explicit_halves():
     assert build_trailer_fcpxml(*args, layout="halves") == golden
     with pytest.raises(WriteError):
         build_trailer_fcpxml(*args, layout="unknown")
+
+
+def test_a_letterboxed_source_fills_the_panels_with_picture_not_black_bars():
+    """Käyttäjän Avengers-traileri (2026-12-18): 1920×1080, kuva-ala 1920×800
+    mustien palkkien välissä. Ikkuna lasketaan kuva-alasta, joten 9:16-ruutu
+    ja paneelit täyttyvät kuvalla eivätkä näytä palkkeja."""
+    from autoraffkat.finalcut.write_trailer import crop_window
+
+    area = (0, 140, 1920, 800)
+    src = TrailerSource(path="/media/trailer.mp4", name="trailer", width=1920,
+                        height=1080, frame_duration=Fraction(1, 25),
+                        duration=Fraction(10), has_audio=True, area=area)
+    root = _doc(src=src, xs=[0.5, 0.5, 0.5])
+    full = _spine(root)[0]
+    top = next(k for k in full if k.tag == "ref-clip")
+    top_inner = _media_by_id(root, top.get("ref")).find(".//asset-clip")
+
+    def covers(clip, panel, frame_h):
+        at = clip.find("adjust-transform")
+        s = float(at.get("scale").split()[0])
+        px, py = map(float, at.get("position").split())
+        unit = frame_h / 100
+
+        def point(x, y):
+            return ((1080 - 1920 * s) / 2 + px * unit + x * s,
+                    (frame_h - 1080 * s) / 2 - py * unit + y * s)
+
+        win = crop_window(1920, 1080, panel[2], panel[3], 0.5, area=area)
+        assert win[1] >= area[1] and win[1] + win[3] <= area[1] + area[3] + 1e-6
+        cx, cy = point(win[0] + win[2] / 2, win[1] + win[3] / 2)
+        assert (cx, cy) == pytest.approx((panel[2] / 2, panel[3] / 2), abs=0.5)
+        # kuva-ala (ei koko ruutu palkkeineen) peittää paneelin
+        ax0, ay0 = point(area[0], area[1])
+        ax1, ay1 = point(area[0] + area[2], area[1] + area[3])
+        assert ay0 <= 0.5 and ay1 >= panel[3] - 0.5
+        assert ax0 <= 0.5 and ax1 >= panel[2] - 0.5
+        return s
+
+    assert covers(full, (0, 0, 1080, 1920), 1920) == pytest.approx(1920 / 800, abs=1e-4)
+    assert covers(top_inner, (0, 0, 1080, 960), 960) == pytest.approx(960 / 800, abs=1e-4)
