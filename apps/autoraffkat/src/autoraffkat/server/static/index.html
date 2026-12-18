@@ -102,16 +102,25 @@
     <span id="zoom-note" class="zoomed hidden"></span>
     <span id="counts" class="muted"></span>
   </div>
+  <div id="player" class="player is-empty">
+    <video id="player-video" preload="metadata" playsinline></video>
+    <div class="player-bar">
+      <button id="player-play" type="button" class="ghost" data-t="player.play">Toista / tauko</button>
+      <span id="player-time" class="player-time">0:00.00</span>
+      <span id="player-note" class="muted small"></span>
+    </div>
+  </div>
   <div class="range-controls" role="group" aria-labelledby="preview-title">
     <button id="mark-in" type="button" class="ghost" data-t="range.markIn">Merkitse alku</button>
     <button id="mark-out" type="button" class="ghost" data-t="range.markOut">Merkitse loppu</button>
     <label class="range-number"><span data-t="range.in">Alku (s)</span><input id="range-in" type="number" step="0.04"></label>
     <label class="range-number"><span data-t="range.out">Loppu (s)</span><input id="range-out" type="number" step="0.04"></label>
     <button id="range-clear" type="button" class="ghost" data-t="range.clear">Tyhjennä rajaus</button>
-    <span class="muted small" data-t="range.instruction">Valitse alku tai loppu ja napsauta aikajanaa.</span>
+    <span class="muted small" data-t="range.instruction">Napsauta aikajanaa siirtääksesi toistopäätä; I ja O merkitsevät alun ja lopun.</span>
   </div>
   <div class="timeline-wrap">
     <canvas id="bar" height="120"></canvas>
+    <i id="playhead" class="playhead hidden" aria-hidden="true"></i>
     <div id="lane-labels" class="lane-labels" aria-hidden="true"></div>
     <div id="range-overlay" class="range-overlay hidden" aria-hidden="true">
       <div id="range-shade" class="range-shade"></div>
@@ -206,5 +215,6 @@
 <script src="/static/native_menu.js"></script>
 <script src="/static/shell.js"></script>
 <script src="/static/app.js"></script>
+<script src="/static/player.js"></script>
 </body>
 </html>

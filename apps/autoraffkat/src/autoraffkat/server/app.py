@@ -91,7 +91,7 @@ from ..overlays import Insert, Refused
 from ..paths import get_resource_path
 from ..preview import build as build_preview
 from ..video import speech as visual_speech
-from . import trailer_api
+from . import player_api, trailer_api
 
 STATIC_DIR = get_resource_path("server/static")
 
@@ -2207,6 +2207,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
         html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
         for name in (
             "app.js",
+            "player.js",
             "shell.js",
             "sync_timeline.js",
             "native_menu.js",
@@ -3319,7 +3320,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
     def _versioned(name: str) -> str:
         html = (STATIC_DIR / name).read_text(encoding="utf-8")
         for asset in ("trailer.js", "native_menu.js", "shortcuts.js", "i18n.js", "style.css",
-                      "selkea.css", "theme.js", "favicon.png", "favicon.svg", "favicon.ico"):
+                      "selkea.css", "theme.js", "player.js", "favicon.png", "favicon.svg", "favicon.ico"):
             static_file = STATIC_DIR / asset
             if static_file.exists():
                 stamp = int(static_file.stat().st_mtime)
@@ -3327,6 +3328,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
         return html
 
     trailer_api.register(app, state, STATIC_DIR, _versioned)
+    player_api.register(app, state)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
