@@ -838,7 +838,6 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .sync-panel > .field { max-width: 520px; }
 .sync-sources { display: grid; gap: 8px; margin: 12px 0; }
 .sync-source { display: grid; grid-template-columns: 96px minmax(110px, 190px) minmax(160px, 260px) minmax(120px, 1fr) 80px 120px; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
-.sync-source input { width: 100%; }
 .sync-source small { display: block; color: var(--muted); }
 .sync-actions { justify-content: flex-end; }
 .sync-timeline { margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
@@ -1011,7 +1010,8 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 .sync-source .thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--surface-sunken); }
 .sync-source .play { justify-self: center; width: 40px; height: 32px; }
 .sync-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sync-covers { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sync-covers { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+/* Vain nimikenttä venyy: kameran puhujavalinnat pysyvät valintaruudun kokoisina. */
 .sync-speaker { width: 100%; }
 .sync-source .sync-tl-track { grid-column: 4; cursor: pointer; }
 .sync-source .sync-offset { grid-column: 4; }

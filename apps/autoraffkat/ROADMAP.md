@@ -463,6 +463,11 @@ control audit:
   tested on a synthetic clip, not on the user's Avengers trailer. Trailers that
   mix full-frame and letterboxed shots keep the whole frame (union), so their
   letterboxed shots still show bars: per-piece areas are open.
+- **Open, menu bar:** in 2026.12.18.1 the packaged app showed "Edit" and "View" twice
+  (after Help) while the import sheet was open (user's screenshot 2026-12-18). The
+  extra pair is pywebview's own default menus. `native_menu._take_pywebview_menus`
+  removes them on every redraw, so something put them back after the last redraw.
+  Not reproduced yet; steps unknown.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

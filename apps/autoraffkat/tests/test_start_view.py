@@ -30,3 +30,16 @@ def test_the_start_view_leads_to_the_trailer_page_too():
     assert "$('start-trailer').addEventListener('click', () => nativeRun('trailer'));" in js
     i18n = (STATIC / "i18n.js").read_text(encoding="utf-8")
     assert i18n.count("'start.trailer':") == 2
+
+
+def test_sync_row_checkboxes_keep_their_own_size():
+    """Käyttäjän kolmen puhujan tuonti (2026-12-18): ``.sync-source input``
+    venytti myös kameran puhujavalinnat koko levyisiksi, jolloin ruudut ja
+    nimet menivät päällekkäin ja viimeinen nimi jäi siirtopalkin alle."""
+    import re
+
+    css = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert not re.search(r"^\.sync-source input\s*\{", css, re.M)
+    assert ".sync-speaker { width: 100%; }" in css  # nimikenttä venyy yhä
+    covers = css.split(".sync-covers {")[1].split("}")[0]
+    assert "min-width: 0" in covers

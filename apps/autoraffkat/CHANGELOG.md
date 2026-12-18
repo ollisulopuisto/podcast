@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.18.2] - 2026-12-18
+
+### Fixed
+- **Import: a camera's speaker checkboxes no longer overlap.** The checkboxes were stretched to the full width of the row, so with three speakers the names ran over each other and the last one went under the offset bar.
+- **Tuonti: kameran puhujavalinnat eivät enää mene päällekkäin.** Valintaruudut venyivät rivin levyisiksi, joten kolmella puhujalla nimet menivät toistensa päälle ja viimeinen jäi siirtopalkin alle.
+
 ## [2026.12.18.1] - 2026-12-18
 
 ### Fixed
