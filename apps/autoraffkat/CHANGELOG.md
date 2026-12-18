@@ -7,6 +7,14 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.18.3] - 2026-12-18
+
+### Fixed
+- **Cameras with an embedded timecode import into Final Cut.** Import media wrote every camera as starting at 0 s, but Final Cut addresses such footage by its timecode (16:44:36:21 on pp 61), so every camera clip in the export fell before the footage and Final Cut refused it: "Invalid edit with no respective media". The import now reads the timecode and writes it as the camera's start. Projects imported before this need their media imported again.
+- **The imported project no longer names its format "Autoraffkat"**, which Final Cut rejects ("Encountered an unexpected value") along with the cameras that use it.
+- **Kamerat, joissa on upotettu aikakoodi, menevät Final Cutiin.** Median tuonti kirjoitti jokaisen kameran alkavan nollasta, mutta Final Cut osoittaa tällaista kuvaa sen aikakoodilla (pp 61:ssä 16:44:36:21), joten viennin jokainen kameraklippi osui ennen kuvan alkua ja Final Cut hylkäsi sen: «Invalid edit with no respective media». Tuonti lukee nyt aikakoodin ja kirjoittaa sen kameran aluksi. Ennen tätä tuodut projektit on tuotava uudestaan.
+- **Tuodun projektin muodon nimi ei ole enää «Autoraffkat»**, jonka Final Cut hylkää («Encountered an unexpected value») ja sen mukana muotoa käyttävät kamerat.
+
 ## [2026.12.18.2] - 2026-12-18
 
 ### Fixed

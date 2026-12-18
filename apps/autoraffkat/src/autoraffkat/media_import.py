@@ -56,6 +56,22 @@ class MediaSource:
     frame_duration: Fraction | None = None
     audio_channels: int = 0
     audio_rate: int = 0
+    #: Upotetun aikakoodin alku sekunteina (``timecode_seconds``), 0 ilman.
+    timecode_start: Fraction = ZERO
+
+
+def timecode_seconds(timecode: str, frame_duration: Fraction | None) -> Fraction:
+    """``HH:MM:SS:FF`` (tai ``;``-erotin) sekunteina; tuntematon muoto on 0.
+
+    Pudotuskehysaikakoodi luetaan kuin ilman pudotusta: autoraffkatin
+    kamerat ovat kokonaislukutaajuuksisia, ja virhe olisi alle 0,1 %.
+    """
+    parts = str(timecode or "").replace(";", ":").split(":")
+    if len(parts) != 4 or not all(p.isdigit() for p in parts):
+        return ZERO
+    h, m, s, f = (int(p) for p in parts)
+    frames = Fraction(f) * (frame_duration or ZERO)
+    return Fraction(h * 3600 + m * 60 + s) + frames
 
 
 def inspect_media(paths: list[str], *, require_both: bool = True) -> list[MediaSource]:
@@ -102,6 +118,7 @@ def inspect_media(paths: list[str], *, require_both: bool = True) -> list[MediaS
                 frame_duration=frame_duration,
                 audio_channels=int(audio.get("channels") or 0),
                 audio_rate=int(audio.get("rate") or 0),
+                timecode_start=timecode_seconds(info.get("timecode", ""), frame_duration),
             )
         )
 
@@ -316,8 +333,10 @@ def write_source_project(
         (source.frame_duration for source in video_sources if source.frame_duration),
         Fraction(1, 25),
     )
+    # Ei nimeä: Final Cut hylkää tuntemattoman muotonimen («Encountered an
+    # unexpected value», 2026-12-18) ja sen myötä muotoon viittaavat kamerat.
     format_attrs = (
-        'id="r1" name="Autoraffkat" '
+        'id="r1" '
         f'frameDuration={quoteattr(format_time(frame_duration))} '
         f'width="{next((s.width for s in video_sources if s.width), 1920)}" '
         f'height="{next((s.height for s in video_sources if s.height), 1080)}"'
@@ -337,7 +356,8 @@ def write_source_project(
         attrs = [
             f'id="{rid}"',
             f"name={quoteattr(source.name)}",
-            'start="0s"',
+            # Aikakoodillinen kamera alkaa aikakoodistaan, kuten Final Cutissa.
+            f"start={quoteattr(format_time(source.timecode_start))}",
             f'duration={quoteattr(format_time(source.duration))}',
         ]
         if source.has_video:
@@ -386,7 +406,8 @@ def write_source_project(
         lines.append(
             f'              <asset-clip ref="{resource_ids[source.path]}" lane="{lane}" '
             f"offset={quoteattr(format_time(offset))} name={quoteattr(source.name)} "
-            f'start="0s" duration={quoteattr(format_time(source.duration))}'
+            f"start={quoteattr(format_time(source.timecode_start))} "
+            f"duration={quoteattr(format_time(source.duration))}"
             f"{audio_role}{source_enable}/>"
         )
     lines += [

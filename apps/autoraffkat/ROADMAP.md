@@ -468,6 +468,12 @@ control audit:
   extra pair is pywebview's own default menus. `native_menu._take_pywebview_menus`
   removes them on every redraw, so something put them back after the last redraw.
   Not reproduced yet; steps unknown.
+- **Done (2026.12.18.3), camera timecode on import:** `probe.info` reads an embedded
+  timecode and `write_source_project` writes it as the camera asset's and clip's
+  `start` (Final Cut's own XML for pp 61: `start="1506921/25s"`). **Not verified** in
+  Final Cut with a fresh import; the user's pp 61 source was patched by hand.
+  Drop-frame timecode is read as non-drop. **Open:** warn at export when a source
+  file is missing, and spot an already-imported project whose cameras still start at 0.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

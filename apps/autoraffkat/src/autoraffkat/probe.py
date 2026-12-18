@@ -96,6 +96,15 @@ def info(path: str) -> dict:
         "container": (fmt.get("format_name") or "").split(",")[0],
         "bitrate": _number(fmt.get("bit_rate")),
     }
+    # Upotettu aikakoodi (kameran tmcd-raita tai säiliön tagi). Final Cut
+    # osoittaa kuvaa sen mukaan: pp 61:n kameroissa 16:44:36:21.
+    timecode = next(
+        (tags.get("timecode") for tags in [fmt.get("tags") or {}]
+         + [s.get("tags") or {} for s in streams] if tags.get("timecode")),
+        "",
+    )
+    if timecode:
+        out["timecode"] = timecode
     if video:
         out["video"] = {
             "codec": video.get("codec_name", ""),
