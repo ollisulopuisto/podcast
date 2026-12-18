@@ -468,7 +468,7 @@ control audit:
   extra pair is pywebview's own default menus. `native_menu._take_pywebview_menus`
   removes them on every redraw, so something put them back after the last redraw.
   Reproduces on a plain launch (local build 2026-12-18: menu bar `… Ohje, Edit, View`).
-- **In flight (2026.12.18.3), Sparkle updates:** Sparkle 2.10.1 (official release,
+- **In flight (2026.12.18.4), Sparkle updates:** Sparkle 2.10.1 (official release,
   sha256-pinned in `scripts/sparkle.py`) is embedded after PyInstaller and signed
   inside-out; `autoraffkat.updates` starts `SPUStandardUpdaterController` and adds
   Check for Updates… to the app menu; tag builds sign the stapled DMG with
@@ -482,6 +482,13 @@ control audit:
   bundle declares no Finnish localisation). **Not verified:** an
   update from one signed release to the next; notarisation with the embedded
   framework. Open: automixer and podcast-magic, Windows (WinSparkle), delta updates.
+  Not reproduced yet; steps unknown.
+- **Done (2026.12.18.3), camera timecode on import:** `probe.info` reads an embedded
+  timecode and `write_source_project` writes it as the camera asset's and clip's
+  `start` (Final Cut's own XML for pp 61: `start="1506921/25s"`). **Not verified** in
+  Final Cut with a fresh import; the user's pp 61 source was patched by hand.
+  Drop-frame timecode is read as non-drop. **Open:** warn at export when a source
+  file is missing, and spot an already-imported project whose cameras still start at 0.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 
