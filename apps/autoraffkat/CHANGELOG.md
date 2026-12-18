@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.18.5] - 2026-12-18
+
+### Fixed
+- **The audio progress in the header follows the run to the end.** With a control on the Sound tab focused, the header kept showing "Processing… 2 %" and Stop after the run had finished.
+- **Otsikkorivin äänen edistyminen seuraa ajoa loppuun.** Kun Sound-välilehden säädin oli kohdistettuna, otsikko näytti «Käsitellään… 2 %» ja Pysäytä-napin vielä ajon valmistuttua.
+
 ## [2026.12.18.4] - 2026-12-18
 
 ### Added

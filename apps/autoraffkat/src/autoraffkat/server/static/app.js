@@ -1821,6 +1821,10 @@ function renderPackage() {
 
 function renderAudio() {
   const host = $('audio-panel');
+  /* Otsikkorivin nappi ei ole paneelissa, joten se piirretään aina: ennen
+     alla olevaa ohitusta se jäi lukemaan «2 %» koko ajon ajaksi, kun
+     kohdistus oli Sound-välilehdellä (pp 61, 2026-12-18). */
+  renderMixButton();
   /* Ajastimelta tuleva piirto ei saa tuhota paneelia jossa on kohdistus:
      liitännäiskentän ehdotusvalikko sulkeutuu uudelleenpiirrossa. Käyttäjän
      oma muutos piirtää aina. */
@@ -1828,7 +1832,6 @@ function renderAudio() {
   host.textContent = '';
   const audio = state.audio;
   const info = state.mix || {};
-  renderMixButton();
 
   const toggle = document.createElement('label');
   toggle.className = 'check';
@@ -2538,6 +2541,9 @@ function watchMix(announce) {
     const data = await (await fetch('/api/state')).json();
     noteGeneratedAvailability(data);
     state.mix = data.mix;
+    /* Otsikon nappi ensin ja erikseen: paneelin piirto voi jäädä väliin, ja
+       viimeinen kysely (ajo valmis) on ainoa joka kertoo lopputuloksen. */
+    renderMixButton();
     pollRender++;
     try { renderAudio(); } finally { pollRender--; }
   renderPackage();
