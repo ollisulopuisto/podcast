@@ -251,7 +251,7 @@ jobs:
           uv run --locked python scripts/sparkle_appcast.py \
             --version "$version" --dmg "$dmg" --signature "$sig" \
             --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$(basename "$dmg")" \
-            --public-key "$public" --changelog CHANGELOG.md \
+            --changelog CHANGELOG.md \
             --out dist/appcast.xml
 
       - uses: actions/upload-artifact@v7

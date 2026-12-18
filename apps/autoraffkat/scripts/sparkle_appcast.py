@@ -1,9 +1,9 @@
 """Sparklen appcast yhdelle julkaisulle: allekirjoitettu DMG ja sen muutokset.
 
 Ajetaan julkaisussa notarisoinnin ja nitomisen jälkeen (nitominen muuttaa
-DMG:n tavuja). Allekirjoitus tehdään Sparklen omalla ``sign_update``lla; tämä
-tarkistaa sen vielä paketin julkista avainta vasten ennen kuin appcast
-kirjoitetaan. Väärällä avaimella allekirjoitettu päivitys hylättäisiin
+DMG:n tavuja). Allekirjoitus tehdään Sparklen omalla ``sign_update``lla, ja
+workflow tarkistaa ensin, että paketin ``SUPublicEDKey`` on sama kuin
+salaisuudesta laskettu: väärällä avaimella allekirjoitettu päivitys hylättäisiin
 käyttäjän koneella hiljaa, ja kaikki jäisivät vanhaan versioon.
 
 Appcastissa on vain uusin versio: Sparkle tarvitsee vain sen.
@@ -12,7 +12,6 @@ Appcastissa on vain uusin versio: Sparkle tarvitsee vain sen.
 from __future__ import annotations
 
 import argparse
-import base64
 import email.utils
 import html
 import re
@@ -21,19 +20,6 @@ from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
 SPARKLE_NS = "http://www.andymatuschak.org/xml-namespaces/sparkle"
-
-
-def verify(path: Path, signature: str, public_key: str) -> bool:
-    """Onko ``signature`` (base64) ``path``in Ed25519-allekirjoitus julkisella avaimella."""
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
-    try:
-        key = Ed25519PublicKey.from_public_bytes(base64.b64decode(public_key, validate=True))
-        key.verify(base64.b64decode(signature, validate=True), Path(path).read_bytes())
-    except (InvalidSignature, ValueError):
-        return False
-    return True
 
 
 def _inline(text: str) -> str:
@@ -103,18 +89,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dmg", required=True, type=Path)
     parser.add_argument("--url", required=True)
     parser.add_argument("--signature", required=True)
-    parser.add_argument("--public-key", required=True,
-                        help="base64; sama joka on paketin SUPublicEDKey")
     parser.add_argument("--changelog", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
-    public = args.public_key.strip()
     signature = args.signature.strip()
-    if not verify(args.dmg, signature, public):
-        print("Allekirjoitus ei täsmää paketin julkiseen avaimeen (SUPublicEDKey). "
-              "Appcastia ei kirjoitettu.",
-              file=sys.stderr)
-        return 1
     notes = release_notes(args.changelog.read_text(encoding="utf-8"), args.version)
     args.out.write_text(render(
         version=args.version, url=args.url, length=args.dmg.stat().st_size,

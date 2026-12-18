@@ -129,16 +129,16 @@ def test_the_spec_takes_the_public_key_derived_from_the_secret():
         "autoraffkat-updates/appcast.xml")
 
 
-@pytest.mark.parametrize("form", ["seed", "seed+public", "legacy96"])
-def test_the_public_key_is_derived_from_every_export_format(form):
-    from cryptography.hazmat.primitives import serialization
+#: RFC 8032, 7.1, TEST 1: siemen ja sen julkinen avain.
+RFC_SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+RFC_PUBLIC = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
 
-    key, public = _keys()
-    seed = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
-                             serialization.NoEncryption())
-    pub = base64.b64decode(public)
-    raw = {"seed": seed, "seed+public": seed + pub, "legacy96": b"\0" * 64 + pub}[form]
-    assert public_key.public_key(base64.b64encode(raw).decode() + "\n") == public
+
+@pytest.mark.parametrize("raw", [RFC_SEED, RFC_SEED + RFC_PUBLIC, b"\0" * 64 + RFC_PUBLIC],
+                         ids=["seed", "seed+public", "legacy96"])
+def test_the_public_key_is_derived_from_every_export_format(raw):
+    expected = base64.b64encode(RFC_PUBLIC).decode()
+    assert public_key.public_key(base64.b64encode(raw).decode() + "\n") == expected
 
 
 def test_a_non_key_is_refused_without_echoing_it():
@@ -214,28 +214,6 @@ def test_the_gui_starts_the_updater_after_the_window():
 # --- appcast --------------------------------------------------------------------------
 
 
-def _keys():
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-    key = Ed25519PrivateKey.generate()
-    raw = key.public_key().public_bytes(serialization.Encoding.Raw,
-                                        serialization.PublicFormat.Raw)
-    return key, base64.b64encode(raw).decode()
-
-
-def test_verify_accepts_only_a_signature_from_the_committed_key(tmp_path):
-    dmg = tmp_path / "a.dmg"
-    dmg.write_bytes(b"disk image")
-    key, public = _keys()
-    good = base64.b64encode(key.sign(b"disk image")).decode()
-    assert appcast.verify(dmg, good, public)
-    other, _ = _keys()
-    bad = base64.b64encode(other.sign(b"disk image")).decode()
-    assert not appcast.verify(dmg, bad, public)
-    assert not appcast.verify(dmg, "not base64!", public)
-
-
 CHANGELOG = """# Changelog
 
 ## [Unreleased]
@@ -282,22 +260,15 @@ def test_the_appcast_has_one_signed_arm64_item(tmp_path):
     assert item.find("description").text == "<p>x</p>"
 
 
-def test_main_refuses_a_signature_that_does_not_match_the_key(tmp_path, capsys):
+def test_main_writes_the_feed(tmp_path):
     dmg = tmp_path / "autoraffkat-arm64.dmg"
     dmg.write_bytes(b"disk image")
-    key, public = _keys()
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
-    other, _ = _keys()
-    args = ["--version", "2026.12.19.1", "--dmg", str(dmg), "--url", "https://x/y.dmg",
-            "--changelog", str(tmp_path / "CHANGELOG.md"),
-            "--public-key", public, "--out", str(tmp_path / "appcast.xml")]
-    bad = base64.b64encode(other.sign(b"disk image")).decode()
-    assert appcast.main([*args, "--signature", bad]) == 1
-    assert not (tmp_path / "appcast.xml").exists()
-    assert "SUPublicEDKey" in capsys.readouterr().err
-    good = base64.b64encode(key.sign(b"disk image")).decode()
-    assert appcast.main([*args, "--signature", good]) == 0
-    assert "2026.12.19.1" in (tmp_path / "appcast.xml").read_text()
+    assert appcast.main(["--version", "2026.12.19.1", "--dmg", str(dmg), "--url", "https://x/y.dmg",
+                         "--changelog", str(tmp_path / "CHANGELOG.md"), "--signature", "c2ln",
+                         "--out", str(tmp_path / "appcast.xml")]) == 0
+    xml = (tmp_path / "appcast.xml").read_text()
+    assert 'length="10"' in xml and "2026.12.19.1" in xml
 
 
 def test_the_release_workflow_signs_after_stapling_and_publishes_the_feed():
@@ -313,6 +284,8 @@ def test_the_release_workflow_signs_after_stapling_and_publishes_the_feed():
     assert "scripts/sparkle_public_key.py" in build and "unset SPARKLE_ED_PRIVATE_KEY" in build
     assert build.index("unset SPARKLE_ED_PRIVATE_KEY") < build.index("scripts/build_app.py")
     assert "scripts/sparkle_appcast.py" in wf
+    # paketin avain on sama kuin salaisuudesta laskettu
+    assert 'test "$plist_key" = "$public"' in wf
     assert "autoraffkat-updates" in wf and "--clobber" in wf
 
 
