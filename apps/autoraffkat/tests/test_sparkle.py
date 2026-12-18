@@ -97,9 +97,11 @@ def test_embed_copies_with_ditto_signs_inside_out_and_reseals_the_app(tmp_path):
     target = app / "Contents" / "Frameworks" / "Sparkle.framework"
     assert ran[0] == ["ditto", str(fw), str(target)]
     signed = [cmd[-1] for cmd in ran[1:]]
-    b = f"{target}/Versions/B"
-    assert signed == [f"{b}/XPCServices/Installer.xpc", f"{b}/XPCServices/Downloader.xpc",
-                      f"{b}/Autoupdate", f"{b}/Updater.app", str(target), str(app)]
+    # Polut Path-olioina: Windowsin ajuri kirjoittaa ne kenoviivoin.
+    b = target / "Versions" / "B"
+    assert signed == [str(b / "XPCServices" / "Installer.xpc"),
+                      str(b / "XPCServices" / "Downloader.xpc"),
+                      str(b / "Autoupdate"), str(b / "Updater.app"), str(target), str(app)]
     for cmd in ran[1:]:
         assert cmd[:2] == ["codesign", "--force"]
         assert "--timestamp" in cmd and ["-o", "runtime"] == cmd[cmd.index("-o"):cmd.index("-o") + 2]
