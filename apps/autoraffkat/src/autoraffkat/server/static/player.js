@@ -27,7 +27,7 @@ function playerVideo() { return $('player-video'); }
 /* Videon kutsut varovasti: testien vale-DOMissa (ja jos elementti puuttuu)
    metodeja ei ole, eikä soittimen puute saa kaataa sivun näppäimiä. */
 function pauseVideo(video) {
-  if (video && typeof video.pause === 'function') pauseVideo(video);
+  if (video && typeof video.pause === 'function') video.pause();
 }
 
 function playVideo(video) {

@@ -128,3 +128,28 @@ def test_the_player_maps_programme_time_to_file_time():
     js = (STATIC / "player.js").read_text(encoding="utf-8")
     assert "seg.file + (at - seg.start)" in js
     assert "seg.start + (video.currentTime - seg.file)" in js
+
+
+def test_pausing_a_real_video_calls_its_pause_once(tmp_path):
+    """pauseVideo kutsui itseään (tekstikorvauksen jälki) ja kaatui pinon
+    ylivuotoon: tauko, K ja ruutuaskel eivät toimineet oikeassa selaimessa
+    (headless Chrome, 2026-12-19). Vale-DOMin videossa ei ollut pause-metodia,
+    joten savutesti ei nähnyt sitä."""
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if shutil.which("node") is None:
+        pytest.skip("node puuttuu")
+    js = (STATIC / "player.js").read_text(encoding="utf-8")
+    body = js[js.index("function pauseVideo"):js.index("function playVideo")]
+    script = tmp_path / "pause.js"
+    script.write_text(body + """
+let calls = 0;
+pauseVideo({ pause() { calls += 1; } });
+if (calls !== 1) { throw new Error('pause calls: ' + calls); }
+console.log('ok');
+""", encoding="utf-8")
+    done = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0 and done.stdout.strip() == "ok", done.stderr[-500:]
