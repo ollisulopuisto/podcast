@@ -404,6 +404,10 @@ class AudioSettings:
     plugin_workers: int = 0
     room_track: str = ""  # tilaäänen raita-avain, "" = ei tilaääntä
     room_db: float = -18.0  # tilaääni näin paljon puhetta hiljempaa
+    # Ilman ulkoisia mikkejä: minkä kameran ääni on ohjelmaraita.
+    # "auto" = laaja kuva (tai ensimmäinen äänellinen kamera), "off" = ei
+    # mitään, muuten raidan avain. Ulkoiset mikit voittavat aina.
+    camera_audio: str = "auto"
 
     def to_json(self) -> dict:
         return asdict(self)

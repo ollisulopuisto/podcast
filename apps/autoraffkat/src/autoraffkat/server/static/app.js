@@ -2124,6 +2124,44 @@ function renderAudio() {
     },
   }).row);
 
+  /* Kameran ääni ohjelmaraitana: vain kun yksikään raita ei ole mikki.
+     Ilman mikkejä vienti riisui kameroilta äänen, ja leikkaus oli äänetön. */
+  if (!state.tracks.some((t) => t.config && t.config.role === 'mic')) {
+    const cams = state.tracks.filter((t) => t.has_video && t.has_audio);
+    const chosen = cams.find((t) => t.key === audio.camera_audio);
+    const shown = audio.camera_audio === 'off' ? T('audio.cameraOff')
+      : (chosen ? chosen.name : T('audio.cameraAuto'));
+    more.append(settingRow({
+      key: 'camera',
+      label: T('audio.camera'),
+      hint: T('audio.cameraHint'),
+      value: shown,
+      keys: [],
+      body: (body) => {
+        const field = document.createElement('label');
+        field.className = 'field';
+        field.append(Object.assign(document.createElement('span'),
+          { textContent: T('audio.camera') }));
+        const select = document.createElement('select');
+        select.id = 'camera-audio';
+        [['auto', T('audio.cameraAuto')], ['off', T('audio.cameraOff')],
+          ...cams.map((t) => [t.key, t.name])].forEach(([value, text]) => {
+          const opt = document.createElement('option');
+          opt.value = value; opt.textContent = text;
+          if ((audio.camera_audio || 'auto') === value) opt.selected = true;
+          select.append(opt);
+        });
+        select.addEventListener('change', () => {
+          audio.camera_audio = select.value;
+          renderAudio();
+          schedule(0);
+        });
+        field.append(select);
+        body.append(field);
+      },
+    }).row);
+  }
+
   more.append(resetButton('audio', T('app.reset.audio')));
   host.append(more);
 

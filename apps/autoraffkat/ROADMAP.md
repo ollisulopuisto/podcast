@@ -489,6 +489,16 @@ control audit:
   Final Cut with a fresh import; the user's pp 61 source was patched by hand.
   Drop-frame timecode is read as non-drop. **Open:** warn at export when a source
   file is missing, and spot an already-imported project whose cameras still start at 0.
+- **Done (2026.12.19.2), camera audio without external mics, stage 1:** one programme
+  track from a chosen camera (`AudioSettings.camera_audio`: "auto" = wide shot, "off",
+  or a track key; `mix.programme_track`, `programme_entries`), processed as one job
+  without a speaker, exported on its own lane (role `dialogue.Ohjelma`) in both the flat
+  and the multicam writer, raw camera audio when nothing is processed. **Not verified**
+  in Final Cut. The full API export of a cameras-only project waits for the lip
+  measurement, so the test writes the export directly.
+- **Open, camera audio stage 2:** each close-up camera's audio as its speaker's mic
+  (speaker detection, rider, ducking per person; camera clips stay silent on the spine
+  and the audio goes on lanes). The owner wants the choice per episode on the Sound tab.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 
