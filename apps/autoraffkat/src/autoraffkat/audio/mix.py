@@ -403,13 +403,37 @@ def _drop(path: str) -> None:
         os.remove(path)
 
 
+def own_output(path: str) -> bool:
+    """Onko tiedosto autoraffkatin oma tuloste (``… [mix].wav``, ``… [room].wav``).
+
+    Viety leikkaus kantaa käsitellyt mikit mukanaan. Lähteeksi avattuna ne
+    olivat raakamikkien rinnalla mikkejä, ja käsittely ajoi ne uudestaan
+    (pp 61, 2026-12-19: kuusi tiedostoa kolmen sijaan, nosto −2…22,6 dB).
+    """
+    stem = os.path.splitext(os.path.basename(path or ""))[0]
+    return stem.endswith((MIX_SUFFIX, ROOM_SUFFIX))
+
+
+def own_outputs(timeline, roles) -> list[str]:
+    """Mikkiraitojen tiedostot jotka ovat omia tulosteita, nimen mukaan."""
+    return sorted(
+        item.name
+        for keys in roles.mics.values()
+        for track_key in keys
+        for item in timeline.track_media(track_key)
+        if item.path and own_output(item.path)
+    )
+
+
 def _jobs(timeline, roles, settings: AudioSettings) -> list[dict]:
-    """Käsiteltävät tiedostot: mikit, ja tilaääni jos sellainen on valittu."""
+    """Käsiteltävät tiedostot: mikit, ja tilaääni jos sellainen on valittu.
+
+    Omia tulosteita ei käsitellä uudestaan (``own_output``)."""
     jobs: list[dict] = []
     for speaker, keys in roles.mics.items():
         for track_key in keys:
             for item in timeline.track_media(track_key):
-                if item.path:
+                if item.path and not own_output(item.path):
                     jobs.append(
                         {
                             "key": item.key,
@@ -435,7 +459,7 @@ def _jobs(timeline, roles, settings: AudioSettings) -> list[dict]:
                     )
     if settings.room_track:
         for item in timeline.track_media(settings.room_track):
-            if item.path and item.has_audio:
+            if item.path and item.has_audio and not own_output(item.path):
                 # Tilaääni normalisoidaan samaan tavoitteeseen mutta asetetun
                 # verran hiljemmalle, jotta taso on ennustettava eikä riipu
                 # siitä miten kuuma kameran mikki sattui olemaan.
@@ -719,6 +743,11 @@ def process(
     if not settings.enabled:
         return result
 
+    skipped_own = own_outputs(timeline, roles)
+    if skipped_own:
+        result.errors["own_outputs"] = t(
+            "audio.own_outputs_skipped", names=", ".join(skipped_own))
+        _log(result.errors["own_outputs"])
     jobs = _jobs(timeline, roles, settings)
     if not jobs:
         _log("ei käsiteltäviä raitoja")

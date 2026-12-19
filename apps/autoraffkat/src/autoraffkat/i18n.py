@@ -259,6 +259,12 @@ CATALOG: dict[str, dict[str, str]] = {
         "fi": "Aikajanalla ei ole monikameraklippejä.",
         "en": "The timeline has no multicam clips.",
     },
+    "audio.own_outputs_skipped": {
+        "fi": "Ohitettiin autoraffkatin jo käsittelemät tiedostot: {names}. "
+              "Avaa lähdeprojekti, ei vietyä leikkausta.",
+        "en": "Skipped files autoraffkat already processed: {names}. "
+              "Open the source project, not an exported cut.",
+    },
     "export.not_loaded": {
         "fi": "XML:ää ei ole luettu.",
         "en": "No XML has been read.",
