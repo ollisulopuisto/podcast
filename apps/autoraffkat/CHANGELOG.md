@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.19.1] - 2026-12-19
+
+### Fixed
+- **Process audio never processes autoraffkat's own files again.** An exported cut carries the processed microphones (`… [mix].wav`) next to the raw ones; opened as a project, all of them counted as microphones and the processed ones went through the chain a second time (six files instead of three on pp 61). They are now skipped, with a note to open the source project instead.
+- **Äänen käsittely ei enää käsittele autoraffkatin omia tiedostoja uudestaan.** Viety leikkaus kantaa käsitellyt mikit (`… [mix].wav`) raakojen rinnalla; projektina avattuna kaikki laskettiin mikeiksi ja käsitellyt kulkivat ketjun läpi toiseen kertaan (pp 61:ssä kuusi tiedostoa kolmen sijaan). Ne ohitetaan nyt, ja huomautus kehottaa avaamaan lähdeprojektin.
+
 ## [2026.12.18.5] - 2026-12-18
 
 ### Fixed

@@ -1304,3 +1304,30 @@ def test_files_are_processed_two_at_a_time_and_progress_still_rises(
     fractions = [s["fraction"] for s in seen]
     assert fractions == sorted(fractions)
     assert fractions[-1] == 1.0
+
+
+def test_autoraffkats_own_outputs_are_never_processed_again(fixture_dir, tmp_path):
+    """pp 61 (2026-12-19): viety leikkaus avattiin lähteenä, ja siinä mikit
+    ovat kahdesti — raakana ja käsiteltynä ``… [mix].wav``. Käsittely ajoi
+    kuusi tiedostoa, käsitellyt uudestaan. Omat tulosteet eivät ole lähteitä."""
+    from autoraffkat.analysis import resolve_roles
+    from autoraffkat.finalcut.read import read_fcpxml
+    from autoraffkat.model import ROLE_MIC, TrackConfig
+
+    tl = read_fcpxml(str(fixture_dir / "multicam.fcpxml"))
+    mics = [t for t in tl.tracks if not t.has_video]
+    tracks = {t.key: TrackConfig(role=ROLE_MIC, speaker=t.key.split()[0].capitalize())
+              for t in mics}
+    roles = resolve_roles(tl, tracks)
+    settings = AudioSettings(enabled=True)
+    before = mix._jobs(tl, roles, settings)
+    processed = tl.track_media(mics[0].key)[0]
+    processed.path = mix.sibling(processed.path, mix.MIX_SUFFIX)
+    room = tl.track_media(mics[1].key)[0]
+    room.path = mix.sibling(room.path, mix.ROOM_SUFFIX)
+    after = mix._jobs(tl, roles, settings)
+    assert len(after) == len(before) - 2
+    assert all(not mix.own_output(job["source"]) for job in after)
+    assert mix.own_output(processed.path) and mix.own_output(room.path)
+    assert not mix.own_output(str(tmp_path / "Take 1-Lappalainen.wav"))
+    assert mix.own_outputs(tl, roles) == sorted([processed.name, room.name])
