@@ -868,6 +868,15 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .range-overlay { position: absolute; inset: 0; pointer-events: none; }
 .range-shade { position: absolute; top: 0; bottom: 0; background: var(--selection-range); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
 .range-handle { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+/* Esikatselusoitin (player.js): laaja kuva aikajanan yläpuolella, toistopää viivana. */
+.player { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.player video { width: 100%; max-height: 38vh; aspect-ratio: 16 / 9; object-fit: contain;
+                background: var(--surface-sunken); border-radius: 6px; }
+.player.is-empty video, .player.is-gap video { opacity: 0.25; }
+.player-bar { display: flex; align-items: center; gap: 12px; }
+.player-time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+            background: var(--text); pointer-events: none; }
 .range-handle::before { content: ''; position: absolute; top: 0; left: -5px; width: 12px; height: 12px; border-radius: 4px; background: var(--accent); }
 #bar { cursor: crosshair; }
 

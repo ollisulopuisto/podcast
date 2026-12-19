@@ -265,6 +265,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "Skipped files autoraffkat already processed: {names}. "
               "Open the source project, not an exported cut.",
     },
+    "player.no_wide": {
+        "fi": "Merkitse laaja kuva Ihmiset-välilehdellä, niin se näkyy esikatselussa.",
+        "en": "Mark a wide shot on the People tab to see it in the preview.",
+    },
+    "player.no_media": {
+        "fi": "Kuvatiedostoa ei löydy.",
+        "en": "The video file is not there.",
+    },
     "export.not_loaded": {
         "fi": "XML:ää ei ole luettu.",
         "en": "No XML has been read.",

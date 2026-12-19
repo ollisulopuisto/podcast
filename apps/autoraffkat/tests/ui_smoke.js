@@ -274,7 +274,7 @@ const context = {
 context.globalThis = context;
 vm.createContext(context);
 
-for (const name of ['i18n.js', 'shortcuts.js', 'sync_timeline.js', 'native_menu.js', 'app.js']) {
+for (const name of ['i18n.js', 'shortcuts.js', 'sync_timeline.js', 'native_menu.js', 'app.js', 'player.js']) {
   vm.runInContext(fs.readFileSync(path.join(staticDir, name), 'utf8'), context,
                   { filename: name });
 }
@@ -1042,6 +1042,21 @@ run('kulman näppäimet', () => {
     setAngle(5, 9, 'a'); setAngle(5, 9, null);
     if (state.angles.length) throw new Error('valinta jäi');
     selected = null; latest = saved.latest; state.angles = saved.angles; })()`, context);
+});
+
+run('esikatselusoitin', () => {
+  vm.runInContext(`(() => { const saved = latest;
+    latest = { ok: true, program: { start: 0, duration: 9, end: 9 }, counts: {}, segments: [] };
+    playerData = { track: 'w', name: 'W', segments: [
+      { media: 'a', start: 0, end: 5, file: 10 }, { media: 'b', start: 5, end: 9, file: 0 }] };
+    seekPlayer(4); if (!currentSeg || currentSeg.media !== 'a') throw new Error('pala a');
+    stepFrames(1); stepSeconds(1);
+    if (!currentSeg || currentSeg.media !== 'b') throw new Error('pala b');
+    followVideo(); tick(); togglePlay(); togglePlay(); shuttle(1); shuttle(1); shuttle(0);
+    shuttle(-1); stopReverse(); showGap(false);
+    if (!(frameSeconds() > 0)) throw new Error('ruutu');
+    markAtPlayhead('in');
+    playerData = null; playhead = null; currentSeg = null; latest = saved; })()`, context);
 });
 
 const never = [...calls.entries()].filter(([n, c]) => c === 0 && !NEVER_CALLED_OK.has(n))
