@@ -7,6 +7,16 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.19.2] - 2026-12-19
+
+### Added
+- **Without external mics, a camera's audio is the programme track.** Before, a cut with no microphone files had no sound at all: the cameras' audio was stripped. Now the wide shot's audio (or the camera chosen under Sound → Camera audio) goes under the cut on its own lane, role "Ohjelma"; Process audio runs it through the chain as one track, and the export uses the processed file when there is one. "No audio" turns it off. External mics always win.
+- **Ilman ulkoisia mikkejä kameran ääni on ohjelmaraita.** Ennen leikkaus ilman mikkitiedostoja oli äänetön: kameroiden ääni riisuttiin. Nyt laajan kuvan ääni (tai Sound → Kameran ääni -kohdasta valitun kameran) tulee leikkauksen alle omalle lanelleen, roolina «Ohjelma»; äänen käsittely ajaa sen ketjun läpi yhtenä raitana, ja vienti käyttää käsiteltyä tiedostoa jos sellainen on. «Ei ääntä» kytkee sen pois. Ulkoiset mikit voittavat aina.
+
+### Fixed
+- **A processed file made from a timecoded camera starts at 0 in the export.** It used to inherit the camera's timecode start, which points past the file (the same "no respective media" as the cameras). Affects room tone and the new programme track.
+- **Aikakoodillisesta kamerasta tehty käsitelty tiedosto alkaa viennissä nollasta.** Se peri ennen kameran aikakoodin alun, joka osoittaa tiedoston ohi (sama «no respective media» kuin kameroilla). Koskee tilaääntä ja uutta ohjelmaraitaa.
+
 ## [2026.12.19.1] - 2026-12-19
 
 ### Fixed

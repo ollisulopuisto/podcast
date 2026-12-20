@@ -65,6 +65,8 @@ READABLE = stems.READABLE
 MIX_SUFFIX = " [mix]"
 ROOM_SUFFIX = " [room]"
 ROOM_ROLE = "effects.Tilaääni"
+#: Kameran ääni ohjelmaraitana, kun ulkoisia mikkejä ei ole (``programme_track``).
+PROGRAMME_ROLE = "dialogue.Ohjelma"
 
 MAX_LAG_MS = stems.MAX_LAG_MS
 TIMEOUT = 3600
@@ -270,6 +272,9 @@ class MixResult:
     replacements: dict[str, str] = field(default_factory=dict)
     # (media key, käsitelty tiedosto) tilaäänelle, omalle lanelleen.
     room: list[tuple[str, str]] = field(default_factory=list)
+    # Kameran ääni ohjelmaraitana (median key, käsitelty tiedosto). Ei
+    # ``replacements``issa: kuva viittaa yhä kameratiedostoon.
+    programme: list[tuple[str, str]] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
     # Normalisoinnin nosto raidoittain. Näytetään käyttöliittymässä, koska
     # nosto nostaa myös pohjakohinaa eikä sitä saa tehdä huomaamatta.
@@ -425,6 +430,48 @@ def own_outputs(timeline, roles) -> list[str]:
     )
 
 
+def programme_track(timeline, roles, settings: AudioSettings) -> str:
+    """Kameran raita jonka ääni on ohjelmaraita, tai "".
+
+    Vain ilman ulkoisia mikkejä: silloin vienti riisui kameroilta äänen eikä
+    tuonut tilalle mitään, ja leikkaus oli äänetön. Oletus on laaja kuva,
+    sitten ensimmäinen äänellinen kamera; valittu raita kelpaa vain jos siinä
+    on kuva ja ääni.
+    """
+    if timeline is None or roles.mics:
+        return ""
+    choice = (getattr(settings, "camera_audio", "auto") or "auto").strip()
+    if choice == "off":
+        return ""
+    usable = [t.key for t in timeline.tracks
+              if t.has_video and any(m.has_audio for m in timeline.track_media(t.key))]
+    if choice in usable:
+        return choice
+    wide = getattr(roles, "wide_key", "")
+    if wide in usable:
+        return wide
+    return usable[0] if usable else ""
+
+
+def programme_entries(timeline, roles, settings: AudioSettings, result) -> list:
+    """Vientiin liitettävä ohjelmaraita: ``(median key, polku, rooli)``.
+
+    Polku on käsitelty tiedosto jos se on levyllä ja käsittely on päällä,
+    muuten "" eli kameran oma ääni. Ohjelmaraita tulee mukaan myös ilman
+    käsittelyä: muuten leikkaus olisi äänetön.
+    """
+    key = programme_track(timeline, roles, settings)
+    if not key:
+        return []
+    processed = dict(result.programme) if settings.enabled else {}
+    entries = []
+    for item in timeline.track_media(key):
+        path = processed.get(item.key, "")
+        entries.append((item.key, path if path and os.path.exists(path) else "",
+                        PROGRAMME_ROLE))
+    return entries
+
+
 def _jobs(timeline, roles, settings: AudioSettings) -> list[dict]:
     """Käsiteltävät tiedostot: mikit, ja tilaääni jos sellainen on valittu.
 
@@ -457,6 +504,28 @@ def _jobs(timeline, roles, settings: AudioSettings) -> list[dict]:
                             "weight": weight_of(item.path),
                         }
                     )
+    programme_key = programme_track(timeline, roles, settings)
+    for item in timeline.track_media(programme_key) if programme_key else []:
+        if item.path and item.has_audio and not own_output(item.path):
+            # Ohjelmaraita on puhetta mutta ei kenenkään yhden: ei puhujaa,
+            # joten kuljettaja, vaimennus ja vuodon poisto eivät koske siihen.
+            jobs.append(
+                {
+                    "key": item.key,
+                    "name": item.name,
+                    "speaker": "",
+                    "item": item,
+                    "track": track_of(item),
+                    "source": item.path,
+                    "target": sibling(item.path, MIX_SUFFIX),
+                    "target_lufs": settings.target_lufs,
+                    "gain_db": settings.gain_db,
+                    "speech": True,
+                    "programme": True,
+                    "mono": True,
+                    "weight": weight_of(item.path),
+                }
+            )
     if settings.room_track:
         for item in timeline.track_media(settings.room_track):
             if item.path and item.has_audio and not own_output(item.path):
@@ -1028,7 +1097,9 @@ def _eta(started: float, fraction: float) -> float:
 
 def _record(result: MixResult, job: dict) -> None:
     """Merkitsee valmiin tuloksen oikeaan koriin."""
-    if job.get("speech", True):
+    if job.get("programme"):
+        result.programme.append((job["key"], job["target"]))
+    elif job.get("speech", True):
         result.replacements[job["key"]] = job["target"]
     else:
         result.room.append((job["key"], job["target"]))
