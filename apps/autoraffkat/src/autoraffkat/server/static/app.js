@@ -131,6 +131,7 @@ const OVERLAP_RULES = () => [
 /* Pystyviennin asettelu: yksi kuva koko ruudulla, tai laaja ja puhujan
    lähikuva yhtä aikaa (laaja ylhäällä tai alhaalla). */
 const VERTICAL_LAYOUTS = () => [
+  ['wide_pair', T('layout.pair'), T('layout.pairHint')],
   ['single', T('layout.single'), T('layout.singleHint')],
   ['wide_top', T('layout.wideTop'), T('layout.wideTopHint')],
   ['wide_bottom', T('layout.wideBottom'), T('layout.wideBottomHint')],
@@ -878,7 +879,8 @@ function renderGlobals() {
   /* Pystyviennin reaktiot ovat oletuksena pinoja (kaksi neliötä). Laaja
      kuva on valinnainen paluu entiseen. Asettelussa pinoa ei ole: reaktio
      vaihtaa vain lähikuvapaneelin kuvan. */
-  if (state.globals.vertical && state.globals.vertical_layout === 'single') {
+  if (state.globals.vertical
+      && ['single', 'wide_pair'].includes(state.globals.vertical_layout)) {
     rows.append(settingRow({
       key: 'wide_reactions',
       label: T('vertical.wide.title'),

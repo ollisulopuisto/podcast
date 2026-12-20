@@ -447,8 +447,8 @@ for (const lang of ['fi', 'en']) {
         findRadios(c);
       }); };
       findRadios(layoutHost);
-      if (layoutRadios.length !== 4) {
-        throw new Error(`asetteluvalintoja ${layoutRadios.length}, ei 4`);
+      if (layoutRadios.length !== 5 || layoutRadios[0].value !== 'wide_pair') {
+        throw new Error(`asetteluvalintoja ${layoutRadios.length}, ei 5 parin kanssa ensin`);
       }
       vm.runInContext("state.globals.vertical_layout = 'single';", context);
       /* Mikroliikkeen tyyli: rauhallinen tai shorts, ja valinta menee

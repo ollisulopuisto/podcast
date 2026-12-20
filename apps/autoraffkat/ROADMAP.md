@@ -503,8 +503,11 @@ control audit:
   it has no more entries than faces ever seen at once. **Not checked** with pp 61's real
   measurements or in the packaged app; the cause of the user's stuck STATUS CAM 3 order
   (count mismatch) is inferred from the code, not reproduced on their data.
-- **Open: vertical layout for wide shots.** User (2026-12-20): a vertical slice of the
-  establishing shot is ungainly; default to pairing the wide with a square close-up crop.
+- **Done (2026.12.20.3), wide-as-a-pair vertical layout, now the default** (`wide_pair`,
+  `autolayout.pair_wides`): where the cut picks the wide, the wide on top and the speaker's
+  close-up (own, else the shared camera cropped to them) below; checked in the FCPXML and
+  in the rendered MP4 on the test project. **Not checked** in Final Cut or on pp 61.
+  Saved projects keep their stored layout (pp 61 is probably still "single").
 - **Done (2026.12.19.2), camera audio without external mics, stage 1:** one programme
   track from a chosen camera (`AudioSettings.camera_audio`: "auto" = wide shot, "off",
   or a track key; `mix.programme_track`, `programme_entries`), processed as one job

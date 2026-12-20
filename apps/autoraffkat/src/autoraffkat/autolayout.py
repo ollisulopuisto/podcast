@@ -20,6 +20,8 @@ kuvan rakenteen ympäri ja takaisin.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .layout import LAYOUT_SINGLE, LAYOUT_WIDE_TOP
 
 # Tästä kestosta ylöspäin kuva on pito (yhden puhujan jakso), sitä lyhyempi
@@ -69,3 +71,47 @@ def _runs(layouts: list[str], durations: list[float]) -> list[tuple[str, int, in
 def changes(layouts: list[str]) -> list[int]:
     """Kuvien indeksit joissa asettelu vaihtuu edelliseen verrattuna."""
     return [i for i in range(1, len(layouts)) if layouts[i] != layouts[i - 1]]
+
+
+def pair_wides(segments: list, roles) -> list:
+    """Parin asettelu: laajan kohdalla puhujan lähikuva, merkittynä pariksi.
+
+    Laaja on ``roles.wide_key`` ja kontekstikuvat; puhuja on kuvan
+    ``focus`` (``reframe.focus_segments`` pilkkoo laajan puhujan mukaan).
+    Lähikuva on puhujan oma yhden hengen kuva, tai jos sellaista ei ole,
+    ryhmäkuva jossa hän on: se rajataan hänen kasvoilleen kuten ennenkin.
+    Laaja jota kukaan ei puhu jää laajaksi (rajattuna koko ruutuun).
+    """
+    from .analysis import singleton_shots
+
+    shots = getattr(roles, "shots", None) or []
+    wide_key = getattr(roles, "wide_key", "")
+    wides = {wide_key} | {s.key for s in shots if s.context}
+    wides.discard("")
+    own = {}
+    for speaker, key in singleton_shots(roles):
+        own.setdefault(speaker, key)
+    shared = {}
+    for shot in shots:
+        if shot.context or shot.key == wide_key or len(shot.covers) < 2:
+            continue
+        for speaker in shot.covers:
+            shared.setdefault(speaker, shot.key)
+    # Kenen kuva kukin on: laajan puhuja (``focus``), lähikuvan oma nimi.
+    known = [seg.focus or (seg.label if seg.angle not in wides
+                           and (seg.label in own or seg.label in shared) else "")
+             for seg in segments]
+    out = []
+    for index, seg in enumerate(segments):
+        who = seg.focus
+        if seg.angle in wides and not who:
+            # Hiljaisuus tai päällekkäispuhe: viimeisin yksin puhunut, ja
+            # avauslaajassa ennen ketään seuraava.
+            before = next((k for k in reversed(known[:index]) if k), "")
+            who = before or next((k for k in known[index + 1:] if k), "")
+        close = (own.get(who) or shared.get(who)) if who else None
+        if seg.angle in wides and close:
+            out.append(replace(seg, angle=close, label=who, focus=who, paired=True))
+        else:
+            out.append(seg)
+    return out

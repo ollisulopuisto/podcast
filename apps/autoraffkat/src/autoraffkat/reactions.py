@@ -32,7 +32,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .decide import _compute_tempo, _runs
-from .model import HOP, LAYOUT_SINGLE
+from .model import HOP, LAYOUT_PAIR, LAYOUT_SINGLE
 
 # Pään asennon sallittu poikkeama perusasennosta. Yksikkö on nenän siirtymä
 # silmien välimatkaan suhteutettuna, ei radiaani.
@@ -417,7 +417,7 @@ def _vary(found: list[Reaction], grid, decision,
         return found
     if (settings is not None and settings.vertical
             and not settings.wide_reactions
-            and settings.vertical_layout == LAYOUT_SINGLE):
+            and settings.vertical_layout in (LAYOUT_SINGLE, LAYOUT_PAIR)):
         return found
     previous = ""
     for reaction in found:

@@ -1826,7 +1826,8 @@ def test_measuring_for_vertical_also_measures_the_crowd_shots(scratch_xml, monke
 
 
 @needs_ffmpeg
-def test_render_draws_the_same_cut_as_the_export(scratch_xml):
+@pytest.mark.parametrize("layout", ["single", "wide_pair"])
+def test_render_draws_the_same_cut_as_the_export(scratch_xml, layout):
     """«Renderöi video»: sama vienti, ja sen viereen MP4 joka näyttää sen.
 
     Kamerat ovat fixturessa eri värisiä (laaja harmaa, Host laivastonsininen,
@@ -1848,7 +1849,7 @@ def test_render_draws_the_same_cut_as_the_export(scratch_xml):
     payload = {
         "tracks": {k: v.to_json() for k, v in _multicam_tracks().items()},
         "globals": Globals(min_shot=1.5, lead=0.15, confirm=0.3,
-                           min_overlap=0.4, vertical=True).to_json(),
+                           min_overlap=0.4, vertical=True, vertical_layout=layout).to_json(),
     }
     result = client.post("/api/settings", json=payload).json()
     assert result["ok"], result.get("problems")
@@ -1880,7 +1881,16 @@ def test_render_draws_the_same_cut_as_the_export(scratch_xml):
             ["ffmpeg", "-v", "error", "-ss", f"{middle:.3f}", "-i", movie,
              "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
             check=True, capture_output=True).stdout
-        pixel = np.frombuffer(raw, np.uint8).reshape(1920, 1080, 3)[960, 540]
+        image = np.frombuffer(raw, np.uint8).reshape(1920, 1080, 3)
+        pixel = image[960, 540]
+        if layout == "wide_pair" and seg["label"] == "Laaja":
+            # Pari: laaja kokonaisena ylhäällä (paneelin keskellä y = 304),
+            # puhujan lähikuva alla, ei laajan siivua koko ruudulla.
+            top = image[304, 540]
+            assert np.abs(top.astype(int) - colours["Laaja"]).max() < 40, (seg, top)
+            assert min(np.abs(pixel.astype(int) - colours[n]).max()
+                       for n in ("Host", "Guest")) < 40, (seg, pixel)
+            continue
         want = colours[seg["label"]]
         assert np.abs(pixel.astype(int) - want).max() < 40, (seg, pixel)
 

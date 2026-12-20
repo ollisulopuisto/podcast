@@ -26,10 +26,16 @@ LAYOUT_WIDE_BOTTOM = "wide_bottom"
 # Asettelu vaihtuu jakson mukana: ks. ``autolayout.py``. Ei paneeleita itsessään,
 # koska jokaisella kuvalla on oma asettelunsa.
 LAYOUT_AUTO = "auto"
-LAYOUTS = (LAYOUT_SINGLE, LAYOUT_WIDE_TOP, LAYOUT_WIDE_BOTTOM, LAYOUT_AUTO)
+# Oletus (2026-12-20): lähikuvat koko ruudulla, ja siellä missä leikkaus
+# valitsi laajan, laaja ylhäällä kokonaisena ja puhujan lähikuva alla
+# (``autolayout.pair_wides``). Käyttäjän mukaan pystysiivu laajasta on
+# kömpelö, kun ihmiset eivät katso kameraan. Paneelit ovat ``wide_top``in.
+LAYOUT_PAIR = "wide_pair"
+LAYOUTS = (LAYOUT_PAIR, LAYOUT_SINGLE, LAYOUT_WIDE_TOP, LAYOUT_WIDE_BOTTOM, LAYOUT_AUTO)
 
 # Sana jolla asettelu kirjoitetaan viennin nimeen (``project.name_tag``);
-# ``single`` ei kirjoita mitään, koska se on oletus.
+# ``single`` ja ``wide_pair`` eivät kirjoita mitään: pari on oletus, ja
+# ``single`` oli oletus ennen sitä, joten vanhojen vientien nimet pysyvät.
 LAYOUT_TAGS = {LAYOUT_WIDE_TOP: "widetop", LAYOUT_WIDE_BOTTOM: "widebottom",
                LAYOUT_AUTO: "autolayout"}
 

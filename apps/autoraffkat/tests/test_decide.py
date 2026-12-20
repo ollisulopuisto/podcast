@@ -1120,7 +1120,7 @@ def test_a_single_screen_vertical_cut_does_not_open_or_close_on_the_wide():
     flat = decide(grid, Globals(**base))
     assert (flat.segments[0].angle, flat.segments[-1].angle) == ("W", "W")
 
-    single = decide(grid, Globals(**base, vertical=True))
+    single = decide(grid, Globals(**base, vertical=True, vertical_layout="single"))
     assert "W" not in (single.segments[0].angle, single.segments[-1].angle)
 
     paneled = decide(grid, Globals(**base, vertical=True, vertical_layout="wide_top"))
@@ -1143,7 +1143,7 @@ def test_a_single_screen_vertical_cut_has_no_wide_at_all():
     flat = decide(grid, Globals(**base))
     assert "W" in {s.angle for s in flat.segments}
 
-    single = decide(grid, Globals(**base, vertical=True))
+    single = decide(grid, Globals(**base, vertical=True, vertical_layout="single"))
     assert {s.angle for s in single.segments} <= {"CA", "CB"}
     assert single.segments[0].start == flat.segments[0].start
     assert single.segments[-1].end == flat.segments[-1].end

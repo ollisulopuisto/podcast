@@ -2528,3 +2528,33 @@ def test_a_wide_source_that_fits_its_panel_is_written_as_before():
     lines, resources = _wide_clip_xml(_Item(1920, 1080), panels)
     assert resources == []
     assert "<mc-clip" in "\n".join(lines) and "<ref-clip" not in "\n".join(lines)
+
+
+def test_layout_pair_puts_the_wide_on_top_only_where_the_cut_pairs_it(fixture_dir):
+    """Oletusasettelu: lähikuvat koko ruudulla, ja laaja ylhäällä vain siinä
+    kohdassa jossa leikkaus valitsi laajan (``Segment.paired``); alla
+    puhujan lähikuva paneelissaan."""
+    _, xml = _layout_cut(fixture_dir, "wide_pair", segments=[
+        Segment("CLOSE_A", "Host", 0.0, 12.0),
+        Segment("CLOSE_B", "Guest", 12.0, 20.0, focus="Guest", paired=True),
+        Segment("CLOSE_A", "Host", 20.0, 36.0),
+    ])
+    root = ET.fromstring(xml)
+    wides = [c for c in root.iter("mc-clip")
+             if c.get("lane") == "1" and "laaja" in (c.get("name") or "").lower()]
+    assert wides, "laaja puuttuu parin kohdalta"
+    starts = sorted(float(parse_time(c.get("offset"))) for c in wides)
+    ends = sorted(float(parse_time(c.get("offset")) + parse_time(c.get("duration")))
+                  for c in wides)
+    assert abs(starts[0] - 12.0) < 0.05 and abs(ends[-1] - 20.0) < 0.05
+    # Parin lähikuva on alapaneelissa (konformi none), muut täyttävät ruudun.
+    spine = [c for c in root.find(".//sequence/spine") if c.tag == "mc-clip"]
+    kinds = {}
+    for clip in spine:
+        source = next((s for s in clip.findall("mc-source")
+                       if s.get("srcEnable") != "audio"), None)
+        conform = source.find("adjust-conform") if source is not None else None
+        kinds[round(float(parse_time(clip.get("offset"))), 1)] = (
+            conform.get("type") if conform is not None else "")
+    assert any(v == "none" for k, v in kinds.items() if 12 <= k < 20)
+    assert all(v != "none" for k, v in kinds.items() if k < 12 or k >= 20)

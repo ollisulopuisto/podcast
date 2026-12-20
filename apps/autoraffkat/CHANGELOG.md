@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.20.3] - 2026-12-20
+
+### Changed
+- **New default vertical layout: close-up, with the wide as a pair.** Close-ups fill the screen as before. Where the cut picks the wide, the wide now shows whole on top and the speaker's close-up below (1080×608 over 1080×1312), instead of a vertical slice of the wide where people face away from the camera. A speaker without a close-up of their own gets the shared camera cropped to their face. During silence or crosstalk the close-up stays on the last person who spoke alone. Projects that already saved a layout keep it; pick "Close-up, wide as a pair" under Package to switch.
+- **Uusi pystyviennin oletusasettelu: lähikuva, laaja parina.** Lähikuvat täyttävät ruudun kuten ennen. Kun leikkaus valitsee laajan, se näkyy nyt kokonaisena ylhäällä ja puhujan lähikuva alla (1080×608 ja 1080×1312), eikä pystysiivuna laajasta jossa ihmiset katsovat ohi kamerasta. Puhuja jolla ei ole omaa lähikuvaa saa jaetun kameran rajattuna kasvoilleen. Hiljaisuudessa ja päällekkäispuheessa alla pysyy viimeisin yksin puhunut. Projektit joihin asettelu on jo tallennettu pitävät sen; Paketti-välilehdeltä voi valita «Lähikuva, laaja parina».
+
 ## [2026.12.20.2] - 2026-12-20
 
 ### Changed

@@ -2117,6 +2117,20 @@ def _layout_plan(settings, roles, spans, frame_duration: Fraction):
     if not getattr(roles, "wide_key", ""):
         return none
     layout = settings.globals.vertical_layout
+    if layout == screen_layout.LAYOUT_PAIR:
+        # Paneelit vain pareilla (``Segment.paired``): leikkaus valitsi
+        # laajan, ja se on ylhäällä puhujan lähikuvan päällä.
+        panels = screen_layout.panels(screen_layout.LAYOUT_WIDE_TOP)
+        starts = [a for _s, a, _b in spans]
+        flags = [bool(getattr(s, "paired", False)) for s, _a, _b in spans]
+        marks = frozenset(starts[i] for i in range(1, len(flags))
+                          if flags[i] != flags[i - 1])
+
+        def paired_at(frame: int):
+            index = max(0, bisect_right(starts, frame) - 1)
+            return panels if flags[index] else None
+
+        return paired_at, marks
     if layout == screen_layout.LAYOUT_AUTO:
         panels = screen_layout.panels(screen_layout.LAYOUT_WIDE_TOP)
         plan = autolayout.plan([float(frame_duration * (b - a)) for _s, a, b in spans])
