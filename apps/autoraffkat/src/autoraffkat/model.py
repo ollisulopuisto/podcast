@@ -14,6 +14,7 @@ from speechmix import chain, masks
 from speechmix.masks import HOP  # noqa: F401  ruudukon askel, kirjastosta
 
 from .layout import (  # noqa: F401  LAYOUTS: muiden moduulien käyttöön
+    LAYOUT_PAIR,
     LAYOUT_SINGLE,
     LAYOUTS,
 )
@@ -218,7 +219,7 @@ class Globals:
     # Pystyviennin asettelu (``layout.py``): yksi kuva koko ruudulla, tai
     # laaja ja puhujan lähikuva yhtä aikaa, laaja ylhäällä tai alhaalla.
     # Vaikuttaa vain pystyviennissä.
-    vertical_layout: str = LAYOUT_SINGLE
+    vertical_layout: str = LAYOUT_PAIR
     # Painot. Näitä on tarkoitus säätää, ja siksi mittaukset ovat
     # välimuistissa pisteiden sijaan: säätö ei maksa uutta purkua.
     # Portin läpäisseiden järjestys. Suoruus edellä; loput pieninä, koska
@@ -433,6 +434,10 @@ class Segment:
     punch: bool = False
     # Käyttäjän valitsema kulma (``decide.apply_angles``).
     manual: bool = False
+    # Pystyviennin pari: leikkaus valitsi tähän laajan, ja se näytetään
+    # ylhäällä kokonaisena; tämä kuva (puhujan lähikuva) on alla
+    # (``autolayout.pair_wides``).
+    paired: bool = False
 
     @property
     def duration(self) -> float:

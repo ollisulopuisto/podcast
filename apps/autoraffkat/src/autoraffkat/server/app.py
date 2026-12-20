@@ -72,6 +72,7 @@ from ..i18n import t as tr
 from ..model import (
     DEFAULT_PROJECT_NAME,
     HOP,
+    LAYOUT_PAIR,
     LAYOUTS,
     LONGTAKE_RULES,
     LOUDNESS_TARGETS,
@@ -3051,9 +3052,23 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                         key: people for key, people in covered.items()
                         if any(i.key in found for i in state.timeline.track_media(key))
                     }
+                    paired = state.settings.globals.vertical_layout == LAYOUT_PAIR
+                    if paired:
+                        # Parissa laajaa ei rajata, joten sen istujia ei
+                        # tarvita: puhuja riittää valitsemaan lähikuvan alle.
+                        followed.update({
+                            key: people for key, people in covered.items()
+                            if key == roles.wide_key or any(
+                                s.key == key and s.context
+                                for s in (getattr(roles, "shots", None) or []))
+                        })
                     segments = reframe.focus_segments(
                         decision.segments, _grid, followed,
                         state.settings.globals.min_shot)
+                    if paired:
+                        from .. import autolayout
+
+                        segments = autolayout.pair_wides(segments, roles)
                     # Kehystäjän oletuskehys on koko ruutu; asettelun
                     # paneelikuvat kysyvät paneelin kehyksellä itse
                     # (``from_item(frame=…)``), koska samassa viennissä on
