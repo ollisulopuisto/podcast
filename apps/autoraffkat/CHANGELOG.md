@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.20.1] - 2026-12-20
+
+### Changed
+- **The cut list is collapsed by default.** Click its heading to open it; the shot count and length stay visible in the heading, and the open or closed state is remembered. While it is closed the preview picture gets the room (up to 56 % of the window height instead of 38 %).
+- **Leikkauslista on oletuksena kiinni.** Otsikkoa napsauttamalla se aukeaa; kuvien määrä ja kesto näkyvät otsikossa, ja auki- tai kiinni-tila muistetaan. Kiinni ollessa esikatselukuva saa tilan (enintään 56 % ikkunan korkeudesta 38 %:n sijaan).
+
 ## [2026.12.19.3] - 2026-12-19
 
 ### Added

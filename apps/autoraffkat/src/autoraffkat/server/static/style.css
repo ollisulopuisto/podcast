@@ -945,6 +945,9 @@ main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap
   main.workspace { flex: 1; min-height: 0; }
   .stage > .cuts { flex: 1; min-height: 120px; display: flex; flex-direction: column; }
   .stage > .cuts .table-wrap { flex: 1; min-height: 0; max-height: none; }
+  /* Suljettuna lista vie vain otsikkorivinsä, ja kuva saa tilan (2026-12-20). */
+  .stage > .cuts:not([open]) { flex: 0 0 auto; min-height: 0; }
+  .stage:has(> .cuts:not([open])) .player video { max-height: 56vh; }
   .sync-panel { max-height: 60vh; overflow: auto; flex-shrink: 0; }
 }
 @media (max-width: 1099px) { main.workspace { grid-template-columns: minmax(0, 1fr); } }
@@ -1053,3 +1056,10 @@ body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overf
 tr.shot { cursor: pointer; }
 tr.shot.selected td { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 tr.shot.manual td:first-child { color: var(--accent-text); font-weight: 600; }
+
+/* Leikkauslista kokoontaitettavana: otsikkorivi on summary. */
+.cuts > summary { cursor: pointer; list-style: none; }
+.cuts > summary::-webkit-details-marker { display: none; }
+.cuts > summary h2::before { content: "▸ "; }
+.cuts[open] > summary h2::before { content: "▾ "; }
+.cuts:not([open]) > summary { margin-bottom: 0; }
