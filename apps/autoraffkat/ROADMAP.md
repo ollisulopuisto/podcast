@@ -498,6 +498,13 @@ control audit:
   instead of the camera, a proxy for 4K/ProRes sources.
 - **Done (2026.12.20.1), cut list collapsed by default** to give the player room; state
   remembered in localStorage. Not yet looked at in the packaged app.
+- **Done (2026.12.20.2), seats named on the picture:** every face group as a box on a still
+  (`/api/seats/frame`), a name menu per face, "-" = not a person; a hand order applies when
+  it has no more entries than faces ever seen at once. **Not checked** with pp 61's real
+  measurements or in the packaged app; the cause of the user's stuck STATUS CAM 3 order
+  (count mismatch) is inferred from the code, not reproduced on their data.
+- **Open: vertical layout for wide shots.** User (2026-12-20): a vertical slice of the
+  establishing shot is ungainly; default to pairing the wide with a square close-up crop.
 - **Done (2026.12.19.2), camera audio without external mics, stage 1:** one programme
   track from a chosen camera (`AudioSettings.camera_audio`: "auto" = wide shot, "off",
   or a track key; `mix.programme_track`, `programme_entries`), processed as one job

@@ -372,8 +372,6 @@ function trackCard(media, title) {
     details.append(knobs);
   }
 
-  const seated = latest && latest.seats && latest.seats[media.key];
-  if (media.kind === 'video' && seated && seated.length) card.append(seatLine(media, seated));
   if (media.missing) {
     const gone = (media.parts || []).filter((p) => p.missing).map((p) => p.path);
     const warnEl = document.createElement('div');
@@ -398,34 +396,62 @@ function trackCard(media, title) {
   return card;
 }
 
-/* Laajan ja ryhmäkuvan istujat vasemmalta oikealle, osittain. Pystyvienti
-   rajaa puhujan kasvoille tämän mukaan, joten väärä järjestys on väärä
-   ihminen kuvassa — ja sen näkee vasta viennistä. Siksi se on kortilla ja
-   korjattavissa: nimen klikkaus siirtää sitä yhden paikan vasemmalle, mikä
-   riittää mihin tahansa järjestykseen. */
+/* Kuka on kuka pystyrajauksessa. Pystyvienti rajaa laajan ja ryhmäkuvan
+   puhujan kasvoille, joten väärä nimi on väärä ihminen kuvassa, ja sen näki
+   ennen vasta viennistä. Nyt kuvassa näkyy jokainen löydetty kasvo
+   numeroituna laatikkona, ja kunkin alla on nimivalikko. Ylimääräinen löytö
+   (käsi, televisio) on «ei ihminen». Ennen nimiä siirrettiin klikkaamalla
+   vasemmalle, ja käyttäjän sanoin sitä ei löytänyt eikä STATUS CAM 3:a
+   saanut oikeaan järjestykseen (pp 61, 2026-12-20). */
 function seatLine(media, parts) {
   const box = document.createElement('div');
   box.className = 'seats';
   const manual = (media.config.seats || []).length > 0;
   box.append(Object.assign(document.createElement('span'),
-    { className: 'muted small', textContent: T('seats.leftToRight') }));
+    { className: 'muted small', textContent: T('seats.title') }));
   parts.forEach((part) => {
+    const faces = part.faces || [];
+    const names = [...new Set([...(media.config.covers || []),
+      ...faces.map((f) => f.name).filter(Boolean)])];
+    const figure = document.createElement('div');
+    figure.className = 'seat-frame';
+    figure.append(Object.assign(document.createElement('img'), {
+      src: `/api/seats/frame?media=${encodeURIComponent(part.media)}&at=${part.at}`,
+      alt: part.part, loading: 'lazy',
+    }));
+    faces.forEach((face, index) => {
+      const mark = document.createElement('span');
+      mark.className = 'seat-box';
+      mark.textContent = String(index + 1);
+      mark.style.left = `${face.x * 100}%`;
+      mark.style.top = `${face.y * 100}%`;
+      mark.style.width = `${face.w * 100}%`;
+      mark.style.height = `${face.h * 100}%`;
+      if (face.name) mark.style.setProperty('--tint', colorFor(speakerIndex(face.name)));
+      figure.append(mark);
+    });
+    box.append(figure);
     const row = document.createElement('div');
     row.className = 'seat-row';
     row.title = `${part.part} · ${manual ? T('seats.manual') : T('seats.measured', { margin: part.margin })}`;
-    part.order.forEach((name, index) => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'chip';
-      chip.setAttribute('aria-pressed', 'true');
-      chip.style.setProperty('--tint', colorFor(speakerIndex(name)));
-      chip.textContent = name;
-      chip.title = T('seats.hint');
-      chip.addEventListener('click', (e) => {
-        if (e.stopPropagation) e.stopPropagation();
-        moveSeat(media, part.order, index);
+    faces.forEach((face, index) => {
+      const label = document.createElement('label');
+      label.className = 'seat-name';
+      label.append(Object.assign(document.createElement('span'),
+        { className: 'seat-number', textContent: String(index + 1) }));
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', T('seats.face', { n: index + 1 }));
+      [...names, ''].forEach((name) => {
+        const option = Object.assign(document.createElement('option'),
+          { value: name, textContent: name || T('seats.none') });
+        if (name === (face.name || '')) option.selected = true;
+        select.append(option);
       });
-      row.append(chip);
+      select.value = face.name || '';
+      select.addEventListener('click', (e) => { if (e.stopPropagation) e.stopPropagation(); });
+      select.addEventListener('change', () => nameFace(media, faces, index, select.value));
+      label.append(select);
+      row.append(label);
     });
     if (parts.length > 1) {
       row.append(Object.assign(document.createElement('span'),
@@ -448,13 +474,12 @@ function seatLine(media, parts) {
   return box;
 }
 
-/* Istuja yhden paikan vasemmalle (ensimmäinen kiertää loppuun). Tallennetaan
-   koko järjestys käsin annetuksi; palvelin rajaa sen kuhunkin osaan niihin
-   jotka siinä ovat. */
-function moveSeat(media, order, index) {
-  const next = order.slice();
-  const [name] = next.splice(index, 1);
-  next.splice(index === 0 ? next.length : index - 1, 0, name);
+/* Yhden kasvon nimi. Koko rivi tallennetaan käsin annetuksi, kasvo kohtaa
+   kohden vasemmalta oikealle; «ei ihminen» on '-' (tyhjä karsittaisiin
+   tallennettaessa ja siirtäisi muita). */
+function nameFace(media, faces, index, name) {
+  const next = faces.map((face) => face.name || '-');
+  next[index] = name || '-';
   media.config.seats = next;
   schedule(0);
 }

@@ -72,8 +72,14 @@ def test_interface_renders_without_errors(scratch_xml, tmp_path):
     # Istujat tulevat vain mitatusta joukkotaulukosta, jota fixturessa ei
     # ole; ilman tätä kortin istujarivi jäisi piirtämättä ja testaamatta.
     latest["seats"] = {"WIDE": [
-        {"part": "WIDE 01.mp4", "order": ["Host", "Guest"], "margin": 0.1, "manual": False},
-        {"part": "WIDE 02.mp4", "order": ["Host"], "margin": 0.0, "manual": False},
+        {"part": "WIDE 01.mp4", "media": "WIDE 01.mp4", "at": 4.0,
+         "order": ["Host", "Guest"], "margin": 0.1, "manual": False,
+         "faces": [{"x": 0.1, "y": 0.2, "w": 0.1, "h": 0.2, "name": "Host"},
+                   {"x": 0.4, "y": 0.2, "w": 0.1, "h": 0.2, "name": ""},
+                   {"x": 0.7, "y": 0.2, "w": 0.1, "h": 0.2, "name": "Guest"}]},
+        {"part": "WIDE 02.mp4", "media": "WIDE 02.mp4", "at": 0.0, "order": ["Host"],
+         "margin": 0.0, "manual": False,
+         "faces": [{"x": 0.3, "y": 0.2, "w": 0.1, "h": 0.2, "name": "Host"}]},
     ]}
 
     state_file = tmp_path / "state.json"

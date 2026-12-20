@@ -472,10 +472,17 @@ def test_vertical_follows_the_speaker_inside_a_two_shot(scratch_xml, flip):
     }).json()
     assert result["ok"], result.get("problems")
     # Käyttöliittymä näkee mitä mitattiin, jotta väärän voi korjata.
-    assert result["seats"]["CLOSE_A.mp4"] == [
-        {"part": "CLOSE_A.mp4", "order": ["Host", "Guest"],
-         "margin": result["seats"]["CLOSE_A.mp4"][0]["margin"], "manual": False}]
-    assert result["seats"]["CLOSE_A.mp4"][0]["margin"] > 0
+    row = result["seats"]["CLOSE_A.mp4"][0]
+    assert (row["part"], row["order"], row["manual"]) == ("CLOSE_A.mp4", ["Host", "Guest"], False)
+    assert row["margin"] > 0
+    # Kasvot nimettäviksi kuvassa: laatikko ja nimi kullekin, vasemmalta,
+    # ja tiedoston hetki josta kuva haetaan.
+    assert [f["name"] for f in row["faces"]] == ["Host", "Guest"]
+    assert all(0 <= f["x"] < 1 and 0 < f["w"] <= 1 for f in row["faces"])
+    assert row["media"] == "CLOSE_A.mp4" and row["at"] >= 0
+    frame = client.get("/api/seats/frame", params={"media": row["media"], "at": row["at"]})
+    assert frame.status_code == 200 and frame.headers["content-type"] == "image/jpeg"
+    assert client.get("/api/seats/frame", params={"media": "nope", "at": 0}).status_code == 404
     if flip:
         tracks["CLOSE_A.mp4"]["seats"] = ["Guest", "Host"]
         result = client.post("/api/settings", json={
@@ -485,6 +492,21 @@ def test_vertical_follows_the_speaker_inside_a_two_shot(scratch_xml, flip):
         }).json()
         assert result["seats"]["CLOSE_A.mp4"][0]["order"] == ["Guest", "Host"]
         assert result["seats"]["CLOSE_A.mp4"][0]["manual"]
+        # «Ei ihminen» ("-") jättää kasvon pois paikoista.
+        tracks["CLOSE_A.mp4"]["seats"] = ["-", "Host"]
+        result = client.post("/api/settings", json={
+            "tracks": tracks,
+            "globals": Globals(min_shot=1.5, lead=0.15, confirm=0.3, min_overlap=0.4,
+                               vertical=True).to_json(),
+        }).json()
+        row = result["seats"]["CLOSE_A.mp4"][0]
+        assert row["order"] == ["Host"] and [f["name"] for f in row["faces"]] == ["", "Host"]
+        tracks["CLOSE_A.mp4"]["seats"] = ["Guest", "Host"]
+        result = client.post("/api/settings", json={
+            "tracks": tracks,
+            "globals": Globals(min_shot=1.5, lead=0.15, confirm=0.3, min_overlap=0.4,
+                               vertical=True).to_json(),
+        }).json()
     exp = client.post("/api/export").json()
     assert exp["ok"], exp.get("problems")
     root = ET.fromstring(pathlib.Path(exp["path"]).read_text(encoding="utf-8"))

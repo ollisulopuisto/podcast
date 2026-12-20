@@ -39,6 +39,16 @@ MIN_EVIDENCE = 5
 
 KMEANS_ROUNDS = 25
 
+# Enintään näin monta kasvoryhmää tiedostoa kohden. Jako kokeilee kaikki
+# järjestykset (permutaatiot), ja kuudella niitä on 720; podcastissa
+# istujia on 2–4.
+MAX_FACES = 6
+
+# Käsin nimeämisessä kasvo joka ei ole kenenkään paikka (käsi, televisio).
+# Tallennetaan ``TrackConfig.seats``iin nimen paikalle; tyhjä merkkijono
+# karsittaisiin pois tallennettaessa ja siirtäisi muita kohtia.
+NOT_A_PERSON = "-"
+
 
 @dataclass
 class Seat:
@@ -53,12 +63,32 @@ class Seat:
 
 
 @dataclass
+class Box:
+    """Yksi kasvoryhmä kuvassa, käyttöliittymän nimettäväksi.
+
+    ``x``/``y`` ovat laatikon vasen ja yläreuna, kaikki lähteen koosta.
+    ``speaker`` on ``None`` kun ryhmä ei ole kenenkään paikka (käsi,
+    televisio, kolmas löytö kahden puhujan tiedostossa).
+    """
+
+    x: float
+    y: float
+    w: float
+    h: float
+    speaker: int | None
+
+
+@dataclass
 class FileSeats:
     """Tiedoston istumajärjestys: puhujan indeksi -> paikka."""
 
     seats: dict[int, Seat] = field(default_factory=dict)
     margin: float = 0.0     # paras jako miinus toiseksi paras, suun aukkona
     manual: bool = False    # järjestys annettiin käsin
+    # Kaikki kasvoryhmät vasemmalta oikealle, myös ne jotka eivät ole paikkoja,
+    # ja tiedoston hetki jossa kasvoja näkyy eniten (käyttöliittymän kuva).
+    boxes: list[Box] = field(default_factory=list)
+    frame_at: float = 0.0
 
     def left_to_right(self) -> list[int]:
         return [s.speaker for s in sorted(self.seats.values(), key=lambda s: s.x)]
@@ -121,16 +151,23 @@ def seat_file(table: dict, item, grid, speakers: list[int],
 
     counts = np.bincount(frames)
     typical = int(round(float(np.percentile(counts[counts > 0], 75))))
-    k = max(1, min(len(present), typical))
-
+    busiest = int(np.argmax(counts))
+    frame_at = float(table["times"][busiest])
     x, _y = _centres(table)
-    labels = _kmeans(x[rows], k)
 
-    if order is not None:
-        wanted = [p for p in order if p in present]
-        if len(wanted) == k:
-            return _seats(table, rows, labels, {c: wanted[c] for c in range(k)},
-                          margin=0.0, manual=True)
+    if order is not None and 0 < len(order) <= min(MAX_FACES, int(counts.max())):
+        # Käsin nimetyt kasvot vasemmalta oikealle, yksi kohta per kasvo.
+        # Ennen järjestys kelpasi vain jos nimiä oli yhtä monta kuin mitattuja
+        # ryhmiä, ja muuten se ohitettiin hiljaa: STATUS CAM 3:n järjestystä
+        # ei saanut vaihdettua klikkaamalla (pp 61, 2026-12-20).
+        k = len(order)
+        labels = _kmeans(x[rows], k)
+        return _seats(table, rows, labels, k,
+                      {c: order[c] for c in range(k) if order[c] is not None},
+                      margin=0.0, manual=True, frame_at=frame_at)
+
+    k = max(1, min(MAX_FACES, typical))
+    labels = _kmeans(x[rows], k)
 
     evidence = np.zeros((k, len(present)))
     mouth = table["mouth"][rows]
@@ -142,28 +179,39 @@ def seat_file(table: dict, item, grid, speakers: list[int],
                 values = mouth[mine]
                 evidence[c, j] = values[talking].mean() - values[~talking].mean()
 
+    # Kasvoja voi olla enemmän kuin puhujia (käsi, ohikulkija) tai vähemmän
+    # (joku istuu kuvan ulkopuolella): pienempi joukko jaetaan isompaan.
     totals = []
-    for pick in permutations(range(len(present)), k):
-        totals.append((sum(evidence[c, j] for c, j in enumerate(pick)), pick))
+    if k <= len(present):
+        for pick in permutations(range(len(present)), k):
+            who = {c: present[j] for c, j in enumerate(pick)}
+            totals.append((sum(evidence[c, j] for c, j in enumerate(pick)), who))
+    else:
+        for pick in permutations(range(k), len(present)):
+            who = {c: present[j] for j, c in enumerate(pick)}
+            totals.append((sum(evidence[c, j] for j, c in enumerate(pick)), who))
     totals.sort(key=lambda item: item[0], reverse=True)
-    best, pick = totals[0]
+    best, who = totals[0]
     margin = best - totals[1][0] if len(totals) > 1 else 0.0
-    return _seats(table, rows, labels, {c: present[j] for c, j in enumerate(pick)},
-                  margin=float(margin), manual=False)
+    return _seats(table, rows, labels, k, who, margin=float(margin), manual=False,
+                  frame_at=frame_at)
 
 
-def _seats(table, rows, labels, who: dict[int, int], margin: float,
-           manual: bool) -> FileSeats:
+def _seats(table, rows, labels, k: int, who: dict[int, int], margin: float,
+           manual: bool, frame_at: float = 0.0) -> FileSeats:
     x, y = _centres(table)
-    out = FileSeats(margin=margin, manual=manual)
-    for c, speaker in who.items():
+    out = FileSeats(margin=margin, manual=manual, frame_at=frame_at)
+    for c in range(k):
         mine = rows[labels == c]
-        out.seats[speaker] = Seat(
-            speaker=speaker,
-            x=float(np.median(x[mine])),
-            y=float(np.median(y[mine])),
-            h=float(np.median(table["h"][mine])),
-            rows=mine,
-            w=float(np.median(table["w"][mine])),
-        )
+        if not len(mine):
+            # Tyhjä ryhmä antaisi NaN-paikan, ja NaN sotkee järjestyksen.
+            continue
+        w = float(np.median(table["w"][mine]))
+        h = float(np.median(table["h"][mine]))
+        cx, cy = float(np.median(x[mine])), float(np.median(y[mine]))
+        speaker = who.get(c)
+        out.boxes.append(Box(x=cx - w / 2, y=1.0 - cy - h / 2, w=w, h=h, speaker=speaker))
+        if speaker is None:
+            continue
+        out.seats[speaker] = Seat(speaker=speaker, x=cx, y=cy, h=h, rows=mine, w=w)
     return out
