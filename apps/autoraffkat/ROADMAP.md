@@ -489,6 +489,13 @@ control audit:
   Final Cut with a fresh import; the user's pp 61 source was patched by hand.
   Drop-frame timecode is read as non-drop. **Open:** warn at export when a source
   file is missing, and spot an already-imported project whose cameras still start at 0.
+- **Done (2026.12.19.3), preview player, first version:** the wide shot's source file
+  played in programme time (`/api/player`, ranged `/api/player/media/{key}`), the
+  playhead drives the marks. Checked in headless Chrome on the test project (load,
+  click to seek, I/O marks, play and pause). **Not checked** in the packaged app
+  (WKWebView) or with the real STATUS camera files. **Open:** play the cut itself
+  (camera switching at cuts, probably as a low-res proxy), audio from the mics
+  instead of the camera, a proxy for 4K/ProRes sources.
 - **Done (2026.12.19.2), camera audio without external mics, stage 1:** one programme
   track from a chosen camera (`AudioSettings.camera_audio`: "auto" = wide shot, "off",
   or a track key; `mix.programme_track`, `programme_entries`), processed as one job

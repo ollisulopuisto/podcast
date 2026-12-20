@@ -2692,6 +2692,7 @@ function renderProgramRange() {
   $('range-shade').style.width = `${right - left}%`;
   $('range-in-handle').style.left = `${left}%`;
   $('range-out-handle').style.left = `${right}%`;
+  if (typeof renderPlayhead === 'function') renderPlayhead();
 }
 
 function setProgramMark(which, at) {
@@ -3389,6 +3390,7 @@ async function sendSettings(body, revision, projectPath) {
     if (data.ok) {
       banner((data.notices || []).join('\n'));
       drawBar(); renderRuler(); renderLegend(); renderCuts(); renderProgramRange();
+      if (typeof refreshPlayer === 'function') refreshPlayer();
       const insertsNow = JSON.stringify(data.inserts || []);
       if (insertsNow !== lastInserts) { lastInserts = insertsNow; renderInserts(); }
       refreshReactionCount();
@@ -3814,6 +3816,25 @@ const SHORTCUTS = [
     scope: ['page'], run: () => stepShot(-1) },
   { id: 'shotNext', group: 'preview', label: 'keys.shotNext', combos: [{ key: ']' }],
     scope: ['page'], run: () => stepShot(1) },
+  /* Esikatselusoitin (player.js): toisto, merkit toistopäähän ja askellus. */
+  { id: 'play', group: 'preview', label: 'keys.play', combos: [{ key: ' ' }],
+    scope: ['page'], run: () => togglePlay() },
+  { id: 'markIn', group: 'preview', label: 'keys.markIn', combos: [{ key: 'i' }],
+    scope: ['page'], run: () => markAtPlayhead('in') },
+  { id: 'markOut', group: 'preview', label: 'keys.markOut', combos: [{ key: 'o' }],
+    scope: ['page'], run: () => markAtPlayhead('out') },
+  { id: 'shuttleBack', group: 'preview', label: 'keys.shuttleBack', combos: [{ key: 'j' }],
+    scope: ['page'], run: () => shuttle(-1) },
+  { id: 'shuttleStop', group: 'preview', label: 'keys.shuttleStop', combos: [{ key: 'k' }],
+    scope: ['page'], run: () => shuttle(0) },
+  { id: 'shuttleForward', group: 'preview', label: 'keys.shuttleForward', combos: [{ key: 'l' }],
+    scope: ['page'], run: () => shuttle(1) },
+  /* Vaihto ei ratkaise tavallista yhdistelmää (matchesCombo), joten se luetaan
+     tapahtumasta kuten trailer-sivun nuolissa: ⇧ askeltaa sekunnin. */
+  { id: 'framePrev', group: 'preview', label: 'keys.framePrev', combos: [{ key: 'ArrowLeft' }],
+    scope: ['page'], run: (e) => (e && e.shiftKey ? stepSeconds(-1) : stepFrames(-1)) },
+  { id: 'frameNext', group: 'preview', label: 'keys.frameNext', combos: [{ key: 'ArrowRight' }],
+    scope: ['page'], run: (e) => (e && e.shiftKey ? stepSeconds(1) : stepFrames(1)) },
   { id: 'zoom', group: 'preview', label: 'keys.zoom', pointer: 'keys.wheel', scope: [] },
   /* Ikkunavalikon näppäimet hoitaa natiivi valikko (AppKit), joten sivun
      käsittelijä ei saa koskea niihin: scope jää tyhjäksi. Rivit ovat
@@ -4983,8 +5004,9 @@ async function boot() {
   if (state.progress && state.progress.ready) send();
 }
 
-$('mark-in').addEventListener('click', () => { rangeMode = 'in'; renderProgramRange(); });
-$('mark-out').addEventListener('click', () => { rangeMode = 'out'; renderProgramRange(); });
+/* Merkit asetetaan toistopäähän (player.js); aikajanan napsautus siirtää toistopäätä. */
+$('mark-in').addEventListener('click', () => markAtPlayhead('in'));
+$('mark-out').addEventListener('click', () => markAtPlayhead('out'));
 $('range-in').addEventListener('change', readProgramRangeFields);
 $('range-out').addEventListener('change', readProgramRangeFields);
 $('range-clear').addEventListener('click', () => {
@@ -5003,7 +5025,7 @@ $('bar').addEventListener('click', (event) => {
     const index = latest.segments.findIndex((s) => s.start <= at && at < s.end);
     if (index >= 0) { selectShot(index); return; }
   }
-  setProgramMark(rangeMode, at);
+  seekPlayer(at);
 });
 $('open').addEventListener('click', () => openXml());
 $('start-import').addEventListener('click', () => openMedia());

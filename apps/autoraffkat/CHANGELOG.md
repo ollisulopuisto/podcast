@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.19.3] - 2026-12-19
+
+### Added
+- **A video preview above the timeline.** It plays the wide shot at the playhead. Clicking the timeline moves the playhead (it used to set a mark directly, which on a long episode landed seconds off); I and O, or Mark in and Mark out, set the in and out points at the playhead. Space plays and pauses, J/K/L shuttles, ←/→ steps a frame and ⇧←/→ a second. It needs a wide shot marked on the People tab.
+- **Videoesikatselu aikajanan yläpuolella.** Se soittaa laajaa kuvaa toistopään kohdalta. Aikajanan napsautus siirtää toistopäätä (ennen se asetti merkin suoraan, ja pitkässä jaksossa se osui sekuntien päähän); I ja O tai Merkitse alku ja Merkitse loppu asettavat alun ja lopun toistopäähän. Välilyönti toistaa ja pysäyttää, J/K/L kelaa, ←/→ siirtää ruudun ja ⇧←/→ sekunnin. Laaja kuva on merkittävä Puhujat-välilehdellä.
+
 ## [2026.12.19.2] - 2026-12-19
 
 ### Added
