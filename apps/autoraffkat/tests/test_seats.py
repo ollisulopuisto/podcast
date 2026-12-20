@@ -171,3 +171,19 @@ def test_an_empty_group_is_not_a_seat():
     found = seats.seat_file(single, _item(), grid, [0, 1, 2])
     assert all(np.isfinite(s.x) for s in found.seats.values())
     assert all(np.isfinite(b.x) for b in found.boxes)
+
+
+def test_a_box_sits_on_the_face_with_its_top_measured_from_the_top():
+    """Visionin y on alareunasta, laatikon y yläreunasta (2026-12-20).
+
+    Kasvo kuvan yläosassa (Visionin y 0.6, h 0.2: yläreuna 0.2 ylhäältä).
+    Kaksinkertainen kääntö piirsi laatikot polvien korkeudelle, ja
+    y=0.5-kiinnike peitti sen, koska 0.5 on oma peilikuvansa.
+    """
+    table = _two_shot()
+    table["y"] = np.full(len(table["x"]), 0.6, dtype=np.float32)
+    found = seats.seat_file(table, _item(), _grid(ALTERNATE), [0, 1, 2])
+    assert found is not None
+    for box in found.boxes:
+        assert abs(box.y - 0.2) < 1e-6
+        assert abs(box.h - 0.2) < 1e-6
