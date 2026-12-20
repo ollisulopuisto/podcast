@@ -128,7 +128,7 @@ def test_a_cameras_only_export_carries_the_programme_lane(fixture_dir, validate_
     from autoraffkat.finalcut.write import build_multicam_fcpxml
     from autoraffkat.model import Segment
 
-    tl, tracks, cams = _cams_only(fixture_dir)
+    tl, tracks, _cams = _cams_only(fixture_dir)
     roles = resolve_roles(tl, tracks)
     entries = mix.programme_entries(tl, roles, AudioSettings(enabled=False), mix.MixResult())
     xml = build_multicam_fcpxml(
