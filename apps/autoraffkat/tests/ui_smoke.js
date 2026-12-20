@@ -1059,6 +1059,20 @@ run('esikatselusoitin', () => {
     playerData = null; playhead = null; currentSeg = null; latest = saved; })()`, context);
 });
 
+run('leikkauslista muistaa tilansa', () => {
+  vm.runInContext(`(() => { const store = {};
+    globalThis.localStorage = { getItem: (k) => store[k] ?? null,
+                                setItem: (k, v) => { store[k] = String(v); } };
+    const cuts = document.getElementById('cuts');
+    restoreCutList();
+    if (cuts.open) throw new Error('oletuksena kiinni');
+    cuts.open = true; cuts._handlers.toggle.forEach((fn) => fn());
+    if (store['autoraffkat.cuts.open'] !== '1') throw new Error('ei tallentunut');
+    cuts._handlers.toggle = []; restoreCutList();
+    if (!cuts.open) throw new Error('ei palautunut');
+    delete globalThis.localStorage; })()`, context);
+});
+
 const never = [...calls.entries()].filter(([n, c]) => c === 0 && !NEVER_CALLED_OK.has(n))
   .map(([n]) => n);
 if (never.length) {

@@ -496,6 +496,8 @@ control audit:
   (WKWebView) or with the real STATUS camera files. **Open:** play the cut itself
   (camera switching at cuts, probably as a low-res proxy), audio from the mics
   instead of the camera, a proxy for 4K/ProRes sources.
+- **Done (2026.12.20.1), cut list collapsed by default** to give the player room; state
+  remembered in localStorage. Not yet looked at in the packaged app.
 - **Done (2026.12.19.2), camera audio without external mics, stage 1:** one programme
   track from a chosen camera (`AudioSettings.camera_audio`: "auto" = wide shot, "off",
   or a track key; `mix.programme_track`, `programme_entries`), processed as one job

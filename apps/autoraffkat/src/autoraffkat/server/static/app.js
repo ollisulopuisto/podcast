@@ -4986,7 +4986,19 @@ async function relinkFiles(searchDir) {
   }
 }
 
+// Leikkauslista on oletuksena kiinni: sitä tarvitaan harvoin, ja soitin
+// tarvitsee tilan. Avattu tai suljettu tila muistetaan (2026-12-20).
+function restoreCutList() {
+  const cuts = $('cuts');
+  if (!cuts) return;
+  try { cuts.open = localStorage.getItem('autoraffkat.cuts.open') === '1'; } catch { /* ei tallennusta */ }
+  cuts.addEventListener('toggle', () => {
+    try { localStorage.setItem('autoraffkat.cuts.open', cuts.open ? '1' : '0'); } catch { /* ei tallennusta */ }
+  });
+}
+
 async function boot() {
+  restoreCutList();
   state = await (await fetch('/api/state')).json();
   programRange = [state.program_range && state.program_range.start,
                   state.program_range && state.program_range.end];
