@@ -470,13 +470,27 @@ for (const lang of ['fi', 'en']) {
           && c.textContent === context.T('app.stop'))) {
         throw new Error('käsittelyä ei voi pysäyttää');
       }
-      /* Istujat: nimen klikkaus siirtää sitä vasemmalle, ja käsin annettu
-         järjestys menee asetuksiin palvelimelle. */
+      /* Istujat: kasvot nimetään kuvassa yksi kerrallaan, «ei ihminen»
+         on '-', ja koko rivi menee asetuksiin palvelimelle. */
       const wide = fresh.tracks.find((t) => t.key === 'WIDE');
       if (wide) {
-        context.moveSeat(wide, ['Host', 'Guest'], 1);
-        if ((wide.config.seats || []).join() !== 'Guest,Host') {
-          throw new Error(`istujien siirto ei asettunut: ${wide.config.seats}`);
+        const faces = [{ name: 'Host' }, { name: '' }, { name: 'Guest' }];
+        context.nameFace(wide, faces, 0, 'Guest');
+        if ((wide.config.seats || []).join() !== 'Guest,-,Guest') {
+          throw new Error(`kasvon nimeäminen ei asettunut: ${wide.config.seats}`);
+        }
+        context.nameFace(wide, faces, 2, '');
+        if (wide.config.seats.join() !== 'Host,-,-') {
+          throw new Error(`«ei ihminen» ei asettunut: ${wide.config.seats}`);
+        }
+        const card = context.seatLine(wide, [{ part: 'W', media: 'W 01.mp4', at: 3,
+          faces: [{ x: 0.1, y: 0.2, w: 0.1, h: 0.2, name: 'Host' }],
+          order: ['Host'], margin: 0.1, manual: false }]);
+        const srcs = [];
+        const walk = (el) => { if (el.src) srcs.push(el.src); (el.children || []).forEach(walk); };
+        walk(card);
+        if (!srcs.includes('/api/seats/frame?media=W%2001.mp4&at=3')) {
+          throw new Error('istujakuva puuttuu');
         }
         wide.config.seats = [];
       }

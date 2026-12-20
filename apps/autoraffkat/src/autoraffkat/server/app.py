@@ -755,7 +755,9 @@ class AppState:
             return found, covered
         for key, speakers in covered.items():
             cfg = self.settings.tracks.get(key)
-            order = [index[n] for n in (cfg.seats if cfg else []) if n in index] or None
+            # Kasvo kohdalta vasemmalta oikealle: nimi, tai «ei ihminen»
+            # (``seats_mod.NOT_A_PERSON``) tai tuntematon nimi -> ei paikka.
+            order = [index.get(n) for n in (cfg.seats if cfg else [])] or None
             for item in self.timeline.track_media(key):
                 result = seats_mod.seat_file(
                     self.crowd_tables.get(item.key), item, grid, speakers, order=order)
@@ -777,7 +779,13 @@ class AppState:
                 if seated is None:
                     continue
                 rows.append({"part": item.name,
+                             "media": item.key,
+                             "at": round(float(seated.frame_at), 3),
                              "order": [names[i] for i in seated.left_to_right()],
+                             "faces": [{"x": round(b.x, 4), "y": round(b.y, 4),
+                                        "w": round(b.w, 4), "h": round(b.h, 4),
+                                        "name": names[b.speaker] if b.speaker is not None else ""}
+                                       for b in seated.boxes],
                              "margin": round(float(seated.margin), 4),
                              "manual": seated.manual})
             if rows:
@@ -2428,6 +2436,20 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                         if image:
                             return FileResponse(image, media_type="image/jpeg")
         raise HTTPException(404, tr("media.preview_not_found"))
+
+    @app.get("/api/seats/frame")
+    def seats_frame(media: str, at: float):
+        """Ruutu istujien nimeämiseen: aikajanan oma kuvatiedosto avaimella,
+        kohdasta jossa kasvoja näkyy eniten. Polkua ei oteta pyynnöstä."""
+        timeline = state.timeline
+        item = timeline.media_by_key().get(media) if timeline is not None else None
+        if item is None or not item.has_video or not item.path:
+            raise HTTPException(404, t("media.preview_not_found"))
+        image = thumbs.frame(item.path, max(0.0, float(at)))
+        if not image:
+            raise HTTPException(404, t("media.preview_not_found"))
+        return FileResponse(image, media_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/api/media/thumb")
     def media_thumb(path: str):

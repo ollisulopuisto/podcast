@@ -7,6 +7,16 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.20.2] - 2026-12-20
+
+### Changed
+- **Name the faces in the picture for the vertical crop.** On the People tab, a wide or shared camera now shows a still from the camera with a numbered box on every face it found, and a name menu for each. A stray detection (a hand, a TV) can be set to "Not a person". The old row of name chips that moved left on click is gone; it was hard to find and could not reach every order.
+- **Nimeä kuvan kasvot pystyrajausta varten.** Puhujat-välilehdellä laajan tai jaetun kameran kohdalla näkyy ruutu kamerasta, jokainen löydetty kasvo numeroituna laatikkona ja kullekin nimivalikko. Ylimääräisen löydön (käsi, televisio) voi merkitä «Ei ihminen». Vanha klikkaamalla vasemmalle siirtyvä nimirivi on poistettu: sitä ei löytänyt, eikä sillä saanut kaikkia järjestyksiä.
+
+### Fixed
+- **A hand-set seat order is no longer ignored silently.** It was used only when it named as many people as the measurement found faces, so on pp 61's STATUS CAM 3 no amount of clicking changed the crop. Each found face now gets its own entry. The seat row was also drawn twice on the card.
+- **Käsin annettua istujajärjestystä ei enää ohiteta hiljaa.** Se otettiin käyttöön vain jos nimiä oli yhtä monta kuin mitattuja kasvoja, joten pp 61:n STATUS CAM 3:ssa klikkaus ei muuttanut rajausta. Nyt jokaisella löydetyllä kasvolla on oma kohtansa. Istujarivi myös piirrettiin kortille kahdesti.
+
 ## [2026.12.20.1] - 2026-12-20
 
 ### Changed
