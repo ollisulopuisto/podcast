@@ -210,7 +210,8 @@ def _seats(table, rows, labels, k: int, who: dict[int, int], margin: float,
         h = float(np.median(table["h"][mine]))
         cx, cy = float(np.median(x[mine])), float(np.median(y[mine]))
         speaker = who.get(c)
-        out.boxes.append(Box(x=cx - w / 2, y=1.0 - cy - h / 2, w=w, h=h, speaker=speaker))
+        # cy on jo yläreunasta (_centres kääntää Visionin alareunan origon).
+        out.boxes.append(Box(x=cx - w / 2, y=cy - h / 2, w=w, h=h, speaker=speaker))
         if speaker is None:
             continue
         out.seats[speaker] = Seat(speaker=speaker, x=cx, y=cy, h=h, rows=mine, w=w)

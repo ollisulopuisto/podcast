@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.20.4] - 2026-12-20
+
+### Fixed
+- **The numbered face boxes on the People tab sit on the faces again.** They were drawn mirrored top to bottom, at knee height (pp 61, STATUS CAM 3). Only the drawing was off; which face got which name was right. Note for 2026.12.20.3: the layout choice is under Cut → Vertical export → Layout, not Package.
+- **Puhujat-välilehden numeroidut kasvolaatikot ovat taas kasvojen kohdalla.** Ne piirrettiin ylösalaisin peilattuina polvien korkeudelle (pp 61, STATUS CAM 3). Vain piirto oli väärin; nimet osuivat oikeisiin kasvoihin. Huomio versioon 2026.12.20.3: asettelu valitaan kohdasta Leikkaus → Pystyvienti → Asettelu, ei Paketista.
+
 ## [2026.12.20.3] - 2026-12-20
 
 ### Changed
