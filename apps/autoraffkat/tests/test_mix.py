@@ -191,8 +191,9 @@ def test_fingerprint_covers_every_setting():
     rikkinäiseltä.
     """
     fields = set(AudioSettings.__dataclass_fields__)
-    # `enabled` ja `room_track` päättävät tehdäänkö työtä, eivät miltä
-    # tulos kuulostaa: ne eivät kuulu sormenjälkeen.
+    # `enabled`, `room_track` ja `camera_audio` päättävät tehdäänkö työtä ja
+    # mille tiedostolle, eivät miltä tulos kuulostaa: ne eivät kuulu
+    # sormenjälkeen.
     #
     # Vaimennuksen luvut eivät ole mukana siksi, että vaimennusta ei enää
     # polteta tiedostoon: se menee vientiin käyränä, joten sen muuttaminen
@@ -214,7 +215,7 @@ def test_fingerprint_covers_every_setting():
     # ei käsiteltyihin äänitiedostoihin, joten se ei muuta niiden sormenjälkeä.
     silence = {n for n in fields if n.startswith("silence_")}
     assert silence == {"silence_pass", "silence_min_gap", "silence_db", "silence_fade"}
-    outside = {"enabled", "room_track"} | ducking | delivery | silence
+    outside = {"enabled", "room_track", "camera_audio"} | ducking | delivery | silence
     assert fields - outside == set(mix.FINGERPRINT_FIELDS)
     assert not ducking & set(mix.FINGERPRINT_FIELDS)
 

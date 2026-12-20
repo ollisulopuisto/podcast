@@ -620,14 +620,28 @@ def build_fcpxml(
 
     # Tilaääni on oma assettinsa, vaikka lähde olisi sama kamera jota
     # käytetään kuvaan: eri tiedosto, eri rooli, eri lane.
+    # Tilaääni ja ohjelmaraita: ``(key, polku)`` tai ``(key, polku, rooli)``.
+    # Polku "" on kameran oma ääni (ohjelmaraita ilman käsittelyä).
+    # Käsitelty WAV alkaa nollasta eikä peri kameran aikakoodia, joten sen
+    # assetille ja klipeille annetaan tiedoston oma aikapohja (``_wav_item``).
     room_ids: dict[str, str] = {}
-    for key, path in room:
+    lane_media = dict(media_by_key)
+    room_roles: dict[str, str] = {}
+    for entry in room:
+        key, path = entry[0], entry[1]
+        role = entry[2] if len(entry) > 2 else ROOM_ROLE
         item = media_by_key.get(key)
         if item is None:
             continue
         room_ids[key] = next_id()
+        room_roles[key] = role
+        audio_item = _audio_only(item)
+        if path:
+            audio_item = _wav_item(audio_item)
+            lane_media[key] = _wav_item(item)
+        label = "tilaääni" if role == ROOM_ROLE else "ohjelma"
         asset_lines += asset_for(
-            _audio_only(item), room_ids[key], None, path, f"{item.name} tilaääni"
+            audio_item, room_ids[key], None, path, f"{item.name} {label}"
         )
 
     # Paketin tiedostot ovat ulkoisia, eivät lähde-XML:n medioita: ne
@@ -726,7 +740,8 @@ def build_fcpxml(
                 for k, name in mic_tracks
             ]
             attached += [
-                (k, ROOM_ROLE, room_ids, False) for k, _ in room if k in room_ids
+                (k, room_roles[k], room_ids, False)
+                for k in dict.fromkeys(entry[0] for entry in room) if k in room_ids
             ]
             # Kaksoset viimeisenä, jotta työstettävien lanet eivät siirry:
             # -1 on yhä ensimmäinen mikki, olipa käsittely päällä tai ei.
@@ -736,7 +751,7 @@ def build_fcpxml(
                 if k in raw_ids
             ]
             body += _mic_lines(
-                media_by_key,
+                lane_media,
                 attached,
                 frame_duration,
                 program_start,
@@ -796,6 +811,29 @@ def build_fcpxml(
         "</fcpxml>",
     ]
     return "\n".join(out) + "\n"
+
+
+def _wav_item(item: MediaItem) -> MediaItem:
+    """Käsitelty WAV kameran sijaan: aika tiedoston alusta, ei aikakoodista.
+
+    Kameran asset alkaa aikakoodistaan (pp 61: ``1506921/25s``), mutta
+    käsitelty WAV nollasta. Peritty alku osoittaisi tiedoston ohi, ja Final
+    Cut hylkäisi klipit kuten kameratkin («no respective media»).
+    """
+    shift = item.asset_start
+    if not shift:
+        return item
+    return replace(
+        item,
+        asset_start=ZERO,
+        placements=[replace(p, start=p.start - shift) for p in item.placements],
+    )
+
+
+def _lane_source_time(item: MediaItem, placement, clip_start, processed: bool):
+    """Liitetyn klipin ``start``: kameran aika raakana, tiedoston aika käsiteltynä."""
+    at = placement.source_at(clip_start)
+    return at - item.asset_start if processed else at
 
 
 def _audio_only(item: MediaItem) -> MediaItem:
@@ -1398,7 +1436,7 @@ def _redirect_asset(asset, path: str) -> None:
         del asset.attrib["uid"]
 
 
-def _room_asset(source, res_id: str, path: str):
+def _room_asset(source, res_id: str, path: str, label: str = "tilaääni"):
     """Tilaäänestä oma ``<asset>`` kameran assetin pohjalta.
 
     Ajat peritään lähteestä, koska käsitelty tiedosto on näytteelleen saman
@@ -1408,13 +1446,22 @@ def _room_asset(source, res_id: str, path: str):
 
     asset = ET.Element("asset")
     asset.set("id", res_id)
-    asset.set("name", (source.get("name", "") or "Tilaääni") + " tilaääni")
+    asset.set("name", (source.get("name", "") or "Tilaääni") + f" {label}")
     for name in ("start", "duration", "audioSources", "audioChannels", "audioRate"):
         if source.get(name):
             asset.set(name, source.get(name))
     asset.set("hasAudio", "1")
     asset.set("audioSources", "1")
-    # Tilaääni kirjoitetaan monona, joten kanavamäärä ei peri kameran arvoa.
+    if not path:
+        # Kameran oma ääni (ohjelmaraita ilman käsittelyä): sama tiedosto ja
+        # aikakoodi kuin kuvalla, vain ääni.
+        rep = source.find("media-rep")
+        src = rep.get("src") if rep is not None else source.get("src", "")
+        ET.SubElement(asset, "media-rep", {"kind": "original-media", "src": src})
+        return asset
+    # Käsitelty WAV alkaa nollasta eikä peri kameran aikakoodia (``_wav_item``).
+    asset.set("start", "0s")
+    # Kirjoitetaan monona, joten kanavamäärä ei peri kameran arvoa.
     asset.set("audioChannels", "1")
     ET.SubElement(asset, "media-rep", {"kind": "original-media", "src": file_url(path)})
     return asset
@@ -1692,12 +1739,15 @@ def _source_resources(
             _redirect_asset(asset, target)
 
     room_ids: dict[str, str] = {}
-    for asset_id, target in room or []:
+    for entry in room or []:
+        asset_id, target = entry[0], entry[1]
+        role = entry[2] if len(entry) > 2 else ROOM_ROLE
         source = by_id.get(asset_id)
         if source is None:
             continue
         res_id = _next_resource_id(resources)
-        resources.append(_room_asset(source, res_id, target))
+        label = "tilaääni" if role == ROOM_ROLE else "ohjelma"
+        resources.append(_room_asset(source, res_id, target, label))
         room_ids[asset_id] = res_id
 
     package_ids: dict[str, str] = {}
@@ -1726,7 +1776,10 @@ def _room_lines(
     """
     lines: list[str] = []
     by_key = timeline.media_by_key()
-    for key, _ in room:
+    for entry in room:
+        key, path = entry[0], entry[1]
+        role = entry[2] if len(entry) > 2 else ROOM_ROLE
+        label = "tilaääni" if role == ROOM_ROLE else "ohjelma"
         item = by_key.get(key)
         if item is None or item.asset_id not in room_ids:
             continue
@@ -1744,14 +1797,16 @@ def _room_lines(
             dur = to_frames(clip_end - clip_start, frame_duration)
             if dur <= 0:
                 continue
-            src = to_frames(placement.source_at(clip_start), frame_duration)
+            src = to_frames(
+                _lane_source_time(item, placement, clip_start, processed=bool(path)),
+                frame_duration)
             lines.append(
                 f'              <asset-clip ref="{res_id}" lane="{lane}" '
                 f'offset="{frames_str(parent_start_frames + off, frame_duration)}" '
-                f"name={quoteattr(item.name + ' tilaääni')} "
+                f"name={quoteattr(item.name + ' ' + label)} "
                 f'start="{frames_str(src, frame_duration)}" '
                 f'duration="{frames_str(dur, frame_duration)}" '
-                f"audioRole={quoteattr(ROOM_ROLE)}/>"
+                f"audioRole={quoteattr(role)}/>"
             )
     return lines
 
@@ -2535,7 +2590,8 @@ def build_multicam_fcpxml(
         for k, path in (replacements or {}).items()
         if k in by_key
     }
-    room_jobs = [(by_key[k].asset_id, path) for k, path in (room or []) if k in by_key]
+    room_jobs = [(by_key[entry[0]].asset_id, *entry[1:])
+                 for entry in (room or []) if entry[0] in by_key]
     # Mikkien alirooli on tiedettävä jo resursseja rakennettaessa: se
     # kirjoitetaan kulman sisään mikin klippiin, ja ``mc-source`` viittaa
     # juuri siihen.

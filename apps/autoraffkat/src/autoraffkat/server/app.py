@@ -1337,6 +1337,10 @@ class AppState:
             keys = {t.key for t in self.timeline.tracks} if self.timeline else set()
             wanted = str(raw["room_track"])
             a.room_track = wanted if wanted in keys else ""
+        if "camera_audio" in raw:
+            keys = {t.key for t in self.timeline.tracks} if self.timeline else set()
+            wanted = str(raw["camera_audio"])
+            a.camera_audio = wanted if wanted in keys or wanted == "off" else "auto"
 
     def mix_freshness(self) -> dict:
         """Montako mikkitiedostoa vastaa nykyisiä asetuksia.
@@ -1377,6 +1381,11 @@ class AppState:
         for key, path in found.room:
             if key not in have:
                 self.mix_result.room.append((key, path))
+                self.mix_result.skipped += 1
+        have = {k for k, _ in self.mix_result.programme}
+        for key, path in found.programme:
+            if key not in have:
+                self.mix_result.programme.append((key, path))
                 self.mix_result.skipped += 1
 
     def _mix_command(self) -> list[str]:
@@ -2944,6 +2953,10 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                     k: v for k, v in result.replacements.items() if os.path.exists(v)
                 }
                 room = [(k, v) for k, v in result.room if os.path.exists(v)]
+                # Ilman ulkoisia mikkejä kameran ääni on ohjelmaraita, myös
+                # ilman käsittelyä: muuten leikkaus olisi äänetön.
+                room += mix.programme_entries(
+                    state.timeline, roles, state.settings.audio, state.mix_result)
                 warnings = _audio_warnings(state, roles, replacements)
 
                 # Reaktiokuvat omalle lanelleen, ks. CLAUDE.md. Asetus
