@@ -4542,10 +4542,17 @@ async function addMediaFiles(dropped) {
   }
 }
 
+/* Vain videoita, kaksi tai useampi äänellinen: etätallenne, jonka alusta on
+   jo tahdistanut. Tiedostot alkavat samasta kohdasta ilman arviota. */
+function videoOnlyImport() {
+  return mediaImport.references.length > 1
+    && !mediaImport.sources.some((source) => source.has_audio && !source.has_video);
+}
+
 /* Sininen nappi on seuraava askel. Jatkaa saa aina (valmiiksi synkattu
    aineisto), mutta sitä ei tarjota ennen arviota tai käsin annettua siirtoa. */
 function paintSyncPrimary() {
-  const done = !!(mediaImport.result
+  const done = !!(videoOnlyImport() || mediaImport.result
     || Object.keys(mediaImport.edited || {}).length);
   [['media-sync-estimate', !done], ['media-sync-import', done]].forEach(([id, on]) => {
     $(id).classList.toggle('primary', on);
@@ -4638,6 +4645,12 @@ function applyAssignments(tracks, assign) {
       if (!speaker && !given.edited) return;
       track.config.speaker = speaker;
       track.config.role = speaker ? 'mic' : 'unused';
+    } else if (given.own && (given.speaker || '').trim()) {
+      /* Etätallenne: videossa on yksi ihminen, ja sen ääni on hänen mikkinsä. */
+      track.config.speaker = '';
+      track.config.covers = [given.speaker.trim()];
+      track.config.context = false;
+      track.config.role = 'shot';
     } else {
       if (!given.touched) return;
       track.config.covers = [...given.covers];
@@ -4681,7 +4694,8 @@ function renderMediaSync() {
   const hasReference = mediaImport.references.length > 0;
   const hasMicrophone = mediaImport.sources.some(
     (source) => source.has_audio && !source.has_video);
-  const complete = hasReference && hasMicrophone;
+  const videoOnly = videoOnlyImport();
+  const complete = hasReference && (hasMicrophone || videoOnly);
   const list = $('media-sync-sources');
   /* Arvion valmistuminen piirtää rivit uudestaan kesken nimen kirjoittamisen:
      kohdistus palautetaan. */
@@ -4700,6 +4714,11 @@ function renderMediaSync() {
     const given = mediaImport.assign[source.path] ||= source.has_video
       ? { covers: [], context: false, touched: false }
       : { speaker: source.speaker || '', edited: false };
+    /* Mikin lisääminen myöhemmin palauttaa kameralle nimiruudut. */
+    if (source.has_video) {
+      given.own = videoOnly && source.has_audio;
+      if (given.own && given.speaker === undefined) given.speaker = source.speaker || '';
+    }
 
     if (source.has_video) {
       const thumb = document.createElement('img');
@@ -4737,7 +4756,7 @@ function renderMediaSync() {
     name.append(hint);
     row.append(name);
 
-    if (source.has_video) {
+    if (source.has_video && !given.own) {
       const box = document.createElement('div');
       box.className = 'sync-covers';
       ticks.push({ box, given });
@@ -4798,7 +4817,7 @@ function renderMediaSync() {
   $('media-sync-estimate').disabled = !complete;
   $('media-sync-import').disabled = !complete;
   $('media-sync-listen').disabled = !complete;
-  $('media-sync-progress').textContent = complete ? ''
+  $('media-sync-progress').textContent = videoOnly ? T('sync.videoOnly') : complete ? ''
     : !hasReference && !hasMicrophone
       ? `${T('sync.needCamera')} ${T('sync.needMic')}`
       : !hasReference ? T('sync.needCamera') : T('sync.needMic');

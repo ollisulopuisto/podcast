@@ -21,6 +21,7 @@ from autoraffkat.finalcut.read import read_fcpxml
 from autoraffkat.model import (
     ROLE_CLOSE,
     ROLE_MIC,
+    ROLE_SHOT,
     ROLE_WIDE,
     AudioSettings,
     Globals,
@@ -205,3 +206,151 @@ def test_a_remote_episode_is_cut_and_exported_through_the_interface(scratch_xml)
     payload["audio"] = {"camera_audio": "nonsense"}
     client.post("/api/settings", json=payload)
     assert state.settings.audio.camera_audio == "auto"
+
+
+def test_camera_words_are_not_suggested_as_speakers():
+    from autoraffkat.server.app import speaker_from_name
+
+    assert speaker_from_name("zencastr-video-olli_1", video=True) == "Olli"
+    assert speaker_from_name("Camera 1", video=True) == ""
+    assert speaker_from_name("IMG_1234", video=True) == ""
+
+
+@pytest.fixture(scope="module")
+def three_remote(tmp_path_factory):
+    """Kolme etävideota eri kokoisina ja eri nopeuksilla, kukin vuorollaan
+    äänessä (0-8, 8-16, 16-24 s ja uudestaan), muut vuotavat -20 dB."""
+    import subprocess
+
+    folder = tmp_path_factory.mktemp("etä")
+    shapes = {"olli": ("1920x1080", 25), "maija": ("1280x720", 30), "pekka": ("1280x720", 25)}
+    paths = []
+    for own, (name, (size, fps)) in enumerate(shapes.items()):
+        voices = []
+        for who in range(3):
+            level = 0.3 if who == own else 0.03
+            voices.append(f"{level}*sin(2*PI*{220 + 110 * who}*t)*eq(mod(floor(t/8),3),{who})")
+        path = folder / f"{name}.mp4"
+        subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c=navy:s={size}:r={fps}",
+             "-f", "lavfi", "-i", f"aevalsrc='{'+'.join(voices)}+0.002*random(0)':s=48000",
+             "-t", "48", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(path)],
+            check=True)
+        paths.append(str(path))
+    return paths
+
+
+@needs_ffmpeg
+def test_three_video_files_become_an_episode(three_remote):
+    """Tuo media -> nimet tiedostoista -> leikkaus -> vienti, ilman mikkiä,
+    laajaa tai synkan arviota."""
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from autoraffkat.server.app import AppState, create_app
+
+    state = AppState(xml_path="")
+    client = TestClient(create_app(state))
+    seen = client.post("/api/media/inspect", json={"paths": three_remote}).json()
+    names = [s["speaker"] for s in seen["sources"]]
+    assert names == ["Olli", "Maija", "Pekka"]
+    made = client.post("/api/media/import", json={"paths": three_remote, "shifts": {}}).json()
+    assert client.post("/api/open", json={"path": made["path"]}).status_code == 200
+    for _ in range(400):
+        if state.progress.get("ready"):
+            break
+        time.sleep(0.05)
+    assert state.progress["ready"]
+    by_path = {state.timeline.track_media(t.key)[0].path: t.key for t in state.timeline.tracks}
+    payload = {
+        "tracks": {by_path[p]: TrackConfig(role=ROLE_SHOT, covers=[n]).to_json()
+                   for p, n in zip(three_remote, names, strict=True)},
+        "globals": Globals().to_json(),
+    }
+    result = client.post("/api/settings", json=payload).json()
+    assert result["ok"], result.get("problems")
+    segments = result["segments"]
+    assert len(segments[0]["gallery"]) == 3, "alku on kaikki rinnakkain"
+    for at, name in ((12, "Maija"), (20, "Pekka"), (28, "Olli"), (36, "Maija")):
+        seg = next(s for s in segments if s["start"] <= at < s["end"])
+        assert seg["label"] == name or name in seg["gallery"], (at, seg)
+    assert {s["label"] for s in segments if not s["gallery"]} == set(names)
+    exported = client.post("/api/export", json=payload).json()
+    assert exported["ok"]
+    root = ET.parse(exported["path"]).getroot()
+    heard = {c.get("audioRole") for c in root.iter("asset-clip")
+             if c.get("lane", "0").startswith("-") and c.get("enabled") != "0"}
+    assert heard == {f"dialogue.{n}" for n in names}
+
+
+@needs_ffmpeg
+def test_three_video_files_are_processed_and_rendered(three_remote, tmp_path):
+    """Äänenkäsittely videotiedostojen omasta äänestä ja MP4 sen päälle:
+    jokainen saa oman käsitellyn mikin, vuoto vaimenee, ja kuvassa on
+    päätöksen mukainen sisältö."""
+    import json
+    import shutil
+    import subprocess
+    import time
+
+    import numpy as np
+    from fastapi.testclient import TestClient
+
+    from autoraffkat import media_import
+    from autoraffkat.server.app import AppState, create_app
+
+    paths = [shutil.copy(p, tmp_path) for p in three_remote]
+    state = AppState(xml_path=media_import.write_source_project(paths, {}))
+    state.load()
+    for _ in range(400):
+        if state.progress.get("ready"):
+            break
+        time.sleep(0.05)
+    names = ["Olli", "Maija", "Pekka"]
+    by_path = {state.timeline.track_media(t.key)[0].path: t.key for t in state.timeline.tracks}
+    payload = {
+        "tracks": {by_path[p]: TrackConfig(role=ROLE_SHOT, covers=[n]).to_json()
+                   for p, n in zip(paths, names, strict=True)},
+        "globals": Globals().to_json(),
+    }
+    client = TestClient(create_app(state))
+    assert client.post("/api/settings", json=payload).json()["ok"]
+    assert client.post("/api/mix", json={}).json()["ok"]
+    for _ in range(3000):
+        if state.mix_progress and not state.mix_progress.get("running"):
+            break
+        time.sleep(0.1)
+    assert not state.mix_progress.get("error"), state.mix_progress
+
+    exported = client.post("/api/export", json={**payload, "render": True}).json()
+    assert exported["ok"], exported
+    assert exported["mixed"] == 3, exported["warnings"]
+    for _ in range(3000):
+        if not state.render_progress.get("running"):
+            break
+        time.sleep(0.1)
+    assert not state.render_progress.get("error"), state.render_progress
+    movie = exported["render"]["path"]
+    info = json.loads(subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-of", "json", movie],
+        check=True, capture_output=True).stdout)["streams"]
+    video = next(s for s in info if s["codec_type"] == "video")
+    assert (video["width"], video["height"]) == (1920, 1080)
+
+    def sound(path):
+        raw = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", "8000",
+             "-f", "f32le", "-"], check=True, capture_output=True).stdout
+        return np.frombuffer(raw, np.float32)
+
+    def level(audio, a, b):
+        return 20 * np.log10(np.sqrt(np.mean(audio[a * 8000:b * 8000] ** 2)) + 1e-9)
+
+    # Jokainen vuoro kuuluu ohjelmassa samalla tasolla.
+    programme = sound(movie)
+    turns = [level(programme, a + 2, a + 6) for a in (0, 8, 16, 24, 32)]
+    assert min(turns) > -35 and max(turns) - min(turns) < 6, turns
+    # Oman mikin vuoto (toisen puhuessa) on lähteen -20 dB:tä hiljempaa.
+    olli = sound(next(tmp_path.glob("olli*.wav")))
+    assert level(olli, 26, 30) - level(olli, 10, 14) > 20

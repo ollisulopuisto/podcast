@@ -965,6 +965,12 @@ behind gallery panels. The processed lane is timed from the WAV's zero
 (`_wav_item`); its raw twin keeps the camera's own clock under the key
 `(key, RAW_TAG)`. The multicam writer is not checked with camera mics.
 
+Import media takes two or more videos with sound as a complete selection
+(`inspect_media`, `videoOnlyImport` in app.js) and starts them all at 0: the
+recording platform has synced them. Do not run the estimate by default there;
+files that share only headphone bleed would get a chance match. Each camera
+gets its own `<format>`, since webcams differ in size and rate.
+
 ## Wides and group shots follow the speaker, by mouth
 
 Smart Conform does not know what to do with a wide or a two-shot in 9:16,

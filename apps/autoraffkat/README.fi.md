@@ -373,7 +373,9 @@ sen puhujan mikki. Puhujan tunnistus, äänenkäsittely ja vienti toimivat
 silloin kuten erillisillä mikeillä. Tämä tapahtuu itsestään kun laajaa ei ole
 (etätallenne). Laajan kanssa kaikki ovat samassa huoneessa ja jokainen kamera
 kuulee kaikki, joten laajan ääni on silloin yksi ohjelmaraita. Ääni →
-Kameran ääni vaihtaa näiden välillä. Erilliset äänitiedostot voittavat aina:
+Kameran ääni vaihtaa näiden välillä. Valitse videot Tuo media -toiminnolla,
+nimeä kunkin puhuja ja jatka: tallennusalustan (Zencastr, Riverside) tiedostot
+alkavat jo samasta kohdasta, joten synkkaa ei tarvitse arvioida. Erilliset äänitiedostot voittavat aina:
 yhdistä ne ensin videoihin (Tuo media), niin ne ovat mikit.
 
 **Päällekkäispuhe**, kolme sääntöä:

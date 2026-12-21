@@ -530,15 +530,24 @@ control audit:
   speaker's mic when no track is a mic (`analysis._camera_mics`; Sound → Camera audio:
   "auto" does it without a wide or group shot, "each person's own camera" forces it).
   Speaker detection, processing and export then treat them as mics; the flat writer
-  splits each file into a video-only spine asset and an audio-only lane asset. Tested on
-  a synthetic remote fixture (two files, −20 dB bleed). **Not checked**: a real remote
-  episode, the multicam writer with camera mics, the chain's bleed removal on real
-  headphone bleed, the MP4 render with camera mics, the packaged app.
+  splits each file into a video-only spine asset and an audio-only lane asset. Import
+  media accepts one video per speaker without mics and starts them together (the
+  recording platform syncs them). Tested on three synthetic videos of different size and
+  rate through the app: import, cut, audio processing, Final Cut XML, MP4 render.
+  **Not checked**: a real remote episode (real voices, real headphone bleed), import into
+  Final Cut, the multicam writer with camera mics, the packaged app. The 16:9 MP4 takes
+  its size from the first video, so a 720p webcam listed first gives a 720p episode.
   Any audio fix this needs goes in `packages/speechmix`, not in autoraffkat, so kuulas
   gets it too (kuulas imports speechmix from `../podcast`).
-- **Open, syncing remote files that share no sound:** Import media aligns files by
-  their common sound. Remote files have only headphone bleed in common, or nothing;
-  then they need aligning by start time or by the transcript. Belongs in speechmix.
+- **Parked, sync fallback for remote files the platform did not align:** the platforms
+  (Zencastr, Riverside) sync them, so not needed now. Idea (owner, 2026-12-21): play a
+  beep everyone hears and find it in each file. It must be recorded by each mic
+  (headphones keep it out), and network delay differs per person, which limits the
+  accuracy. A chirp is easier to find than a beep, and one at the end shows clock drift.
+  Belongs in speechmix.
+- **Open, flaky test:** `test_a_slow_zoom_moves_smoothly_without_wobble[ulos-av]` failed once
+  (4 direction changes, limit 2) in three full parallel runs on 2026-12-21, and passed six
+  times alone. AVFoundation path; cause not known.
 - **Next, background image for remote episodes:** gallery panels smaller, with margins,
   on a branded still (episode name, logo); the same as a synthetic establishing shot for
   the opening and closing. Vertical export gets the title on top.

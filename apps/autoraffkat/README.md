@@ -374,7 +374,10 @@ speaker's mic. Who is talking, the sound processing and the export then work
 as with separate mics. This happens automatically when there is no wide (a
 remote recording). With a wide, everyone is in one room and every camera
 hears everyone, so the wide's sound is used as one programme track instead.
-Sound → Camera audio switches between the two. Separate audio files always
+Sound → Camera audio switches between the two. Pick the videos in Import
+media, name each one's speaker and continue: files from a recording platform
+(Zencastr, Riverside) already start at the same point, so no sync estimate is
+needed. Separate audio files always
 win: link them to the videos first (Import media) and they are the mics.
 
 **Overlapping speech**, three rules:

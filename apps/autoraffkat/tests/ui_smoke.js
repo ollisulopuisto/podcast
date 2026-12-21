@@ -619,6 +619,13 @@ async function asyncPaths() {
       })),
       references: body.paths.filter((p) => p.includes('camera')),
     });
+    const listen = () => registry.get('media-sync-sources').children
+      .flatMap((row) => row.children).filter((el) => el.tagName === 'BUTTON');
+    await context.openMedia(['/x/camera.mp4']);
+    for (const id of ['media-sync-estimate', 'media-sync-listen', 'media-sync-import']) {
+      if (!registry.get(id).disabled) throw new Error(`yksi kamera yksin ei riitä: ${id}`);
+    }
+    /* Kaksi äänellistä videota on kelpo valinta: etätallenne ilman mikkejä. */
     await context.openMedia(['/x/camera.mp4', '/x/camera-b.mp4']);
     if (registry.get('media-sync').classList.contains('hidden')) {
       throw new Error('pelkkä kameravalinta ei avannut synkkauspaneelia');
@@ -645,17 +652,11 @@ async function asyncPaths() {
       .find((input) => input.dataset.mediaPath === '/x/camera-b.mp4');
     if (!offsetInput) throw new Error('siirtokenttää ei löytynyt raidoilta');
     offsetInput.value = '1.25';
-    if (!registry.get('media-sync-estimate').disabled) {
-      throw new Error('arvioinnin pitää olla estetty ilman mikrofonia');
+    for (const id of ['media-sync-estimate', 'media-sync-listen', 'media-sync-import']) {
+      if (registry.get(id).disabled) throw new Error(`kaksi videota riittää: ${id}`);
     }
-    if (!registry.get('media-sync-listen').disabled) {
-      throw new Error('kuuntelun pitää olla estetty vajaalla valinnalla');
-    }
-    const rowListen = registry.get('media-sync-sources').children
-      .flatMap((row) => row.children)
-      .find((el) => el.tagName === 'BUTTON');
-    if (!rowListen || !rowListen.disabled) {
-      throw new Error('raitakuuntelun pitää olla estetty vajaalla valinnalla');
+    if (!listen().length || listen().some((el) => el.disabled)) {
+      throw new Error('raitakuuntelun pitää olla sallittu kahdella videolla');
     }
   });
   await step('addMediaFiles', async () => {
@@ -805,6 +806,42 @@ async function asyncPaths() {
       throw new Error('epäonnistuneen arvion syy puuttuu riviltä');
     }
     vm.runInContext(`mediaImport.result = null; renderMediaSync();`, context);
+  });
+  /* Etätallenne: kolme videota ilman mikkiä. Nimet kysytään videoilta,
+     tuonti on heti seuraava askel, ja kukin video on oman puhujansa kuva. */
+  await step('kolme etävideota ilman mikkiä', () => {
+    const saved = vm.runInContext('mediaImport', context);
+    const all = (el, found = []) => { found.push(el);
+      (el.children || []).forEach((c) => c && typeof c === 'object' && all(c, found));
+      return found; };
+    vm.runInContext(`mediaImport = { paths: ['/x/a.mp4', '/x/b.mp4', '/x/c.mp4'],
+      sources: ['Olli', 'Maija', ''].map((speaker, i) => ({
+        path: '/x/' + 'abc'[i] + '.mp4', name: 'v' + i, has_video: true, has_audio: true,
+        duration: 60, speaker })),
+      references: ['/x/a.mp4', '/x/b.mp4', '/x/c.mp4'], reference: '/x/a.mp4', result: null };
+      renderMediaSync();`, context);
+    const button = registry.get('media-sync-import');
+    if (button.disabled) throw new Error('tuonti on estetty ilman mikkiä');
+    if (!button.classList.contains('primary')) throw new Error('Jatka ei ole ensisijainen');
+    const fields = all(registry.get('media-sync-sources'))
+      .filter((el) => el.dataset && el.dataset.speakerPath);
+    if (fields.map((f) => f.value).join() !== 'Olli,Maija,') {
+      throw new Error(`nimikentät: ${fields.map((f) => f.value).join()}`);
+    }
+    fields[2].value = 'Pekka';
+    fields[2]._handlers.input[0]();
+    const out = JSON.parse(vm.runInContext(`(() => {
+      const tracks = mediaImport.paths.map((path) => ({ path, parts: [], kind: 'video',
+        config: { role: 'wide', covers: [], context: true } }));
+      applyAssignments(tracks, mediaImport.assign);
+      return JSON.stringify(tracks.map((t) => t.config));
+    })()`, context));
+    if (out.map((c) => c.covers.join()).join() !== 'Olli,Maija,Pekka'
+        || out.some((c) => c.role !== 'shot' || c.context)) {
+      throw new Error(`kamerat: ${JSON.stringify(out)}`);
+    }
+    context.savedImport = saved;
+    vm.runInContext('mediaImport = savedImport; renderMediaSync();', context);
   });
   await step('estimateMediaSync', async () => {
     const originalTimeout = context.setTimeout;
