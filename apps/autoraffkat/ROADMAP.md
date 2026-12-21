@@ -545,6 +545,13 @@ control audit:
   (headphones keep it out), and network delay differs per person, which limits the
   accuracy. A chirp is easier to find than a beep, and one at the end shows clock drift.
   Belongs in speechmix.
+  Second idea (owner, 2026-12-21), needs no beep: people mostly take turns, so pick the
+  offset where speech overlaps least. **Simulation only** (made-up turns, two or three
+  people, 15 and 60 min, 40 runs each): calm talk within 0.25 s in 90 % of runs; lively
+  talk 0.35–0.75 s off in the median, up to 1.8 s at the 90th percentile. So it can find
+  the rough place, not lip sync; a fine step needs bleed, a beep, or an ear. Not tried on
+  real recordings. No tool found that does this; podsync and double-ender-sync align
+  each local file to a recording of the whole call, which is better when one exists.
 - **Open, flaky test:** `test_a_slow_zoom_moves_smoothly_without_wobble[ulos-av]` failed once
   (4 direction changes, limit 2) in three full parallel runs on 2026-12-21, and passed six
   times alone. AVFoundation path; cause not known.
