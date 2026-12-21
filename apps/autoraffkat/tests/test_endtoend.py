@@ -1916,6 +1916,57 @@ def test_render_draws_the_same_cut_as_the_export(scratch_xml, layout):
 
 
 @needs_ffmpeg
+@pytest.mark.parametrize("source", ["multicam.fcpxml", "sync.fcpxml"])
+@pytest.mark.parametrize("vertical", [False, True])
+def test_render_draws_the_gallery_with_everyone_in_their_panel(scratch_xml, vertical, source):
+    """Ilman laajaa alku on galleria: Host vasemmalla (pystyssä ylhäällä) ja
+    Guest oikealla (alhaalla), kumpikin oman kameransa värisenä
+    (``gallery.py``, 2026-12-21)."""
+    import subprocess
+
+    import numpy as np
+
+    state = AppState(xml_path=str(scratch_xml(source)))
+    state.load()
+    for _ in range(200):
+        if state.progress.get("ready"):
+            break
+        time.sleep(0.05)
+    client = TestClient(create_app(state))
+    flat = source == "sync.fcpxml"
+    tracks = {k: v.to_json() for k, v in (_tracks() if flat else _multicam_tracks()).items()}
+    tracks["WIDE.mp4" if flat else "WIDE"]["role"] = "unused"
+    payload = {
+        "tracks": tracks,
+        "globals": Globals(min_shot=1.5, lead=0.15, confirm=0.3, min_overlap=0.4,
+                           vertical=vertical).to_json(),
+    }
+    result = client.post("/api/settings", json=payload).json()
+    assert result["ok"], result.get("problems")
+    first = result["segments"][0]
+    assert first["gallery"] == ["Host", "Guest"]
+    exp = client.post("/api/export", json={**payload, "render": True}).json()
+    assert exp["ok"], exp.get("problems")
+    for _ in range(1200):
+        if not state.render_progress.get("running"):
+            break
+        time.sleep(0.1)
+    assert not state.render_progress.get("error"), state.render_progress
+    movie = exp["render"]["path"]
+    w, h = (1080, 1920) if vertical else (1920, 1080)
+    middle = (first["start"] + first["end"]) / 2 - result["program"]["start"]
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", f"{middle:.3f}", "-i", movie,
+         "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        check=True, capture_output=True).stdout
+    image = np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(int)
+    one, two = ((image[480, 540], image[1440, 540]) if vertical
+                else (image[540, 480], image[540, 1440]))
+    assert np.abs(one - (0, 0, 128)).max() < 40, one      # Host
+    assert np.abs(two - (128, 0, 0)).max() < 40, two      # Guest
+
+
+@needs_ffmpeg
 def test_render_and_audio_processing_can_be_stopped(scratch_xml, monkeypatch):
     """Kummankin minuuttien työn saa pysäytettyä käyttöliittymästä.
 

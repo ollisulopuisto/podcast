@@ -114,3 +114,152 @@ def test_resolving_keeps_the_seams_and_labels():
     out = gallery.resolve(segs, grid)
     assert [(s.start, s.end) for s in out] == [(0, 5), (5, 40)]
     assert out[0].gallery == ("A", "B", "C") and out[0].label == "A & B & C"
+
+
+# ------------------------------------------------------------------ paneelit
+
+
+def test_panels_split_the_screen_by_orientation():
+    from autoraffkat import layout
+
+    def boxes(count, w, h):
+        return [(p.x, p.y, p.w, p.h) for p in layout.gallery_panels(count, w, h)]
+
+    # 16:9: rinnakkain sarakkeina, koko korkeus.
+    assert boxes(2, 1920, 1080) == [(0, 0, 960, 1080), (960, 0, 960, 1080)]
+    assert boxes(3, 1920, 1080) == [(0, 0, 640, 1080), (640, 0, 640, 1080),
+                                    (1280, 0, 640, 1080)]
+    # Pysty: päällekkäin riveinä, koko leveys.
+    assert boxes(3, 1080, 1920) == [(0, 0, 1080, 640), (0, 640, 1080, 640),
+                                    (0, 1280, 1080, 640)]
+    # Neljä on 2 × 2 kummassakin.
+    assert boxes(4, 1920, 1080) == [(0, 0, 960, 540), (960, 0, 960, 540),
+                                    (0, 540, 960, 540), (960, 540, 960, 540)]
+
+
+# ------------------------------------------------------------------ vienti
+
+
+def _gallery_export(fixture_dir, settings=None):
+    from fractions import Fraction
+
+    from test_write import _roles_for, _StubReframer
+
+    from autoraffkat.finalcut.read import read_fcpxml
+    from autoraffkat.finalcut.write import build_multicam_fcpxml
+
+    tl = read_fcpxml(str(fixture_dir / "multicam.fcpxml"))
+    both = ("Host", "Guest")
+    xml = build_multicam_fcpxml(
+        tl,
+        [Segment("CLOSE_A", "Host & Guest", 0.0, 6.0, gallery=both),
+         Segment("CLOSE_B", "Guest", 6.0, 30.0),
+         Segment("CLOSE_A", "Host & Guest", 30.0, 36.0, gallery=both)],
+        [("host Track1", "Host"), ("guest Track2", "Guest")],
+        Fraction(0), Fraction(36), "Galleriatesti",
+        source="multicam.fcpxml", roles=_roles_for(tl), settings=settings,
+        reframer=_StubReframer(scale=1.0, pos_x=0.0),
+    )
+    return tl, xml
+
+
+def _video_source(clip):
+    return next(s for s in clip.findall("mc-source") if s.get("srcEnable") != "audio")
+
+
+def test_a_gallery_exports_one_panel_per_person_side_by_side(fixture_dir):
+    from xml.etree import ElementTree as ET
+
+    from autoraffkat.timeline import parse_time
+
+    tl, xml = _gallery_export(fixture_dir)
+    root = ET.fromstring(xml)
+    spine = [c for c in root.find(".//project/sequence/spine") if c.tag == "mc-clip"]
+    first = spine[0]
+    # Ensimmäinen ihminen spinellä vasemmassa paneelissa: natiivikoko,
+    # peittävä skaala max(960/1920, 1080/1080) = 1, keskipiste 480 px
+    # vasemmalla = −44,44 % projektin korkeudesta.
+    source = _video_source(first)
+    assert source.find("adjust-conform").get("type") == "none"
+    px, py = (float(v) for v in source.find("adjust-transform").get("position").split())
+    assert abs(px - (-480 / 10.8)) < 0.01 and abs(py) < 0.01
+    # Toinen ihminen lanella 1: paneelinkokoinen yhdistelmä (rajaa
+    # naapurin päältä), oikealle ankkuroituna, oma kulmansa.
+    refs = [c for c in first.findall("ref-clip") if c.get("lane") == "1"]
+    assert len(refs) == 1
+    ax, _ay = (float(v) for v in refs[0].find("adjust-transform").get("position").split())
+    assert abs(ax - 480 / 10.8) < 0.01
+    media = root.find(f".//resources/media[@id='{refs[0].get('ref')}']")
+    fmt = root.find(f".//resources/format[@id='{media.find('sequence').get('format')}']")
+    assert (fmt.get("width"), fmt.get("height")) == ("960", "1080")
+    guest = {t.key: t for t in tl.tracks}["CLOSE_B"].angle_ids
+    inner = media.find(".//mc-source")
+    assert inner.get("angleID") in guest and inner.get("srcEnable") == "video"
+    # Galleria kestää tasan oman jaksonsa.
+    assert abs(float(parse_time(refs[0].get("duration"))) - 6.0) < 0.05
+    # Välissä tavallinen koko ruudun kuva ilman paneelilanea.
+    middle = next(c for c in spine if 6 <= float(parse_time(c.get("offset"))) < 30)
+    assert not middle.findall("ref-clip")
+
+
+def test_a_vertical_gallery_stacks_the_people(fixture_dir):
+    from xml.etree import ElementTree as ET
+
+    from test_write import _layout_settings
+
+    _, xml = _gallery_export(fixture_dir, settings=_layout_settings("wide_pair"))
+    root = ET.fromstring(xml)
+    first = next(c for c in root.find(".//project/sequence/spine") if c.tag == "mc-clip")
+    # Kaksi riviä 1080×960: ylempi keskipiste 480 px keskeltä ylös = +25 %.
+    _px, py = (float(v) for v in _video_source(first).find(
+        "adjust-transform").get("position").split())
+    assert abs(py - 25.0) < 0.01
+    ref = next(c for c in first.findall("ref-clip") if c.get("lane") == "1")
+    _ax, ay = (float(v) for v in ref.find("adjust-transform").get("position").split())
+    assert abs(ay - (-25.0)) < 0.01
+
+
+def test_a_flat_project_gets_the_gallery_too(fixture_dir):
+    """Tuo media -toiminto kirjoittaa littanan projektin (klipit laneilla), ei
+    monikameraa, joten etätallenteen galleria kulkee littanan viennin kautta."""
+    from fractions import Fraction
+    from xml.etree import ElementTree as ET
+
+    from autoraffkat.finalcut.read import read_fcpxml
+    from autoraffkat.finalcut.write import build_fcpxml
+
+    tl = read_fcpxml(str(fixture_dir / "sync.fcpxml"))
+    by_key = {m.key: m for m in tl.media}
+    both = ("Host", "Guest")
+    xml = build_fcpxml(
+        by_key,
+        [Segment("CLOSE_A.mp4", "Host & Guest", 0.0, 6.0, gallery=both),
+         Segment("CLOSE_B.mp4", "Guest", 6.0, 20.0)],
+        [("MIC_A.wav", "Host"), ("MIC_B.wav", "Guest")],
+        tl.frame_duration, Fraction(0), Fraction(20), "Galleria",
+        gallery_keys={"Host": "CLOSE_A.mp4", "Guest": "CLOSE_B.mp4"},
+    )
+    root = ET.fromstring(xml)
+    spine = root.find(".//project/sequence/spine")
+    first, second = list(spine)[:2]
+    assert first.find("adjust-conform").get("type") == "none"
+    px, _py = (float(v) for v in first.find("adjust-transform").get("position").split())
+    assert abs(px - (-480 / 10.8)) < 0.01
+    ref = next(c for c in first.findall("ref-clip") if c.get("lane") == "1")
+    media = root.find(f".//resources/media[@id='{ref.get('ref')}']")
+    inner = media.find("sequence/spine")[0]
+    asset = root.find(f".//resources/asset[@id='{inner.get('ref')}']")
+    assert "CLOSE_B" in asset.get("name", "") + asset.findtext("media-rep", "") + str(
+        [m.get("src") for m in asset.iter("media-rep")])
+    # Galleriaa seuraava saman kameran kuva ei sulaudu siihen.
+    assert second.find("ref-clip") is None
+
+
+def test_both_gallery_exports_pass_final_cuts_own_dtd(fixture_dir, validate_fcpxml):
+    """Final Cut hylkää koko tuonnin väärästä järjestyksestä; oma lukija ei.
+    Ohitetaan koneella jolla Final Cutia ei ole (DTD on sen sisällä)."""
+    from test_write import _layout_settings
+
+    for settings in (None, _layout_settings("wide_pair")):
+        _, xml = _gallery_export(fixture_dir, settings=settings)
+        validate_fcpxml(xml, "gallery-multicam.fcpxml")

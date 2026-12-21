@@ -685,3 +685,34 @@ def test_a_missing_peak_measurement_does_not_stop_the_render(monkeypatch):
     monkeypatch.setattr(render, "measure_true_peak", lambda path: None)
     render.encode_audio("audio.wav", "audio.m4a")
     assert len(calls) == 1
+
+
+@needs_ffmpeg
+def test_a_gallery_draws_every_panel_side_by_side(tmp_path):
+    """Galleria (``Shot.extras``) ffmpeg-polulla: kolme 640 px:n saraketta,
+    kussakin oma lähde jonka viiva on keskellä → viivat 320, 960 ja 1600
+    px:ssä. Ennen ``extras``ia vain ensimmäinen piirtyi ja loput olivat
+    mustaa."""
+    paths = [tmp_path / f"{i}.mp4" for i in range(3)]
+    for path in paths:
+        _bar_source(path, x=960)
+    tiles = [_panel_shot(p, (640 * i, 0, 640, 1080)) for i, p in enumerate(paths)]
+    shot = tiles[0]
+    shot.extras = tuple(tiles[1:])
+    out = tmp_path / "out.mp4"
+    render.render_video([shot], 1920, 1080, render.Fraction(1, 25), 50, str(out))
+    frame = _frame(out, 25, width=1920, height=1080)
+    lit = np.flatnonzero(frame[540] > 128)
+    groups = np.split(lit, np.flatnonzero(np.diff(lit) > 1) + 1)
+    assert [round(g.mean()) for g in groups] == pytest.approx([320, 960, 1600], abs=3)
+
+
+def test_gallery_panels_are_cut_with_the_picture():
+    """Peitto pilkkoo kuvan: gallerian paneelit jatkuvat samasta kohdasta."""
+    extra = _panel_shot("b.mp4", (960, 0, 960, 1080))
+    base = _panel_shot("a.mp4", (0, 0, 960, 1080))
+    base.extras = (extra,)
+    card = Shot(10, 20, "", lane=3)
+    flat = render.flatten([base, card], render.Fraction(1, 25))
+    after = next(s for s in flat if s.start == 20)
+    assert after.extras and after.extras[0].file_start == pytest.approx(20 / 25)

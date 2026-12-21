@@ -247,7 +247,7 @@ def _render_part(flat: list[Shot], pw: int, ph: int, frame_duration: Fraction,
         AVFoundation.AVMediaTypeVideo, CoreMedia.kCMPersistentTrackID_Invalid)
     # Pinon toinen puolikas tarvitsee oman raidan: kaksi kuvaa yhtä aikaa ei
     # mahdu yhdelle. Raita luodaan vasta kun ensimmäinen pino tulee vastaan.
-    second = None
+    more: list = []
     assets: dict = {}
     instructions = []
     for shot in flat:
@@ -265,12 +265,16 @@ def _render_part(flat: list[Shot], pw: int, ph: int, frame_duration: Fraction,
             track.insertEmptyTimeRange_(span)
             layer.setOpacity_atTime_(0.0, at)
             layers.append(layer)
-        if shot.partner is not None and shot.partner.path:
-            if second is None:
-                second = composition.addMutableTrackWithMediaType_preferredTrackID_(
+        # Pinon toinen puolikas ja gallerian muut paneelit: kukin omalle
+        # raidalleen, raidat luodaan tarpeen mukaan ja käytetään uudelleen.
+        others = [x for x in (shot.partner, *shot.extras)
+                  if x is not None and x.path]
+        for k, other in enumerate(others):
+            while len(more) <= k:
+                more.append(composition.addMutableTrackWithMediaType_preferredTrackID_(
                     AVFoundation.AVMediaTypeVideo,
-                    CoreMedia.kCMPersistentTrackID_Invalid)
-            layers.append(_picture_layer(shot.partner, second, at, span, frames,
+                    CoreMedia.kCMPersistentTrackID_Invalid))
+            layers.append(_picture_layer(other, more[k], at, span, frames,
                                          frame_duration, pw, ph, assets))
         instruction = AVFoundation.AVMutableVideoCompositionInstruction \
             .videoCompositionInstruction()

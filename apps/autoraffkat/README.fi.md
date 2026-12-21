@@ -362,6 +362,12 @@ Vähemmän leikkauksia, ja pitkä yksinpuhelu näyttää tilanteelta.
 Nolla poistaa säännön käytöstä. Laaja ei koskaan jää alle lyhimmän kuvan
 keston, vaikka «Laajan kesto» olisi pienempi.
 
+**Ei laajaa (etätallenteet)**: kun jokainen kamera näyttää yhden ihmisen,
+laajan paikalla on kaikki rinnakkain: alussa, lopussa, pitkän puheenvuoron
+katkossa ja päällekkäispuheessa. Kaksi päällekkäin tai nopeasti vuorotellen
+puhuvaa näytetään parina. Vaakakuvassa sarakkeina, pystyviennissä riveinä,
+neljä 2×2; yli neljällä leikkaus pysyy lähikuvissa.
+
 **Päällekkäispuhe**, kolme sääntöä:
 
 * *Laaja* — molemmat äänessä, mennään tiukimpaan kuvaan jossa kaikki

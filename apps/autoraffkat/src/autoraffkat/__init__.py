@@ -1,4 +1,4 @@
 """Automaattinen monikameraleikkaus: FCPXML sisään, FCPXML ulos."""
 
-__version__ = "2026.12.20.4"
+__version__ = "2026.12.21.1"
 

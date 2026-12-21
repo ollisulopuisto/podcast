@@ -16,6 +16,7 @@ kuka puhuu.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 
 PROJECT_W = 1080
 PROJECT_H = 1920
@@ -186,3 +187,23 @@ def fcp_panel(panel: Panel, window: tuple[float, float, float, float],
         pos_x=(cx - project_w / 2 - (wx + ww / 2 - src_w / 2) * s) / unit,
         pos_y=(project_h / 2 - cy + (wy + wh / 2 - src_h / 2) * s) / unit,
     )
+
+
+# Galleria ja pari (``gallery.py``): ihmiset rinnakkain kun laajaa ei ole.
+# Vaakaruudussa sarakkeet koko korkeudelta ja pystyssä rivit koko
+# leveydeltä, jotta jokainen paneeli on mahdollisimman lähellä lähikuvan
+# omaa muotoa; neljä on 2 × 2 kummassakin, koska neljä 480 px:n saraketta
+# olisi pelkkiä suikaleita.
+
+
+def gallery_panels(count: int, project_w: int = PROJECT_W,
+                   project_h: int = PROJECT_H) -> list[Panel]:
+    """``count`` paneelia vasemmalta oikealle ja ylhäältä alas."""
+    if count == 4:
+        w, h = project_w // 2, project_h // 2
+        return [Panel(x * w, y * h, w, h) for y in (0, 1) for x in (0, 1)]
+    if project_w >= project_h:
+        edges = [0, *(_even(project_w * i / count) for i in range(1, count)), project_w]
+        return [Panel(a, 0, b - a, project_h) for a, b in pairwise(edges)]
+    edges = [0, *(_even(project_h * i / count) for i in range(1, count)), project_h]
+    return [Panel(0, a, project_w, b - a) for a, b in pairwise(edges)]

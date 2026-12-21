@@ -362,6 +362,13 @@ held the floor for the set time (default 14 s), the picture cuts at the nearest 
 Zero disables the rule. The wide never falls below the shortest shot, even if
 "wide duration" is set lower.
 
+**No wide (remote recordings)**: when every camera shows one person, the
+wide's place is taken by everyone side by side: the opening and closing shots,
+long-turn breaks and crosstalk. Two people talking over each other or going
+back and forth quickly are shown as a pair. Columns in 16:9, rows in a
+vertical export, 2×2 for four people; with more than four the cut stays on
+close-ups.
+
 **Overlapping speech**, three rules:
 
 * *Wide* — both talking, cut to the tightest shot that shows everyone
