@@ -369,6 +369,14 @@ back and forth quickly are shown as a pair. Columns in 16:9, rows in a
 vertical export, 2×2 for four people; with more than four the cut stays on
 close-ups.
 
+**Video files only, no separate audio**: each close-up's own sound is its
+speaker's mic. Who is talking, the sound processing and the export then work
+as with separate mics. This happens automatically when there is no wide (a
+remote recording). With a wide, everyone is in one room and every camera
+hears everyone, so the wide's sound is used as one programme track instead.
+Sound → Camera audio switches between the two. Separate audio files always
+win: link them to the videos first (Import media) and they are the mics.
+
 **Overlapping speech**, three rules:
 
 * *Wide* — both talking, cut to the tightest shot that shows everyone

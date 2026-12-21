@@ -587,6 +587,69 @@ def write_synced_multicam_xml(path: str, target_dir: str,
         fh.write("\n".join(body) + "\n")
 
 
+REMOTE_BLEED = 0.1
+
+
+def _remote_video(path: str, color: str, own: str, other: str) -> None:
+    """Etätallenne: kuva ja oma ääni samassa tiedostossa, toisen ääni vuotaa
+    hiljaa (−20 dB) kuulokkeista mikkiin."""
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error",
+         "-f", "lavfi", "-i", f"color=c={color}:s=1920x1080:r={FPS}",
+         "-i", own, "-i", other,
+         "-filter_complex",
+         f"[2:a]volume={REMOTE_BLEED}[b];[1:a][b]amix=inputs=2:normalize=0[a]",
+         "-map", "0:v", "-map", "[a]", "-t", str(DURATION),
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "1",
+         path],
+        check=True,
+    )
+
+
+def write_remote_xml(path: str, target_dir: str) -> None:
+    """Etäjakso: kaksi kuva+ääni-tiedostoa, ei laajaa eikä erillisiä mikkejä.
+
+    Ilman lähteitä (ei ffmpegiä) tiedostot jäävät tyhjiksi: lukija ei tarvitse
+    sisältöä."""
+    frames = int(DURATION * FPS)
+    files = {"a": os.path.join(target_dir, "REMOTE_A.mp4"),
+             "b": os.path.join(target_dir, "REMOTE_B.mp4")}
+    mic_a, mic_b = (os.path.join(target_dir, n) for n in ("MIC_A.wav", "MIC_B.wav"))
+    for who, file_path in files.items():
+        if os.path.exists(file_path):
+            continue
+        if os.path.getsize(mic_a) if os.path.exists(mic_a) else 0:
+            own, other = (mic_a, mic_b) if who == "a" else (mic_b, mic_a)
+            _remote_video(file_path, "navy" if who == "a" else "maroon", own, other)
+        else:
+            open(file_path, "wb").close()
+    body = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        "<!DOCTYPE fcpxml>",
+        '<fcpxml version="1.10">',
+        "  <resources>",
+        f'    <format id="r1" name="FFVideoFormat1080p25" frameDuration="{FRAME}" '
+        'width="1920" height="1080"/>',
+        _asset("r2", files["a"], True, True),
+        _asset("r3", files["b"], True, True),
+        "  </resources>",
+        "  <library>",
+        '    <event name="Testi">',
+        f'      <sync-clip name="Etä" format="r1" offset="0s" start="0s" '
+        f'duration="{frames}/25s" tcFormat="NDF">',
+        f'        <asset-clip ref="r2" offset="0s" name="REMOTE_A" start="0s" '
+        f'duration="{frames}/25s" audioRole="dialogue"/>',
+        f'        <asset-clip ref="r3" lane="1" offset="0s" name="REMOTE_B" start="0s" '
+        f'duration="{frames}/25s" audioRole="dialogue"/>',
+        "      </sync-clip>",
+        "    </event>",
+        "  </library>",
+        "</fcpxml>",
+    ]
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(body) + "\n")
+
+
 def build(target_dir: str) -> dict:
     os.makedirs(target_dir, exist_ok=True)
     media = {
@@ -608,6 +671,7 @@ def build(target_dir: str) -> dict:
     write_sync_clip_xml(sync_xml, media)
     write_project_xml(project_xml, media)
     write_multicam_xml(multicam_xml, make_parts(target_dir, media))
+    write_remote_xml(os.path.join(target_dir, "remote.fcpxml"), target_dir)
     return {
         "media": media,
         "sync": sync_xml,

@@ -592,7 +592,14 @@ def build_fcpxml(
     def asset_for(*args):
         return _asset_lines(*args, dialect=dialect)
 
-    mic_keys = {k for k, _ in mic_tracks}
+    # Kamera puhujan mikkinä (etätallenne, ``analysis._camera_mics``): kuva
+    # ja ääni ovat samassa tiedostossa, mutta vienti tarvitsee ne erikseen.
+    # Kuva spinelle ilman ääntä, ääni lanelle omana assettinaan ilman kuvaa —
+    # yhteinen assetti ohjaisi käsitellyn WAVin kuvaankin, ja lanen kuva
+    # näkyisi gallerian paneelien takaa.
+    camera_mics = {k for k, _ in mic_tracks
+                   if k in media_by_key and media_by_key[k].has_video}
+    mic_keys = {k for k, _ in mic_tracks} - camera_mics
     for key in needed:
         item = media_by_key.get(key)
         if item is None:
@@ -609,7 +616,8 @@ def build_fcpxml(
             _video_only(item) if (key not in mic_keys and item.has_video) else item
         )
         asset_lines += asset_for(
-            asset_item, res_ids[key], fmt_id, replacements.get(key, "")
+            asset_item, res_ids[key], fmt_id,
+            "" if key in camera_mics else replacements.get(key, ""),
         )
 
     # Käsitellyn mikin raaka kaksonen: sama media, oma assettinsa, joka
@@ -621,14 +629,33 @@ def build_fcpxml(
     # riisuta pelkäksi ääneksi: siellä lähde on kamera ja tulos WAV, tässä
     # molemmat ovat sama tiedosto ja assetin pitää kertoa siitä sama totuus.
     raw_ids: dict[str, str] = {}
+    lane_media = dict(media_by_key)
+    lane_ids = dict(res_ids)
     for key, _ in mic_tracks:
         item = media_by_key.get(key)
-        if item is None or key not in replacements:
+        if item is None or key not in replacements or key in camera_mics:
             continue
         raw_ids[key] = next_id()
         asset_lines += asset_for(
             item, raw_ids[key], fmt_ids.get(key), "", f"{item.name} {RAW_TAG}"
         )
+    for key in dict.fromkeys(k for k, _ in mic_tracks if k in camera_mics):
+        item = media_by_key[key]
+        sound = _audio_only(item)
+        path = replacements.get(key, "")
+        lane_ids[key] = next_id()
+        if path:
+            lane_media[key] = _wav_item(sound)
+            asset_lines += asset_for(lane_media[key], lane_ids[key], None, path,
+                                     item.name)
+            # Raaka kaksonen kameran omasta tiedostosta ja aikapohjasta.
+            twin = (key, RAW_TAG)
+            raw_ids[twin] = next_id()
+            lane_media[twin] = sound
+            asset_lines += asset_for(sound, raw_ids[twin], None, "",
+                                     f"{item.name} {RAW_TAG}")
+        else:
+            asset_lines += asset_for(sound, lane_ids[key], None, "", item.name)
 
     # Tilaääni on oma assettinsa, vaikka lähde olisi sama kamera jota
     # käytetään kuvaan: eri tiedosto, eri rooli, eri lane.
@@ -637,7 +664,6 @@ def build_fcpxml(
     # Käsitelty WAV alkaa nollasta eikä peri kameran aikakoodia, joten sen
     # assetille ja klipeille annetaan tiedoston oma aikapohja (``_wav_item``).
     room_ids: dict[str, str] = {}
-    lane_media = dict(media_by_key)
     room_roles: dict[str, str] = {}
     for entry in room:
         key, path = entry[0], entry[1]
@@ -785,7 +811,7 @@ def build_fcpxml(
             body.append(clip + ">")
             body += transform
             attached = [
-                (k, f"dialogue.{sanitize_role(name)}", res_ids, False)
+                (k, f"dialogue.{sanitize_role(name)}", lane_ids, False)
                 for k, name in mic_tracks
             ]
             attached += [
@@ -795,9 +821,10 @@ def build_fcpxml(
             # Kaksoset viimeisenä, jotta työstettävien lanet eivät siirry:
             # -1 on yhä ensimmäinen mikki, olipa käsittely päällä tai ei.
             attached += [
-                (k, f"dialogue.{sanitize_role(f'{name} {RAW_TAG}')}", raw_ids, True)
+                (twin, f"dialogue.{sanitize_role(f'{name} {RAW_TAG}')}", raw_ids, True)
                 for k, name in mic_tracks
-                if k in raw_ids
+                for twin in ((k, RAW_TAG) if k in camera_mics else k,)
+                if twin in raw_ids
             ]
             body += _mic_lines(
                 lane_media,

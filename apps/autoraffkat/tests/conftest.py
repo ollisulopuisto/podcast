@@ -115,6 +115,7 @@ def fixture_dir(tmp_path_factory):
     make_fixture.write_multicam_xml(
         str(target / "multicam.fcpxml"), make_fixture.make_parts(str(target), media)
     )
+    make_fixture.write_remote_xml(str(target / "remote.fcpxml"), str(target))
     return target
 
 

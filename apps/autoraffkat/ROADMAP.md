@@ -526,9 +526,27 @@ control audit:
   and the multicam writer, raw camera audio when nothing is processed. **Not verified**
   in Final Cut. The full API export of a cameras-only project waits for the lip
   measurement, so the test writes the export directly.
-- **Open, camera audio stage 2:** each close-up camera's audio as its speaker's mic
-  (speaker detection, rider, ducking per person; camera clips stay silent on the spine
-  and the audio goes on lanes). The owner wants the choice per episode on the Sound tab.
+- **Done (2026.12.21.2), camera audio stage 2:** each close-up's own sound as its
+  speaker's mic when no track is a mic (`analysis._camera_mics`; Sound → Camera audio:
+  "auto" does it without a wide or group shot, "each person's own camera" forces it).
+  Speaker detection, processing and export then treat them as mics; the flat writer
+  splits each file into a video-only spine asset and an audio-only lane asset. Tested on
+  a synthetic remote fixture (two files, −20 dB bleed). **Not checked**: a real remote
+  episode, the multicam writer with camera mics, the chain's bleed removal on real
+  headphone bleed, the MP4 render with camera mics, the packaged app.
+  Any audio fix this needs goes in `packages/speechmix`, not in autoraffkat, so kuulas
+  gets it too (kuulas imports speechmix from `../podcast`).
+- **Open, syncing remote files that share no sound:** Import media aligns files by
+  their common sound. Remote files have only headphone bleed in common, or nothing;
+  then they need aligning by start time or by the transcript. Belongs in speechmix.
+- **Next, background image for remote episodes:** gallery panels smaller, with margins,
+  on a branded still (episode name, logo); the same as a synthetic establishing shot for
+  the opening and closing. Vertical export gets the title on top.
+- **Next, host in the middle (3-person gallery):** the person who talks most sits in the
+  centre panel, so cuts between their (centred) close-up and the gallery do not move the
+  eye (eye trace: Murch, *In the Blink of an Eye*; Smith 2012, "The Attentional Theory
+  of Cinematic Continuity"). Seats stay fixed for the episode. Close-ups stay centred;
+  no animated moves (decided 2026-12-21). Later: a 1 + 3 layout for four people.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

@@ -50,6 +50,7 @@ from .. import insert_plan as insert_plan_mod
 from .. import overlays as overlays_mod
 from ..activity import app_activity
 from ..analysis import (
+    CAMERA_MICS,
     Analysis,
     AnalysisError,
     analyze,
@@ -415,7 +416,8 @@ class AppState:
     def _roles(self):
         """Roolit, ja puhuuko kuva mikittömän puolesta: asetus ``visual_speech``."""
         return resolve_roles(self.timeline, self.settings.tracks,
-                             visual=self.settings.globals.visual_speech)
+                             visual=self.settings.globals.visual_speech,
+                             camera_audio=self.settings.audio.camera_audio)
 
     def speech_status(self) -> dict:
         """Puheen mittaus kuvasta käyttöliittymälle.
@@ -426,7 +428,8 @@ class AppState:
         candidates: list[str] = []
         if self.timeline is not None:
             candidates = resolve_roles(
-                self.timeline, self.settings.tracks, visual=True).visual_speakers
+                self.timeline, self.settings.tracks, visual=True,
+                camera_audio=self.settings.audio.camera_audio).visual_speakers
         return {
             "candidates": candidates,
             "missing": self.speech_missing(),
@@ -1349,7 +1352,8 @@ class AppState:
         if "camera_audio" in raw:
             keys = {t.key for t in self.timeline.tracks} if self.timeline else set()
             wanted = str(raw["camera_audio"])
-            a.camera_audio = wanted if wanted in keys or wanted == "off" else "auto"
+            a.camera_audio = (wanted if wanted in keys or wanted in ("off", CAMERA_MICS)
+                              else "auto")
 
     def mix_freshness(self) -> dict:
         """Montako mikkitiedostoa vastaa nykyisiä asetuksia.

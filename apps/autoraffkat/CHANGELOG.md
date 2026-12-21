@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.21.2] - 2026-12-21
+
+### Added
+- **Video files without separate audio: each close-up's own sound is its speaker's mic.** A remote recording (one video file per person, no wide) needs no separate audio files any more: the cut finds who is talking from each file's own sound instead of reading lips, the sound is processed per person, and the Final Cut export puts the picture on the timeline without sound and each file's sound under it on the speaker's own role. With a wide (one room, every camera hears everyone), the wide's sound stays the programme track as before. Sound → Camera audio switches: automatic, each person's own camera as their mic, a chosen camera, or no audio. Separate audio files always win.
+- **Pelkät videotiedostot ilman erillistä ääntä: jokaisen lähikuvan oma ääni on puhujansa mikki.** Etätallenne (jokaisella oma videotiedosto, ei laajaa) ei enää tarvitse erillisiä äänitiedostoja: leikkaus päättelee puhujan tiedostojen omasta äänestä huulten sijaan, ääni käsitellään henkilöittäin, ja Final Cut -vienti laittaa kuvan aikajanalle ilman ääntä ja kunkin tiedoston äänen sen alle puhujan omalla roolilla. Laajan kanssa (yksi huone, jokainen kamera kuulee kaikki) laajan ääni on ohjelmaraita kuten ennenkin. Ääni → Kameran ääni vaihtaa: automaattinen, jokaisen oma kamera mikkinä, valittu kamera tai ei ääntä. Erilliset äänitiedostot voittavat aina.
+
 ## [2026.12.21.1] - 2026-12-21
 
 ### Added

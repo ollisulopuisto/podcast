@@ -368,6 +368,14 @@ katkossa ja päällekkäispuheessa. Kaksi päällekkäin tai nopeasti vuorotelle
 puhuvaa näytetään parina. Vaakakuvassa sarakkeina, pystyviennissä riveinä,
 neljä 2×2; yli neljällä leikkaus pysyy lähikuvissa.
 
+**Pelkät videotiedostot, ei erillistä ääntä**: jokaisen lähikuvan oma ääni on
+sen puhujan mikki. Puhujan tunnistus, äänenkäsittely ja vienti toimivat
+silloin kuten erillisillä mikeillä. Tämä tapahtuu itsestään kun laajaa ei ole
+(etätallenne). Laajan kanssa kaikki ovat samassa huoneessa ja jokainen kamera
+kuulee kaikki, joten laajan ääni on silloin yksi ohjelmaraita. Ääni →
+Kameran ääni vaihtaa näiden välillä. Erilliset äänitiedostot voittavat aina:
+yhdistä ne ensin videoihin (Tuo media), niin ne ovat mikit.
+
 **Päällekkäispuhe**, kolme sääntöä:
 
 * *Laaja* — molemmat äänessä, mennään tiukimpaan kuvaan jossa kaikki

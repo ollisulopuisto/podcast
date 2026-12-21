@@ -408,6 +408,8 @@ class AudioSettings:
     # Ilman ulkoisia mikkejä: minkä kameran ääni on ohjelmaraita.
     # "auto" = laaja kuva (tai ensimmäinen äänellinen kamera), "off" = ei
     # mitään, muuten raidan avain. Ulkoiset mikit voittavat aina.
+    # "mics" = jokaisen lähikuvan ääni on sen puhujan mikki (vaihe 2); "auto"
+    # tekee saman ilman laajaa, ks. ``analysis._camera_mics``.
     camera_audio: str = "auto"
 
     def to_json(self) -> dict:

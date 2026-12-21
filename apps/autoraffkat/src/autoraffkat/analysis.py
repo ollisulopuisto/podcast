@@ -249,14 +249,41 @@ def singleton_shots(roles: Roles) -> list[tuple[str, str]]:
     ]
 
 
+CAMERA_MICS = "mics"
+
+
+def _camera_mics(timeline: Timeline, roles: Roles, camera_audio: str) -> None:
+    """Lähikuvan oma ääni puhujan mikiksi, kun erillisiä mikkejä ei ole.
+
+    Etätallenteessa jokaisella on oma tiedostonsa, jonka ääni on hänen
+    mikkinsä (vaihe 2, 2026-12-21). "auto" tekee tämän vain ilman laajaa:
+    laaja kertoo että ollaan samassa huoneessa, jolloin jokainen kamera kuulee
+    kaikki ja lähikuvan ääni ei ole kenenkään mikki (silloin ohjelmaraita,
+    vaihe 1). "mics" pakottaa, "off" tai raidan avain ei koskaan.
+    """
+    choice = (camera_audio or "auto").strip()
+    if roles.mics or choice not in ("auto", CAMERA_MICS):
+        return
+    # Kahden kuva on sama vihje kuin laaja: kaksi ihmistä yhden kameran edessä.
+    if choice == "auto" and (roles.wide_key or roles.groups):
+        return
+    for name in roles.speakers:
+        key = roles.closes.get(name)
+        if key and any(m.has_audio for m in timeline.track_media(key)):
+            roles.mics[name] = [key]
+
+
 def resolve_roles(
-    timeline: Timeline, tracks: dict[str, TrackConfig], visual: bool = True
+    timeline: Timeline, tracks: dict[str, TrackConfig], visual: bool = True,
+    camera_audio: str = "auto",
 ) -> Roles:
     """Kääntää raitakohtaiset roolit puhujiksi ja kerää puutteet.
 
     Puutteet palautetaan listana eikä nosteta poikkeuksena: käyttöliittymässä
     ollaan jatkuvasti puolivalmiissa tilassa, ja puute on näytettävä ilman että
     edellinen tulos katoaa.
+
+    ``camera_audio`` on ``AudioSettings.camera_audio``: ks. ``_camera_mics``.
     """
     roles = Roles()
     pending = []
@@ -310,6 +337,7 @@ def resolve_roles(
                     roles.problems.append(t("roles.group_unknown_speaker",
                                             name=track_names[shot.key], speaker=name))
 
+    _camera_mics(timeline, roles, camera_audio)
     for name in roles.speakers:
         if name not in roles.mics:
             if visual and name in roles.closes:

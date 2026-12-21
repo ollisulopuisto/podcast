@@ -2157,7 +2157,8 @@ function renderAudio() {
     const cams = state.tracks.filter((t) => t.has_video && t.has_audio);
     const chosen = cams.find((t) => t.key === audio.camera_audio);
     const shown = audio.camera_audio === 'off' ? T('audio.cameraOff')
-      : (chosen ? chosen.name : T('audio.cameraAuto'));
+      : audio.camera_audio === 'mics' ? T('audio.cameraMics')
+        : (chosen ? chosen.name : T('audio.cameraAuto'));
     more.append(settingRow({
       key: 'camera',
       label: T('audio.camera'),
@@ -2171,7 +2172,9 @@ function renderAudio() {
           { textContent: T('audio.camera') }));
         const select = document.createElement('select');
         select.id = 'camera-audio';
-        [['auto', T('audio.cameraAuto')], ['off', T('audio.cameraOff')],
+        /* "mics": jokaisen lähikuvan ääni on puhujansa mikki (etätallenne). */
+        [['auto', T('audio.cameraAuto')], ['mics', T('audio.cameraMics')],
+          ['off', T('audio.cameraOff')],
           ...cams.map((t) => [t.key, t.name])].forEach(([value, text]) => {
           const opt = document.createElement('option');
           opt.value = value; opt.textContent = text;
