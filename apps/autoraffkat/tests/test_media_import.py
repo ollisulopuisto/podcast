@@ -650,3 +650,46 @@ def test_probe_reads_an_embedded_timecode(tmp_path):
                     "testsrc2=s=160x90:d=1:r=25", "-timecode", "16:44:36:21",
                     "-pix_fmt", "yuv420p", str(path)], check=True)
     assert probe.info(str(path)).get("timecode") == "16:44:36:21"
+
+
+def _remote_metadata(tmp_path, monkeypatch, shapes):
+    """Etätallenteet: joka tiedostossa kuva ja ääni, koot ja nopeudet omansa."""
+    metadata = {}
+    for name, (width, height, fps) in shapes.items():
+        path = tmp_path / f"{name}.mp4"
+        path.touch()
+        metadata[str(path)] = {
+            "duration": 60.0,
+            "video": {"width": width, "height": height, "fps": fps},
+            "audio": {"channels": 1, "rate": 48000},
+        }
+    monkeypatch.setattr(media_import.probe, "info", metadata.__getitem__)
+    return list(metadata)
+
+
+def test_three_remote_videos_need_no_separate_microphone(tmp_path, monkeypatch):
+    """Alusta (Zencastr) on jo tahdistanut tiedostot: ilman siirtoja kaikki
+    alkavat samasta kohdasta, eikä erillistä mikkiä vaadita."""
+    paths = _remote_metadata(tmp_path, monkeypatch, {
+        "Olli": (1920, 1080, 25.0), "Maija": (1920, 1080, 25.0), "Pekka": (1920, 1080, 25.0)})
+    timeline = read_fcpxml(media_import.write_source_project(paths, {}))
+    assert len(timeline.tracks) == 3
+    assert all(t.has_video and t.has_audio for t in timeline.tracks)
+    assert {m.placements[0].offset for m in timeline.media} == {Fraction(0)}
+
+
+def test_each_remote_camera_keeps_its_own_size_and_rate(tmp_path, monkeypatch):
+    """Webkamerat eroavat: ensimmäisen muoto ei kelpaa kaikille."""
+    paths = _remote_metadata(tmp_path, monkeypatch, {
+        "Olli": (1920, 1080, 25.0), "Maija": (1280, 720, 30.0)})
+    timeline = read_fcpxml(media_import.write_source_project(paths, {}))
+    shapes = {m.name: (m.width, m.height, m.frame_duration) for m in timeline.media}
+    assert shapes == {"Olli": (1920, 1080, Fraction(1, 25)),
+                      "Maija": (1280, 720, Fraction(1, 30))}
+    assert timeline.frame_duration == Fraction(1, 25)
+
+
+def test_one_video_alone_is_still_not_an_episode(tmp_path, monkeypatch):
+    paths = _remote_metadata(tmp_path, monkeypatch, {"Olli": (1920, 1080, 25.0)})
+    with pytest.raises(media_import.MediaImportError):
+        media_import.write_source_project(paths, {})

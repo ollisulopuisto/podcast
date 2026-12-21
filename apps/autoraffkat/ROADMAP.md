@@ -526,9 +526,43 @@ control audit:
   and the multicam writer, raw camera audio when nothing is processed. **Not verified**
   in Final Cut. The full API export of a cameras-only project waits for the lip
   measurement, so the test writes the export directly.
-- **Open, camera audio stage 2:** each close-up camera's audio as its speaker's mic
-  (speaker detection, rider, ducking per person; camera clips stay silent on the spine
-  and the audio goes on lanes). The owner wants the choice per episode on the Sound tab.
+- **Done (2026.12.21.2), camera audio stage 2:** each close-up's own sound as its
+  speaker's mic when no track is a mic (`analysis._camera_mics`; Sound → Camera audio:
+  "auto" does it without a wide or group shot, "each person's own camera" forces it).
+  Speaker detection, processing and export then treat them as mics; the flat writer
+  splits each file into a video-only spine asset and an audio-only lane asset. Import
+  media accepts one video per speaker without mics and starts them together (the
+  recording platform syncs them). Tested on three synthetic videos of different size and
+  rate through the app: import, cut, audio processing, Final Cut XML, MP4 render.
+  **Not checked**: a real remote episode (real voices, real headphone bleed), import into
+  Final Cut, the multicam writer with camera mics, the packaged app. The 16:9 MP4 takes
+  its size from the first video, so a 720p webcam listed first gives a 720p episode.
+  Any audio fix this needs goes in `packages/speechmix`, not in autoraffkat, so kuulas
+  gets it too (kuulas imports speechmix from `../podcast`).
+- **Parked, sync fallback for remote files the platform did not align:** the platforms
+  (Zencastr, Riverside) sync them, so not needed now. Idea (owner, 2026-12-21): play a
+  beep everyone hears and find it in each file. It must be recorded by each mic
+  (headphones keep it out), and network delay differs per person, which limits the
+  accuracy. A chirp is easier to find than a beep, and one at the end shows clock drift.
+  Belongs in speechmix.
+  Second idea (owner, 2026-12-21), needs no beep: people mostly take turns, so pick the
+  offset where speech overlaps least. **Simulation only** (made-up turns, two or three
+  people, 15 and 60 min, 40 runs each): calm talk within 0.25 s in 90 % of runs; lively
+  talk 0.35–0.75 s off in the median, up to 1.8 s at the 90th percentile. So it can find
+  the rough place, not lip sync; a fine step needs bleed, a beep, or an ear. Not tried on
+  real recordings. No tool found that does this; podsync and double-ender-sync align
+  each local file to a recording of the whole call, which is better when one exists.
+- **Open, flaky test:** `test_a_slow_zoom_moves_smoothly_without_wobble[ulos-av]` failed once
+  (4 direction changes, limit 2) in three full parallel runs on 2026-12-21, and passed six
+  times alone. AVFoundation path; cause not known.
+- **Next, background image for remote episodes:** gallery panels smaller, with margins,
+  on a branded still (episode name, logo); the same as a synthetic establishing shot for
+  the opening and closing. Vertical export gets the title on top.
+- **Next, host in the middle (3-person gallery):** the person who talks most sits in the
+  centre panel, so cuts between their (centred) close-up and the gallery do not move the
+  eye (eye trace: Murch, *In the Blink of an Eye*; Smith 2012, "The Attentional Theory
+  of Cinematic Continuity"). Seats stay fixed for the episode. Close-ups stay centred;
+  no animated moves (decided 2026-12-21). Later: a 1 + 3 layout for four people.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

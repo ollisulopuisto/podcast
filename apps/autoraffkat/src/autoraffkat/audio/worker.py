@@ -46,7 +46,8 @@ def main() -> int:
         timeline = read_fcpxml(spec["xml_path"])
         settings = ProjectSettings.from_json(spec["settings"])
         audio = settings.audio
-        roles = resolve_roles(timeline, settings.tracks)
+        roles = resolve_roles(timeline, settings.tracks,
+                              camera_audio=audio.camera_audio)
 
         grid, program_start = None, 0.0
         # Vaimennus, ristivuodon vähennys JA tasonkuljettaja tarvitsevat

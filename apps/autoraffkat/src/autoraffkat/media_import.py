@@ -125,8 +125,12 @@ def inspect_media(paths: list[str], *, require_both: bool = True) -> list[MediaS
     if require_both:
         if not any(source.has_video and source.has_audio for source in sources):
             raise MediaImportError("Choose a camera file with reference audio.")
-        if not any(source.has_audio and not source.has_video for source in sources):
-            raise MediaImportError("Choose at least one separate microphone recording.")
+        # Etätallenne: jokaisen videossa on oma ääni, eikä erillistä mikkiä ole.
+        # Yksi kamera yksin on yhä vajaa valinta.
+        mics = any(source.has_audio and not source.has_video for source in sources)
+        if not mics and sum(s.has_video and s.has_audio for s in sources) < 2:
+            raise MediaImportError(
+                "Choose a separate microphone recording, or one video per speaker.")
     return sources
 
 
@@ -341,6 +345,19 @@ def write_source_project(
         f'width="{next((s.width for s in video_sources if s.width), 1920)}" '
         f'height="{next((s.height for s in video_sources if s.height), 1080)}"'
     )
+    # Jokaiselle kameralle oma muotonsa: webkamerat eroavat koosta ja
+    # nopeudesta, ja vienti laskee rajaukset muodon koosta.
+    main_shape = (next((s.width for s in video_sources if s.width), 1920),
+                  next((s.height for s in video_sources if s.height), 1080),
+                  frame_duration)
+    shape_ids = {main_shape: "r1"}
+
+    def shape_of(source: MediaSource) -> tuple[int, int, Fraction]:
+        return (source.width or main_shape[0], source.height or main_shape[1],
+                source.frame_duration or frame_duration)
+
+    for source in video_sources:
+        shape_ids.setdefault(shape_of(source), f"r{len(sources) + 1 + len(shape_ids)}")
 
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -348,6 +365,9 @@ def write_source_project(
         '<fcpxml version="1.10">',
         "  <resources>",
         f"    <format {format_attrs}/>",
+        *(f'    <format id="{rid}" frameDuration={quoteattr(format_time(step))} '
+          f'width="{width}" height="{height}"/>'
+          for (width, height, step), rid in shape_ids.items() if rid != "r1"),
     ]
     resource_ids: dict[str, str] = {}
     for index, source in enumerate(sources, 2):
@@ -364,7 +384,7 @@ def write_source_project(
             attrs += [
                 'hasVideo="1"',
                 'videoSources="1"',
-                'format="r1"',
+                f'format="{shape_ids[shape_of(source)]}"',
             ]
         if source.has_audio:
             attrs += [

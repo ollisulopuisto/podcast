@@ -950,6 +950,27 @@ by position. The render reads `Shot.extras`, one more composition track each
 in AVFoundation. Import media writes a **flat** project, so the flat writer
 carries the gallery too (`gallery_keys`); remote episodes go through it.
 
+## Video files only: each close-up's sound is its speaker's mic
+
+`analysis._camera_mics` fills `roles.mics` from the close-ups when no track is
+a mic (`AudioSettings.camera_audio`: "auto" only without a wide or a group
+shot, since those mean one room where every camera hears everyone; "mics"
+forces it). After that everything downstream sees ordinary mics, and
+`mix.programme_track` stays off because `roles.mics` is no longer empty. The
+one place that must know is the **flat writer**: the same file is picture and
+mic, so it writes two assets (`camera_mics` in `build_fcpxml`), a video-only
+one for the spine and an audio-only one for the lane. A shared asset would let
+the processed WAV redirect the picture too, and lane video would show through
+behind gallery panels. The processed lane is timed from the WAV's zero
+(`_wav_item`); its raw twin keeps the camera's own clock under the key
+`(key, RAW_TAG)`. The multicam writer is not checked with camera mics.
+
+Import media takes two or more videos with sound as a complete selection
+(`inspect_media`, `videoOnlyImport` in app.js) and starts them all at 0: the
+recording platform has synced them. Do not run the estimate by default there;
+files that share only headphone bleed would get a chance match. Each camera
+gets its own `<format>`, since webcams differ in size and rate.
+
 ## Wides and group shots follow the speaker, by mouth
 
 Smart Conform does not know what to do with a wide or a two-shot in 9:16,

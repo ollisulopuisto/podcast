@@ -50,6 +50,7 @@ from .. import insert_plan as insert_plan_mod
 from .. import overlays as overlays_mod
 from ..activity import app_activity
 from ..analysis import (
+    CAMERA_MICS,
     Analysis,
     AnalysisError,
     analyze,
@@ -152,12 +153,19 @@ _RECORDER_WORDS = frozenset(
     {"take", "track", "tr", "mic", "audio", "rec", "combo", "ch", "channel", "zoom"})
 
 
-def speaker_from_name(name: str) -> str:
-    """Puhujaehdotus mikkitiedoston nimestä, tai tyhjä jos siinä ei ole nimeä."""
+# Kameran ja tallennusalustan sanat videotiedoston nimessä.
+_VIDEO_WORDS = frozenset(
+    {"camera", "cam", "video", "img", "mvi", "dsc", "gopro", "clip", "wide", "close",
+     "webcam", "recording", "remote", "zencastr", "riverside", "zoom", "final"})
+
+
+def speaker_from_name(name: str, video: bool = False) -> str:
+    """Puhujaehdotus tiedoston nimestä, tai tyhjä jos siinä ei ole nimeä."""
     stem = re.sub(r"\.(wav|aiff?|mp3|m4a|flac|bwf)$", "", name, flags=re.IGNORECASE)
     for word in re.split(r"[\s_\-.]+", stem):
         plain = word.rstrip("0123456789")
-        if word.isalpha() and len(word) > 1 and plain.lower() not in _RECORDER_WORDS:
+        if (word.isalpha() and len(word) > 1 and plain.lower() not in _RECORDER_WORDS
+                and not (video and plain.lower() in _VIDEO_WORDS)):
             return word.capitalize()
     return ""
 
@@ -415,7 +423,8 @@ class AppState:
     def _roles(self):
         """Roolit, ja puhuuko kuva mikittömän puolesta: asetus ``visual_speech``."""
         return resolve_roles(self.timeline, self.settings.tracks,
-                             visual=self.settings.globals.visual_speech)
+                             visual=self.settings.globals.visual_speech,
+                             camera_audio=self.settings.audio.camera_audio)
 
     def speech_status(self) -> dict:
         """Puheen mittaus kuvasta käyttöliittymälle.
@@ -426,7 +435,8 @@ class AppState:
         candidates: list[str] = []
         if self.timeline is not None:
             candidates = resolve_roles(
-                self.timeline, self.settings.tracks, visual=True).visual_speakers
+                self.timeline, self.settings.tracks, visual=True,
+                camera_audio=self.settings.audio.camera_audio).visual_speakers
         return {
             "candidates": candidates,
             "missing": self.speech_missing(),
@@ -1349,7 +1359,8 @@ class AppState:
         if "camera_audio" in raw:
             keys = {t.key for t in self.timeline.tracks} if self.timeline else set()
             wanted = str(raw["camera_audio"])
-            a.camera_audio = wanted if wanted in keys or wanted == "off" else "auto"
+            a.camera_audio = (wanted if wanted in keys or wanted in ("off", CAMERA_MICS)
+                              else "auto")
 
     def mix_freshness(self) -> dict:
         """Montako mikkitiedostoa vastaa nykyisiä asetuksia.
@@ -2392,9 +2403,10 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             sources = media_import.inspect_media(paths, require_both=False)
         except media_import.MediaImportError as exc:
             raise HTTPException(400, str(exc)) from exc
+        mics = {s.path for s in sources if s.has_audio and not s.has_video}
         with state.lock:
             state.media_paths = {source.path for source in sources}
-            state.media_mics = {s.path for s in sources if s.has_audio and not s.has_video}
+            state.media_mics = mics
             state.media_preview_keys = set()
         return {
             "sources": [
@@ -2403,8 +2415,9 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                     "duration": float(source.duration),
                     "has_video": source.has_video, "has_audio": source.has_audio,
                     "width": source.width, "height": source.height,
-                    "speaker": ("" if source.has_video
-                                else speaker_from_name(source.name)),
+                    # Kameran nimi on ehdotus vain ilman mikkejä (etätallenne).
+                    "speaker": ("" if source.has_video and mics
+                                else speaker_from_name(source.name, source.has_video)),
                 }
                 for source in sources
             ],
