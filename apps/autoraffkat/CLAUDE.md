@@ -922,6 +922,34 @@ the middle one. The rules it lives by:
   crowd tables too: with close-ups already measured, the old "no tables"
   test never started the crowd pass.
 
+## No wide: the gallery stands in for it, as a virtual shot
+
+A remote recording has one face per file, so every rule that reaches for the
+wide (bookends, long-take breaks, overlap) had nothing to cut to. `gallery.py`
+adds **virtual shots to the grid** (`analysis.build_grid` → `augment`): the
+gallery (`@gallery`, everyone, context) and each pair (`@pair:i,j`, 3+
+people). The decision layer then picks them with its own rules; nothing in
+`decide.py` knows galleries exist. `decide` resolves them at the very end,
+*after* `chosen` is built (so the preview legend still names the gallery):
+the angle becomes the first panel's real close-up and `Segment.gallery`
+lists who is shown. **A virtual key must never leave `decide`** — everything
+downstream reads track keys and would fail silently on `@gallery`.
+
+Only when no shot covers more than one person and every speaker has a
+close-up, and at most four people (`MAX_PANELS`; five columns are slivers).
+A quick back-and-forth (`EXCHANGE_SHOTS` 4 shots of at most `EXCHANGE_MAX`
+6 s between two people) becomes one pair shot in `resolve`; both numbers are
+taste. A source edit inside the run keeps it apart.
+
+Export: the first person stays on the spine with a panel transform (its
+overflow lands under the lanes), the others are panel-sized compound clips on
+lanes 1–3 (`_gallery_clip`, `_flat_gallery_clip`) so they cannot bleed into a
+neighbour. Gallery boundaries are cuts (`keep_apart`, `_merge_spans`), and
+reactions over a gallery are dropped before `_stack_plan`, which indexes them
+by position. The render reads `Shot.extras`, one more composition track each
+in AVFoundation. Import media writes a **flat** project, so the flat writer
+carries the gallery too (`gallery_keys`); remote episodes go through it.
+
 ## Wides and group shots follow the speaker, by mouth
 
 Smart Conform does not know what to do with a wide or a two-shot in 9:16,

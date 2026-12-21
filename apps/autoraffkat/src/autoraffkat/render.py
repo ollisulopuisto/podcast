@@ -59,6 +59,9 @@ class Shot:
     # täytetään siihen eikä koko ruutuun, ja ``video_filter`` lasketaan
     # paneelin mitoilla. ``None`` on koko ruutu.
     panel: "tuple[int, int, int, int] | None" = None
+    # Gallerian muut paneelit (``gallery.py``): jokainen omana kuvanaan omassa
+    # paneelissaan samalla ajalla. Luetaan kuten ``partner``.
+    extras: "tuple[Shot, ...]" = ()
 
 
 def base_factor(shot: Shot, pw: int, ph: int) -> float:
@@ -228,7 +231,7 @@ def flatten(shots: list[Shot], frame_duration: Fraction) -> list[Shot]:
         return Shot(a, b, shot.path, shot.file_start + (a - shot.start) * seconds,
                     shot.width, shot.height, at(a), at(b - 1) if b - a > 1 else at(a),
                     shot.pos_x, shot.pos_y, shot.fill, shot.lane, shot.crop,
-                    partner, shot.panel)
+                    partner, shot.panel, tuple(piece(x, a, b) for x in shot.extras))
 
     out: list[Shot] = []
     for shot in base:
@@ -301,7 +304,8 @@ def slice_shot(shot: Shot, a: int, b: int, seconds: float) -> Shot:
     return Shot(a, b, shot.path, shot.file_start + (a - shot.start) * seconds,
                 shot.width, shot.height, at(a), at(b - 1) if b - a > 1 else at(a),
                 shot.pos_x, shot.pos_y, shot.fill, shot.lane, shot.crop,
-                shot.partner, shot.panel)
+                shot.partner, shot.panel,
+                tuple(slice_shot(x, a, b, seconds) for x in shot.extras))
 
 
 def split_for_overlays(shots: list[Shot], overlays: list[Overlay],
@@ -507,7 +511,7 @@ def _panel_graph(shot: Shot, pw: int, ph: int, fps: str,
     kuva, mutta paneelin mitoilla, ja päätyy mustalle pohjalle omaan
     paikkaansa. Tyhjä paneeli (``path`` puuttuu) jää mustaksi.
     """
-    tiles = [t for t in (shot, shot.partner)
+    tiles = [t for t in (shot, shot.partner, *shot.extras)
              if t is not None and t.panel is not None and t.path]
     inputs: list[str] = []
     graph = [f"color=c=black:s={pw}x{ph}:r={fps}[bg0]"]

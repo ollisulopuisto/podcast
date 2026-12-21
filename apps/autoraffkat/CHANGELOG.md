@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.21.1] - 2026-12-21
+
+### Added
+- **Remote recordings get a gallery instead of a wide.** When no camera shows more than one person (one file per speaker, as from a remote recording), the cut now uses everyone side by side where it would use the wide: the opening and closing shots and the breaks in a long monologue. Two people who talk over each other, or go back and forth quickly, are shown side by side as a pair. In 16:9 the people sit in columns, in a vertical export in rows, and four people in a 2×2 grid. It works for multicam projects and for projects made with Import media, in the Final Cut export and in the rendered video. Up to four people; with more, the cut stays on close-ups.
+- **Etätallenteet saavat laajan sijaan gallerian.** Kun mikään kamera ei näytä useampaa kuin yhtä ihmistä (jokaisella oma tiedostonsa, kuten etätallenteessa), leikkaus näyttää kaikki rinnakkain siellä missä se käyttäisi laajaa: alussa, lopussa ja pitkän puheenvuoron katkossa. Kaksi päällekkäin tai nopeasti vuorotellen puhuvaa näytetään parina rinnakkain. Vaakakuvassa ihmiset ovat sarakkeina, pystyviennissä riveinä ja neljä 2×2-ruudukkona. Toimii monikameraprojekteissa ja Tuo media -toiminnolla tehdyissä projekteissa, Final Cut -viennissä ja renderöidyssä videossa. Enintään neljä ihmistä; useammalla leikkaus pysyy lähikuvissa.
+
 ## [2026.12.20.4] - 2026-12-20
 
 ### Fixed

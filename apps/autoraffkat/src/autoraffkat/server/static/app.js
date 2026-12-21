@@ -3038,7 +3038,9 @@ function renderLegend() {
       entries.push([shotColor(g.index), g.label]);
     });
   }
-  entries.push([colorFor(-1), T('legend.wide')]);
+  /* Ilman laajaa sen paikalla on galleria (kaikki rinnakkain). */
+  const gallery = videoShots.some((shot) => shot.key === '@gallery');
+  entries.push([colorFor(-1), T(gallery ? 'legend.gallery' : 'legend.wide')]);
   /* Reaktiorivi selitteeseen vain kun se on palkissakin: selite jota
      vastaavaa riviä ei ole kertoo väärää. */
   const shots = latest.preview.reactions || [];
@@ -3226,7 +3228,10 @@ function renderCuts() {
     /* Laaja ei ole puhuja, joten sitä ei löydy puhujalistasta: ilman tätä
        speakerIndex putoaisi nollaan ja laaja saisi ensimmäisen puhujan
        värin — eri värin kuin sama laaja selitteessä ja palkissa. */
-    const index = labelIndex(seg.label, seg.angle);
+    /* Gallerian kulma on ensimmäisen paneelin lähikuva; väri tulee
+       gallerian omasta kuvasta (nimi), ei siitä lähikuvasta. */
+    const index = labelIndex(seg.label,
+      (seg.gallery || []).length ? '' : seg.angle);
     const middle = selected ? (selected.start + selected.end) / 2 : null;
     tr.className = ['shot', seg.manual ? 'manual' : '',
       middle !== null && seg.start <= middle && middle < seg.end ? 'selected' : '',

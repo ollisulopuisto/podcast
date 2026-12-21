@@ -438,6 +438,10 @@ class Segment:
     # ylhäällä kokonaisena; tämä kuva (puhujan lähikuva) on alla
     # (``autolayout.pair_wides``).
     paired: bool = False
+    # Galleria tai pari (``gallery.py``): ketkä näytetään rinnakkain, paneelien
+    # järjestyksessä. Tyhjä = yksi kuva. ``angle`` on ensimmäisen paneelin
+    # lähikuva, jotta päätöksen jälkeinen koodi lukee aina oikeaa kameraa.
+    gallery: tuple[str, ...] = ()
 
     @property
     def duration(self) -> float:

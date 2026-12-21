@@ -1604,6 +1604,7 @@ class AppState:
                     "label": s.label,
                     "angle": s.angle,
                     "manual": s.manual,
+                    "gallery": list(s.gallery),
                 }
                 for s in decision.segments
             ],
@@ -3166,6 +3167,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                         shots=shot_list,
                         package=package_plan,
                         dialect=dialect,
+                        gallery_keys=dict(getattr(roles, "closes", {}) or {}),
                     )
                 write_fcpxml(out_path, xml)
                 state.remember(out_path)

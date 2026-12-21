@@ -508,6 +508,17 @@ control audit:
   close-up (own, else the shared camera cropped to them) below; checked in the FCPXML and
   in the rendered MP4 on the test project. **Not checked** in Final Cut or on pp 61.
   Saved projects keep their stored layout (pp 61 is probably still "single").
+- **Done (2026.12.21.1), gallery and pairs when there is no wide** (`gallery.py`): for
+  remote recordings (one face per file) the decision grid gets virtual shots, everyone
+  side by side as the context shot, and each pair for 3+ people, so the existing rules use
+  them: opening and closing shots, long-take breaks, crosstalk (overlap rule "wide"), and a
+  quick back-and-forth (4+ shots of at most 6 s between two people) becomes one pair shot.
+  Up to 4 people; 16:9 columns, vertical rows, 2×2 for four. Exported in both writers
+  (multicam and flat, i.e. Import media projects) as the first person on the spine and
+  the rest as panel-sized compound clips on lanes 1–3; rendered by both engines.
+  Reactions are dropped during a gallery. **Not checked**: Final Cut import (no DTD on
+  this Mac, the DTD test skips), a real remote episode, Import media sync of tracks
+  that share no sound. The 6 s / 4-shot exchange numbers are taste.
 - **Done (2026.12.19.2), camera audio without external mics, stage 1:** one programme
   track from a chosen camera (`AudioSettings.camera_audio`: "auto" = wide shot, "off",
   or a track key; `mix.programme_track`, `programme_entries`), processed as one job

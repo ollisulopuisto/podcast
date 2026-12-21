@@ -31,6 +31,7 @@ from speechmix.masks import (
     runs as _runs,
 )
 
+from . import gallery
 from .model import (
     HOP,
     LAYOUT_SINGLE,
@@ -1105,5 +1106,8 @@ def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decisi
         hi = int(round((seg.end - grid.program_start) / HOP))
         chosen[max(0, lo) : max(0, hi)] = key_to_index.get(seg.angle, WIDE)
 
+    # Galleria ja parit oikeiksi kameroiksi vasta esikatselun taulukon jälkeen:
+    # selite näyttää gallerian omana kuvanaan, vienti näkee lähikuvat.
+    segments = gallery.resolve(segments, grid)
     return Decision(segments=segments, active=active, chosen=chosen)
 
