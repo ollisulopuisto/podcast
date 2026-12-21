@@ -1604,6 +1604,7 @@ class AppState:
                     "label": s.label,
                     "angle": s.angle,
                     "manual": s.manual,
+                    "gallery": list(s.gallery),
                 }
                 for s in decision.segments
             ],

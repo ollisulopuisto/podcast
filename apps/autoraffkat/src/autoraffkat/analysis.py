@@ -19,6 +19,7 @@ from speechmix import grid as grid_lib
 from speechmix.errors import EnvelopeError
 from speechmix.rms import FLOOR_DB, envelope_for
 
+from . import gallery
 from .audio import cache_dir
 from .decide import Grid, GroupShot, ShotLanes, SpeakerLanes
 from .finalcut.read import Timeline
@@ -489,4 +490,5 @@ def build_grid(
         wide_key=roles.wide_key, groups=groups, shots=shots,
         edits=_source_edits(timeline, program_start, program_end),
     )
-    return grid, program_start, program_end
+    # Ilman laajaa: kaikki rinnakkain ja parit laajan paikalle (``gallery.py``).
+    return gallery.augment(grid), program_start, program_end

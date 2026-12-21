@@ -302,7 +302,11 @@ def test_wide_can_be_excluded_and_exported(scratch_xml):
     assert result["segments"], "leikkauslista ei saa olla tyhjä"
     assert any(s["label"] == "Host" for s in result["segments"])
     assert any(s["label"] == "Guest" for s in result["segments"])
-    assert all(s["label"] in ("Host", "Guest") for s in result["segments"])
+    # Ilman laajaa alku ja loppu ovat galleria: molemmat rinnakkain
+    # (``gallery.py``, 2026-12-21). Kulma on silti oikea lähikuva.
+    assert result["segments"][0]["gallery"] == ["Host", "Guest"]
+    assert all(s["label"] in ("Host", "Guest") for s in result["segments"]
+               if not s["gallery"])
     assert all(s["angle"] in ("CLOSE_A.mp4", "CLOSE_B.mp4") for s in result["segments"])
 
     # Viedään XML ja varmistetaan ettei laaja kuva päädy mukaan resursseihin tai spinelle
@@ -906,7 +910,9 @@ def test_multicam_wide_can_be_excluded(scratch_xml):
     }
     result = client.post("/api/settings", json=payload).json()
     assert result["ok"], result.get("problems")
-    assert all(s["label"] in ("Host", "Guest") for s in result["segments"])
+    assert all(s["label"] in ("Host", "Guest") for s in result["segments"]
+               if not s["gallery"])
+    assert result["segments"][0]["gallery"] == ["Host", "Guest"]
     assert all(s["angle"] in ("CLOSE_A", "CLOSE_B") for s in result["segments"])
 
     exported = client.post("/api/export", json=payload).json()
