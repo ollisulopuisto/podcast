@@ -463,8 +463,8 @@ control audit:
   (`trailer.piece_area`); a piece whose bars are uneven or vary keeps the whole file's area.
 - **Done (2026.12.23.1), menu bar:** "Edit" and "View" appeared twice because pywebview titles only the
   submenu; AppKit names the item itself "NSMenuItem", so `_take_pywebview_menus` never matched.
-  Tested with real AppKit menus. **Not checked** in the packaged app. kuulas has the same line in
-  its `native_menu.py` and needs the same fix.
+  Tested with real AppKit menus. **Not checked** in the packaged app. kuulas
+  fixed the same bug on its own (kuulas#467).
 - **Done (2026.12.18.4), Sparkle updates:** Sparkle 2.10.1 (official release, sha256-pinned in
   `scripts/sparkle.py`) is embedded and signed; tag builds publish `appcast.xml` on the
   `autoraffkat-updates` pre-release (checked after the 2026.12.22.1 release). The public key is

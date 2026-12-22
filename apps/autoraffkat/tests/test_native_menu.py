@@ -551,8 +551,13 @@ def test_pywebviews_menus_are_recognised_in_real_appkit():
     for title in ("app", "Edit", "View"):
         sub = AppKit.NSMenu.alloc().init()
         sub.setTitle_(title)
+        if title == "Edit":
+            for action in ("cut:", "copy:", "paste:", "selectAll:"):
+                sub.addItemWithTitle_action_keyEquivalent_(action, action, "")
         top = AppKit.NSMenuItem.alloc().init()
         top.setSubmenu_(sub)
         main.addItem_(top)
     native_menu._take_pywebview_menus(main)
     assert [str(i.submenu().title()) for i in main.itemArray()] == ["app"]
+    # Losing these would take Cmd+C and Cmd+V away from the text fields.
+    assert len(native_menu._kept["edit"]) == 4
