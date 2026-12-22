@@ -425,9 +425,7 @@ control audit:
   packaged app.
   Also in .8: unnamed-microphone and unseen-speaker warnings, context shot for a
   speaker in no camera, timeline hidden until tagged (from the pp 60 session).
-- **Open:** the "no close-ups" warning still speaks of a "Lähikuva" role that
-  the interface no longer has. `test_a_slow_zoom_moves_smoothly_without_wobble`
-  fails now and then under a parallel run.
+- **Done (2026.12.23.1):** the "no close-ups" message speaks of the People tab instead of the removed role.
 - **Done (2026.12.05.1), editing the edit step 1:** change a shot's camera from
   stills of every camera at that moment; choices saved with the project, kept
   over re-cuts. Checked in headless Chrome on a synthetic project; not on a real
@@ -461,34 +459,25 @@ control audit:
   ignored); the start screen has "Make a 9:16 trailer…". **Not verified:** the
   fixed export has not been opened in Final Cut or Resolve; the bar detection is
   tested on a synthetic clip, not on the user's Avengers trailer. Trailers that
-  mix full-frame and letterboxed shots keep the whole frame (union), so their
-  letterboxed shots still show bars: per-piece areas are open.
-- **Open, menu bar:** in 2026.12.18.1 the packaged app showed "Edit" and "View" twice
-  (after Help) while the import sheet was open (user's screenshot 2026-12-18). The
-  extra pair is pywebview's own default menus. `native_menu._take_pywebview_menus`
-  removes them on every redraw, so something put them back after the last redraw.
-  Reproduces on a plain launch (local build 2026-12-18: menu bar `… Ohje, Edit, View`).
-- **In flight (2026.12.18.4), Sparkle updates:** Sparkle 2.10.1 (official release,
-  sha256-pinned in `scripts/sparkle.py`) is embedded after PyInstaller and signed
-  inside-out; `autoraffkat.updates` starts `SPUStandardUpdaterController` and adds
-  Check for Updates… to the app menu; tag builds sign the stapled DMG with
-  `sign_update` and publish `appcast.xml` on the `autoraffkat-updates` pre-release.
-  The public key is derived from the secret at build time (kuulas's model,
-  `scripts/sparkle_public_key.py`); nothing is committed. **Waiting on the owner:**
-  a key pair of its own (not kuulas's) as the `SPARKLE_ED_PRIVATE_KEY` secret; until
-  then a tag release fails at the build step. **Verified locally**
-  (ad hoc build, throwaway key): the framework loads, the menu item appears, and
-  clicking it shows Sparkle's dialog. Sparkle's own texts are in English (the
-  bundle declares no Finnish localisation). **Not verified:** an
-  update from one signed release to the next; notarisation with the embedded
-  framework. Open: automixer and podcast-magic, Windows (WinSparkle), delta updates.
-  Not reproduced yet; steps unknown.
+  mix full-frame and letterboxed shots are cropped piece by piece since 2026.12.23.1
+  (`trailer.piece_area`); a piece whose bars are uneven or vary keeps the whole file's area.
+- **Done (2026.12.23.1), menu bar:** "Edit" and "View" appeared twice because pywebview titles only the
+  submenu; AppKit names the item itself "NSMenuItem", so `_take_pywebview_menus` never matched.
+  Tested with real AppKit menus. **Not checked** in the packaged app. kuulas has the same line in
+  its `native_menu.py` and needs the same fix.
+- **Done (2026.12.18.4), Sparkle updates:** Sparkle 2.10.1 (official release, sha256-pinned in
+  `scripts/sparkle.py`) is embedded and signed; tag builds publish `appcast.xml` on the
+  `autoraffkat-updates` pre-release (checked after the 2026.12.22.1 release). The public key is
+  derived from the secret at build time (`scripts/sparkle_public_key.py`). Sparkle's own texts are
+  in English (the bundle declares no Finnish localisation). **Not verified:** an update installed
+  from one signed release to the next. Open: automixer and podcast-magic, Windows (WinSparkle),
+  delta updates.
 - **Done (2026.12.18.3), camera timecode on import:** `probe.info` reads an embedded
   timecode and `write_source_project` writes it as the camera asset's and clip's
   `start` (Final Cut's own XML for pp 61: `start="1506921/25s"`). **Not verified** in
   Final Cut with a fresh import; the user's pp 61 source was patched by hand.
-  Drop-frame timecode is read as non-drop. **Open:** warn at export when a source
-  file is missing, and spot an already-imported project whose cameras still start at 0.
+  Drop-frame timecode is read as non-drop. Export warns about missing
+  source files since 2026.12.23.1. **Open:** spot an already-imported project whose cameras still start at 0.
 - **Done (2026.12.19.3), preview player, first version:** the wide shot's source file
   played in programme time (`/api/player`, ranged `/api/player/media/{key}`), the
   playhead drives the marks. Checked in headless Chrome on the test project (load,
@@ -535,8 +524,8 @@ control audit:
   recording platform syncs them). Tested on three synthetic videos of different size and
   rate through the app: import, cut, audio processing, Final Cut XML, MP4 render.
   **Not checked**: a real remote episode (real voices, real headphone bleed), import into
-  Final Cut, the multicam writer with camera mics, the packaged app. The 16:9 MP4 takes
-  its size from the first video, so a 720p webcam listed first gives a 720p episode.
+  Final Cut, the multicam writer with camera mics, the packaged app. Since 2026.12.23.1
+  a first camera under 1080 lines no longer sets the program size (`model.program_size`).
   Any audio fix this needs goes in `packages/speechmix`, not in autoraffkat, so kuulas
   gets it too (kuulas imports speechmix from `../podcast`).
 - **Parked, sync fallback for remote files the platform did not align:** the platforms
@@ -552,9 +541,10 @@ control audit:
   the rough place, not lip sync; a fine step needs bleed, a beep, or an ear. Not tried on
   real recordings. No tool found that does this; podsync and double-ender-sync align
   each local file to a recording of the whole call, which is better when one exists.
-- **Open, flaky test:** `test_a_slow_zoom_moves_smoothly_without_wobble[ulos-av]` failed once
-  (4 direction changes, limit 2) in three full parallel runs on 2026-12-21, and passed six
-  times alone. AVFoundation path; cause not known.
+- **Done (2026.12.23.1), flaky tests:** the slow-zoom test counted direction changes, which the hardware
+  encoder adds under load (48 runs, six at a time: up to 4 changes but only 0.045 px backwards); it
+  now measures the distance moved backwards (limit 0.15 px). The Windows thumbnail failure was a
+  real bug: a rename refused because another request held the target.
 - **Done (2026.12.22.1), background image for remote episodes:** gallery panels on the owner's own
   still, per orientation, with room for a title. Checked with synthetic videos through
   both renderers and the app. **Not checked:** import into Final Cut or Resolve (the

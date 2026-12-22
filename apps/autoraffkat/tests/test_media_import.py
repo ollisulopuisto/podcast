@@ -1,5 +1,6 @@
 """Raakamediasta muodostetun aloitusaikajanan lukukelpoisuus."""
 
+import xml.etree.ElementTree as ET
 from fractions import Fraction
 
 import numpy as np
@@ -693,3 +694,34 @@ def test_one_video_alone_is_still_not_an_episode(tmp_path, monkeypatch):
     paths = _remote_metadata(tmp_path, monkeypatch, {"Olli": (1920, 1080, 25.0)})
     with pytest.raises(media_import.MediaImportError):
         media_import.write_source_project(paths, {})
+
+
+def test_a_small_webcam_listed_first_does_not_shrink_the_project(tmp_path, monkeypatch):
+    paths = _remote_metadata(tmp_path, monkeypatch,
+                             {"Olli": (1280, 720, 25.0), "Maija": (3840, 2160, 25.0),
+                              "Pekka": (1920, 1080, 25.0)})
+    written = media_import.write_source_project(paths, {})
+    shape = ET.parse(written).getroot().find(".//format[@id='r1']")
+    assert (shape.get("width"), shape.get("height")) == ("1920", "1080")
+    shapes = {m.name: (m.width, m.height) for m in read_fcpxml(written).media}
+    assert shapes == {"Olli": (1280, 720), "Maija": (3840, 2160), "Pekka": (1920, 1080)}
+
+
+def test_the_program_size_is_the_first_camera_unless_it_is_small():
+    from types import SimpleNamespace
+
+    from autoraffkat.model import program_size
+
+    def size(*shapes):
+        return program_size([SimpleNamespace(has_video=bool(w), width=w, height=h)
+                             for w, h in shapes])
+
+    assert size((1920, 1080), (3840, 2160)) == (1920, 1080)
+    assert size((3840, 2160), (1920, 1080)) == (3840, 2160)
+    # Pieni ensin: pienin vähintään 1080-rivinen, muuten suurin.
+    assert size((1280, 720), (3840, 2160), (1920, 1080)) == (1920, 1080)
+    assert size((640, 480), (1280, 720)) == (1280, 720)
+    # Pystypuhelin ei tee vaakajaksosta pystyä, ellei muuta ole.
+    assert size((1080, 1920), (1280, 720)) == (1280, 720)
+    assert size((1080, 1920)) == (1080, 1920)
+    assert size((0, 0)) == (1920, 1080)

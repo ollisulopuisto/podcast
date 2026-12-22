@@ -88,6 +88,7 @@ from ..model import (
     ROLES,
     AudioSettings,
     Globals,
+    program_size,
 )
 from ..overlays import Insert, Refused
 from ..paths import get_resource_path
@@ -950,9 +951,7 @@ class AppState:
 
             width, height = reframe.PROJECT_W, reframe.PROJECT_H
         else:
-            video = next((m for m in self.timeline.media if m.has_video), None)
-            width = video.width if video and video.width else 1920
-            height = video.height if video and video.height else 1080
+            width, height = program_size(self.timeline.media)
         frame = self.timeline.frame_duration
         return {"shots": shots, "sources": sources, "width": width, "height": height,
                 "frame_duration": frame, "program_start": float(program_start),
@@ -1737,6 +1736,16 @@ def _package_preview_spans(state, start, end) -> list[tuple[str, float, float]]:
         for clip in audio_clips(pk, start, end, [], durations)
     ]
     return spans
+
+
+def _warn_missing_sources(timeline, warnings: list) -> None:
+    """Lähdetiedosto poissa (irrotettu levy, siirretty kansio): vienti kelpaa,
+    mutta puute näkyisi muuten vasta Final Cutissa tai renderöinnin virheenä."""
+    gone = sorted({os.path.basename(m.path) for m in timeline.media
+                   if m.path and not os.path.exists(m.path)})
+    if gone:
+        names = ", ".join(gone[:3]) + (" …" if len(gone) > 3 else "")
+        warnings.append(t("export.source_missing", n=len(gone), names=names))
 
 
 def _gallery_stage(settings, segments, warnings):
@@ -3156,6 +3165,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                     placements_for_xml = []
                 else:
                     placements_for_xml = placements
+                _warn_missing_sources(state.timeline, warnings)
                 gallery_stage = _gallery_stage(state.settings, segments, warnings)
                 passthrough = _passthrough_tracks(state, mic_tracks)
                 if passthrough and state.timeline.multicams:

@@ -7,6 +7,22 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.23.1] - 2026-12-23
+
+### Fixed
+- **Menu bar: "Edit" and "View" no longer appear a second time after Help.**
+- **Valikkorivi: «Edit» ja «View» eivät enää näy toiseen kertaan Ohjeen jälkeen.**
+- **A small webcam listed first no longer shrinks the whole episode.** If the first camera is smaller than 1080p, the 16:9 export takes the size of a bigger camera (the smallest that is at least 1080p). The Final Cut project and the rendered video now always use the same size.
+- **Listan ensimmäinen pieni webkamera ei enää kutista koko jaksoa.** Jos ensimmäinen kamera on alle 1080p, 16:9-vienti ottaa koon isommasta kamerasta (pienin vähintään 1080p). Final Cut -projekti ja renderöity video ovat nyt aina samankokoiset.
+- **Export warns when source files are missing**, for example when a drive is not connected.
+- **Vienti varoittaa puuttuvista lähdetiedostoista**, esimerkiksi kun levy ei ole kytkettynä.
+- **Trailers that mix full-frame and letterboxed shots: black bars are cropped shot by shot.** Before, one full-frame shot left the bars in all of them. Trailers are measured again the first time they are opened.
+- **Trailerit joissa on sekä koko ruudun että palkillisia kuvia: mustat palkit rajataan kuva kerrallaan.** Ennen yksikin koko ruudun kuva jätti palkit kaikkiin. Trailerit mitataan uudestaan ensimmäisellä avauksella.
+- The "no speaker has a close-up" message now says what to tick on the People tab, instead of naming a role that no longer exists.
+- Ilmoitus puuttuvasta lähikuvasta kertoo nyt mitä Puhujat-välilehdellä rastitaan, eikä mainitse roolia jota ei enää ole.
+- Windows: a camera thumbnail no longer fails when it is requested twice at the same moment.
+- Windows: kameran pikkukuva ei enää epäonnistu, kun sitä pyydetään kahdesti samalla hetkellä.
+
 ## [2026.12.22.1] - 2026-12-22
 
 ### Added

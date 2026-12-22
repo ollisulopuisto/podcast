@@ -23,7 +23,7 @@ from .. import layout as screen_layout
 from ..audio.mix import ROOM_ROLE
 from ..decide import WIDE_LABEL
 from ..i18n import t
-from ..model import DEFAULT_PROJECT_NAME, MediaItem, Segment
+from ..model import DEFAULT_PROJECT_NAME, MediaItem, Segment, program_size
 from ..timeline import (
     FPS_LABELS,
     ZERO,
@@ -556,22 +556,13 @@ def build_fcpxml(
 
     formats = _Formats()
     # Sekvenssin formaatti ensin, jotta se saa id:n r1.
-    reference = next(
-        (
-            media_by_key[s.angle]
-            for s in used_segments
-            if s.angle in media_by_key and media_by_key[s.angle].has_video
-        ),
-        None,
-    )
     # Pystyvienti: projektin muoto on 1080×1920 eikä lähteen oma. Formaatin
     # nimeä (FFVideoFormat…) tälle korkeudelle ei ole eikä keksitä: attribuutit
     # kantavat totuuden, ja Final Cut hyväksyy nimettömän formaatin.
     if settings is not None and settings.globals.vertical:
         seq_width, seq_height = reframe.PROJECT_W, reframe.PROJECT_H
     else:
-        seq_width = reference.width if reference else 1920
-        seq_height = reference.height if reference else 1080
+        seq_width, seq_height = program_size(media_by_key.values())
     seq_format = formats.get(seq_width, seq_height, frame_duration, next_id)
 
     needed: list[str] = []
@@ -2906,14 +2897,12 @@ def build_multicam_fcpxml(
         for key, speaker in mic_tracks
         for item in timeline.track_media(key)
     }
-    reference = next((m for m in timeline.media if m.has_video), None)
     # Pystyvienti vaihtaa projektin muodon lähteestä riippumatta, sama
     # sääntö kuin tasaviedossa.
     if settings is not None and settings.globals.vertical:
         seq_width, seq_height = reframe.PROJECT_W, reframe.PROJECT_H
     else:
-        seq_width = reference.width if reference and reference.width else 1920
-        seq_height = reference.height if reference and reference.height else 1080
+        seq_width, seq_height = program_size(timeline.media)
     resources, version, seq_format, room_ids, raw_angles, package_ids = _source_resources(
         timeline.source_path,
         redirects,

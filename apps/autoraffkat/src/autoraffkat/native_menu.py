@@ -233,7 +233,10 @@ def _take_pywebview_menus(main: Any, taken: list | None = None) -> None:
         sub = item.submenu()
         if sub is None or item.tag() == MENU_TAG:
             continue
-        name = str(item.title())
+        # Otsikko on alivalikolla: pywebview ei nimeä itse kohtaa, ja AppKit
+        # antaa sille silloin nimeksi «NSMenuItem». Kohdan nimestä luettuna
+        # Edit ja View jäivät riviin omiemme lisäksi (2026.12.18.1).
+        name = str(sub.title())
         if taken is not None and name in ("Edit", "View"):
             taken.append((item, sub, list(sub.itemArray()), original.index(item)))
         if name == "Edit":

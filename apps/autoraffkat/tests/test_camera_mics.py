@@ -223,7 +223,7 @@ def three_remote(tmp_path_factory):
     import subprocess
 
     folder = tmp_path_factory.mktemp("etä")
-    shapes = {"olli": ("1920x1080", 25), "maija": ("1280x720", 30), "pekka": ("1280x720", 25)}
+    shapes = {"olli": ("1280x720", 25), "maija": ("1280x720", 30), "pekka": ("1920x1080", 25)}
     paths = []
     for own, (name, (size, fps)) in enumerate(shapes.items()):
         voices = []

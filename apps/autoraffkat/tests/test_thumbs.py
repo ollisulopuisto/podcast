@@ -119,6 +119,28 @@ def test_a_lost_tmp_race_is_not_an_error(tmp_path, monkeypatch):
     assert thumbs.thumbnail(str(video), 100.0) == str(target)
 
 
+def test_a_target_held_open_by_another_request_is_not_an_error(tmp_path, monkeypatch):
+    """Windows kieltää siirron maaliin jota toinen pyyntö juuri siirtää tai
+    lukee (PermissionError, CI 2026-12-21): maali kelpaa, eikä oma tmp jää."""
+    video = tmp_path / "c.mp4"
+    video.write_bytes(b"x" * 10)
+    monkeypatch.setattr(thumbs, "cache_dir", lambda: tmp_path)
+    target = thumbs.cache_path(str(video), 50.0)
+
+    def run(args, **kw):
+        Path(args[-1]).write_bytes(b"jpeg")
+        target.write_bytes(b"voittajan kuva")
+        return _Done()
+
+    def denied(self, dst):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(thumbs.subprocess, "run", run)
+    monkeypatch.setattr(Path, "replace", denied)
+    assert thumbs.thumbnail(str(video), 100.0) == str(target)
+    assert not list(tmp_path.glob("*.tmp.jpg"))
+
+
 @needs_ffmpeg
 def test_thumbnail_is_taken_from_the_middle(fixture_dir):
     """Alku on asettelua ja loppu pakkaamista; puoliväli on kuvausta."""

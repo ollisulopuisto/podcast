@@ -1,6 +1,7 @@
 """Trailer-sivun rajapinta: pilkonta, ruutu ja vienti."""
 
 import pathlib
+import subprocess
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -195,3 +196,36 @@ def test_wide_layout_round_trips_and_unknown_layout_is_rejected(client, tmp_path
     for bad in ["unknown", [], {}, 42]:
         assert client.post("/api/trailer/export", json={**body, "layout": bad}).status_code == 400
     assert set(tmp_path.glob("*.fcpxml")) == before
+
+
+@needs_ffmpeg
+def test_a_mixed_trailer_exports_each_piece_with_its_own_area(client, tmp_path):
+    """Koko ruudun pala ja palkillinen pala samassa trailerissa."""
+    path = tmp_path / "mixed.mp4"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc2=s=320x180:d=4:r=25",
+        "-f", "lavfi", "-i", "testsrc2=s=320x134:d=4:r=25,pad=320:180:0:23:black",
+        "-filter_complex", "[0][1]concat=n=2:v=1", "-pix_fmt", "yuv420p", str(path)],
+        check=True)
+    plan = client.post("/api/trailer/plan", json={"path": str(path), "every": 4.0}).json()
+    assert plan["pieces"][0]["area"] is None
+    assert plan["pieces"][1]["area"][1] == pytest.approx(23, abs=2)
+
+    def scales(pieces):
+        out = client.post("/api/trailer/export", json={"path": str(path), "pieces": pieces})
+        assert out.status_code == 200, out.json()
+        root = ET.fromstring(pathlib.Path(out.json()["path"]).read_text(encoding="utf-8"))
+        return [float(c.find("adjust-transform").get("scale").split()[0])
+                for c in root.find(".//project//spine").findall("asset-clip")]
+
+    full, bars = scales(plan["pieces"])
+    assert bars / full == pytest.approx(180 / 134, rel=0.03)
+    # Ilman alaa (vanha sivu) palvelin mittaa sen itse.
+    bare = [{k: v for k, v in p.items() if k != "area"} for p in plan["pieces"]]
+    assert scales(bare) == pytest.approx([full, bars])
+    # Alan on oltava ruudun sisällä.
+    for bad in ([0, 0, 400, 180], [0, 0, 0, 0], [1, 2], "x", [0, 0, 1.5, 9]):
+        broken = [dict(plan["pieces"][0], area=bad), plan["pieces"][1]]
+        assert client.post("/api/trailer/export", json={
+            "path": str(path), "pieces": broken}).status_code == 400, bad

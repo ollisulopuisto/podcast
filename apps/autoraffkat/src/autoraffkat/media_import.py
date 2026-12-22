@@ -18,7 +18,7 @@ from speechmix.rms import envelope_for
 from . import probe
 from .audio import cache_dir
 from .audio.sync import estimate_offset
-from .model import HOP
+from .model import HOP, program_size
 from .timeline import ZERO
 
 MAX_SYNC_SHIFT_S = 300.0
@@ -337,19 +337,17 @@ def write_source_project(
         (source.frame_duration for source in video_sources if source.frame_duration),
         Fraction(1, 25),
     )
+    main_width, main_height = program_size(video_sources)
     # Ei nimeä: Final Cut hylkää tuntemattoman muotonimen («Encountered an
     # unexpected value», 2026-12-18) ja sen myötä muotoon viittaavat kamerat.
     format_attrs = (
         'id="r1" '
         f'frameDuration={quoteattr(format_time(frame_duration))} '
-        f'width="{next((s.width for s in video_sources if s.width), 1920)}" '
-        f'height="{next((s.height for s in video_sources if s.height), 1080)}"'
+        f'width="{main_width}" height="{main_height}"'
     )
     # Jokaiselle kameralle oma muotonsa: webkamerat eroavat koosta ja
     # nopeudesta, ja vienti laskee rajaukset muodon koosta.
-    main_shape = (next((s.width for s in video_sources if s.width), 1920),
-                  next((s.height for s in video_sources if s.height), 1080),
-                  frame_duration)
+    main_shape = (main_width, main_height, frame_duration)
     shape_ids = {main_shape: "r1"}
 
     def shape_of(source: MediaSource) -> tuple[int, int, Fraction]:
