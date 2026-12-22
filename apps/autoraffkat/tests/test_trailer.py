@@ -214,3 +214,48 @@ def test_a_letterboxed_video_is_measured_with_its_picture_area(tmp_path):
     x, y, w, h = area
     assert (x, w) == (0, 320)
     assert y == pytest.approx(23, abs=2) and h == pytest.approx(134, abs=4)
+
+
+def _areas(boxes, step=0.5):
+    """Mittaustaulu, jossa näytteitä puolen sekunnin välein."""
+    return {"times": np.arange(len(boxes)) * step, "boxes": np.array(boxes, dtype=np.int32)}
+
+
+FULL_BOX, BAR_BOX, NONE_BOX = (0, 0, 1920, 1080), (0, 140, 1920, 800), (0, 0, 0, 0)
+
+
+def test_each_piece_gets_its_own_picture_area():
+    """Traileri jossa vain osa kuvista on palkeissa: koko tiedoston yhdiste
+    on koko ruutu, ja palkit jäivät näkyviin palkillisiin paloihin."""
+    table = _areas([FULL_BOX] * 8 + [BAR_BOX] * 8)
+    assert trailer.piece_area(table, 0.0, 4.0, 1920, 1080, None) is None
+    assert trailer.piece_area(table, 4.0, 8.0, 1920, 1080, None) == BAR_BOX
+
+
+def test_a_dark_shot_is_not_taken_for_bars():
+    """Pimeän kuvan tunnistus elää sisällön mukana: silloin tiedoston oma ala."""
+    lopsided = _areas([(300, 200, 900, 500)] * 8)
+    assert trailer.piece_area(lopsided, 0.0, 4.0, 1920, 1080, BAR_BOX) == BAR_BOX
+    # Symmetrinen yhdiste, mutta yksikään ruutu ei ole sen kokoinen.
+    wobbling = _areas([(0, 140, 1920, 300), (0, 640, 1920, 300)] * 4)
+    assert trailer.piece_area(wobbling, 0.0, 4.0, 1920, 1080, None) is None
+    # Mustat ruudut eivät kerro mitään, eikä yksi näyte riitä.
+    assert trailer.piece_area(_areas([NONE_BOX] * 8), 0.0, 4.0, 1920, 1080, BAR_BOX) == BAR_BOX
+    assert trailer.piece_area(_areas([BAR_BOX]), 0.0, 0.4, 1920, 1080, None) is None
+
+
+@needs_ffmpeg
+def test_a_mixed_trailer_is_measured_piece_by_piece(tmp_path):
+    path = tmp_path / "mixed.mp4"
+    subprocess.run([
+        "ffmpeg", "-nostdin", "-v", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc2=s=320x180:d=4:r=25",
+        "-f", "lavfi", "-i", "testsrc2=s=320x134:d=4:r=25,pad=320:180:0:23:black",
+        "-filter_complex", "[0][1]concat=n=2:v=1", "-pix_fmt", "yuv420p", str(path)],
+        check=True)
+    assert trailer.active_area(str(path)) is None
+    first, second = trailer.piece_areas(str(path), [(0.0, 4.0), (4.0, 8.0)])
+    assert first is None
+    x, y, w, h = second
+    assert (x, w) == (0, 320)
+    assert y == pytest.approx(23, abs=2) and h == pytest.approx(134, abs=4)

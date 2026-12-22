@@ -103,6 +103,7 @@ def build_trailer_fcpxml(
     project_name: str,
     *,
     xs_panel: list[float] | None = None,
+    areas: list[tuple[int, int, int, int] | None] | None = None,
     layout: str = "halves",
     enabled_lane: str = "top",
     dialect: str = DIALECT_FCP,
@@ -114,6 +115,9 @@ def build_trailer_fcpxml(
 
     ``xs_panel`` on puolikaspaneelin oma kehys (9:16-ikkuna voi näyttää
     eri kohdan kuin leveä paneeli); ilman sitä paneeli seuraa ``xs``:ää.
+
+    ``areas`` on kuva-ala palaa kohden (``None`` = koko ruutu); ilman listaa
+    jokainen pala käyttää lähteen alaa.
     """
     if dialect not in DIALECTS:
         raise WriteError(t("trailer.err.dialect", value=dialect))
@@ -124,6 +128,8 @@ def build_trailer_fcpxml(
     if not pieces or len(pieces) != len(xs):
         raise WriteError(t("trailer.err.pieces"))
     if xs_panel is not None and len(xs_panel) != len(pieces):
+        raise WriteError(t("trailer.err.pieces"))
+    if areas is not None and len(areas) != len(pieces):
         raise WriteError(t("trailer.err.pieces"))
     if not src.width or not src.height:
         raise WriteError(t("trailer.err.no_size", name=src.name))
@@ -168,6 +174,7 @@ def build_trailer_fcpxml(
     body: list[str] = []
     for index, a, b in cells:
         x = float(xs[index])
+        framed = src if areas is None else replace(src, area=areas[index])
         x_panel = float(xs_panel[index]) if xs_panel is not None else x
         dur = frames_str(b - a, fd)
         start = frames_str(a, fd)
@@ -178,7 +185,7 @@ def build_trailer_fcpxml(
             f'duration="{dur}"', f'format="{src_format}"', 'tcFormat="NDF"',
         ]
         body.append("            <asset-clip " + " ".join(attrs) + ">")
-        body += _lane_lines("full", src, x, "              ")
+        body += _lane_lines("full", framed, x, "              ")
         for lane, kind in ((1, "top"), (2, "bottom")):
             on = enabled_lane == kind
             # Kaista on paneelinkokoinen yhdistelmäklippi: ilman sitä vain
@@ -195,7 +202,7 @@ def build_trailer_fcpxml(
                  f"name={quoteattr(kind.capitalize() + ' ' + label)} "
                  f'start="{start}" duration="{dur}" format="{src_format}" '
                  'tcFormat="NDF" srcEnable="video">',
-                 *_panel_inner_lines(src, x_panel, "            ", layout),
+                 *_panel_inner_lines(framed, x_panel, "            ", layout),
                  "          </asset-clip>"])
             # Liitetyn klipin offset on isännän omalla kellolla, joka alkaa
             # isännän startista (lähteen ajasta), ei nollasta. Nolla kasasi

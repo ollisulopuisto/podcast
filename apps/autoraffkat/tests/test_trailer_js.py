@@ -137,3 +137,11 @@ def test_a_letterboxed_plan_previews_the_picture_not_the_bars(run):
         assert full[3] == pytest.approx(800)
         assert full[2] == pytest.approx(450)
         assert float(sample["full"]["width"].rstrip("%")) == pytest.approx(450 / 1920 * 100)
+
+
+@needs_node
+def test_each_piece_previews_and_exports_its_own_picture_area(run):
+    assert run["pieceFull"] == "100%"
+    assert float(run["pieceBars"].rstrip("%")) == pytest.approx(800 / 1080 * 100)
+    assert run["areaExport"][:2] == [None, [0, 140, 1920, 800]]
+    assert run["mergedArea"] is None

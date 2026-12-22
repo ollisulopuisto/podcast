@@ -55,9 +55,12 @@ function laneZoom(frameH) {
   return frameH === HALF_H ? HALF_ZOOM : 1;
 }
 
-/* Kuva-ala mustien palkkien sisällä (trailer.active_area), tai koko ruutu. */
+/* Palan kuva-ala mustien palkkien sisällä (trailer.piece_area; null = koko
+   ruutu), tai tiedoston ala kun palalla ei ole omaa tietoa. */
 function pictureArea() {
-  return plan.area || [0, 0, plan.width, plan.height];
+  const p = pieces[sel];
+  const area = p && p.area !== undefined ? p.area : plan.area;
+  return area || [0, 0, plan.width, plan.height];
 }
 
 /* Ikkunan leveys lähteen leveydestä kaistan kuvasuhteelle (täyttö, ks.
@@ -173,11 +176,21 @@ function splitAt(i) {
   showFrame();
 }
 
+/* Kahden palan yhteinen kuva-ala: null = koko ruutu, undefined = ei tietoa. */
+function unionArea(a, b) {
+  if (a === undefined || b === undefined) return undefined;
+  if (!a || !b) return null;
+  const x = Math.min(a[0], b[0]);
+  const y = Math.min(a[1], b[1]);
+  return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y];
+}
+
 /* Palan tajuaa kuuluvaksi edelliseen vasta nähtyään seuraavan otoksen —
    siksi yhdistys menee aina edelliseen, ei seuraavaan. */
 function mergePrev(i) {
   if (i < 1 || i >= pieces.length) return;
-  pieces.splice(i - 1, 2, { ...pieces[i - 1], end: pieces[i].end });
+  const area = unionArea(pieces[i - 1].area, pieces[i].area);
+  pieces.splice(i - 1, 2, { ...pieces[i - 1], end: pieces[i].end, area });
   if (sel >= i) sel -= 1;
   renderList();
   showFrame();
@@ -323,7 +336,7 @@ async function exportFcpxml() {
   try {
     const data = await api('/api/trailer/export', {
       path: plan.path,
-      pieces: pieces.map(({ start, end, x, x_panel }) => ({ start, end, x, x_panel })),
+      pieces: pieces.map(({ start, end, x, x_panel, area }) => ({ start, end, x, x_panel, area })),
       lane: $('tr-lane').value,
       layout,
       dialect,

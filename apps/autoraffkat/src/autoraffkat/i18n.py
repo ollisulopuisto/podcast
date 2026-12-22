@@ -175,11 +175,11 @@ CATALOG: dict[str, dict[str, str]] = {
     },
     "roles.no_closeups": {
         "fi": "Yhdelläkään puhujalla ei ole lähikuvaa, joten koko leikkaus "
-        "olisi laajaa. Anna vähintään yhdelle kameralle rooli "
-        "«Lähikuva» ja puhujan nimi.",
+        "olisi laajaa. Rastita Puhujat-välilehdellä vähintään yhdelle "
+        "kameralle vain se puhuja, joka siinä näkyy.",
         "en": "No speaker has a close-up, so the whole edit would be the "
-        "wide shot. Give at least one camera the role “Close-up” and "
-        "a speaker name.",
+        "wide shot. On the People tab, tick just the one speaker "
+        "a camera shows, for at least one camera.",
     },
     "analysis.no_overlap": {
         "fi": "Laajalla kuvalla ja mikeillä ei ole yhteistä aikaa. "
@@ -306,6 +306,10 @@ CATALOG: dict[str, dict[str, str]] = {
     "export.stage_shape": {
         "fi": "Taustakuvaa ei käytetty: tälle kuvasuhteelle ei ole valittu omaa kuvaa. Vaaka- ja pystyviennillä on kummallakin omansa.",
         "en": "The background image was not used: no picture is chosen for this shape. The horizontal and the vertical export each have their own.",
+    },
+    "export.source_missing": {
+        "fi": "Lähdetiedostoja puuttuu ({n}): {names}. Kytke levy tai palauta tiedostot ennen kuin avaat viennin.",
+        "en": "Source files are missing ({n}): {names}. Connect the drive or put the files back before opening the export.",
     },
     "export.stage_missing": {
         "fi": "Taustakuvaa ei löydy: {name}. Galleria vietiin ilman taustaa.",

@@ -63,6 +63,19 @@ def _unique_output(video: str) -> str:
     raise HTTPException(409, t("trailer.too_many_exports"))
 
 
+def _area(value, src) -> tuple[int, int, int, int] | None:
+    """Palan kuva-ala pyynnöstä: ``None`` (koko ruutu) tai ruudun sisällä oleva laatikko."""
+    if value is None:
+        return None
+    if (not isinstance(value, list) or len(value) != 4
+            or any(type(v) is not int for v in value)):
+        raise HTTPException(400, t("trailer.bad_pieces"))
+    x, y, w, h = value
+    if x < 0 or y < 0 or w < 1 or h < 1 or x + w > src.width or y + h > src.height:
+        raise HTTPException(400, t("trailer.bad_pieces"))
+    return x, y, w, h
+
+
 def register(app, state: "AppState", _static_dir, versioned) -> None:
     """Lisää trailer-reitit sovellukseen."""
 
@@ -94,6 +107,7 @@ def register(app, state: "AppState", _static_dir, versioned) -> None:
         every = _number(every, "every", 0.5, 600.0) if every else None
         try:
             src, cuts, xs = trailer.plan(path, threshold, min_len, every)
+            areas = trailer.piece_areas(path, cuts)
         except trailer.TrailerError as exc:
             raise HTTPException(400, str(exc)) from exc
         except (OSError, subprocess.SubprocessError) as exc:
@@ -109,8 +123,8 @@ def register(app, state: "AppState", _static_dir, versioned) -> None:
             "duration": float(src.duration),
             "has_audio": src.has_audio,
             "area": list(src.area) if src.area else None,
-            "pieces": [{"start": a, "end": b, "x": x}
-                       for (a, b), x in zip(cuts, xs, strict=True)],
+            "pieces": [{"start": a, "end": b, "x": x, "area": list(area) if area else None}
+                       for (a, b), x, area in zip(cuts, xs, areas, strict=True)],
         }
 
     @app.get("/api/trailer/frame")
@@ -171,12 +185,16 @@ def register(app, state: "AppState", _static_dir, versioned) -> None:
             src = replace(src, area=trailer.active_area(video))
             if pieces[-1][1] > float(src.duration) + 1e-3:
                 raise HTTPException(400, t("trailer.bad_pieces"))
+            # Sivu lähettää alan jonka esikatselu näytti; ilman sitä mitataan.
+            measured = trailer.piece_areas(video, pieces)
+            areas = [_area(item["area"], src) if "area" in item else own
+                     for item, own in zip(raw, measured, strict=True)]
             target = _unique_output(video)
             # Projektin nimi seuraa tiedoston nimeä, jotta numeroidut viennit
             # erottuvat Final Cutin selaimessa.
             xml = build_trailer_fcpxml(
                 src, pieces, xs, os.path.splitext(os.path.basename(target))[0],
-                xs_panel=xs_panel, enabled_lane=lane, dialect=dialect, layout=layout)
+                xs_panel=xs_panel, areas=areas, enabled_lane=lane, dialect=dialect, layout=layout)
             out_path = write_fcpxml(target, xml)
         except (trailer.TrailerError, WriteError) as exc:
             raise HTTPException(400, str(exc)) from exc

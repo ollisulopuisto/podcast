@@ -15,6 +15,7 @@ johdettua eikä kuulu kuvaushakemistoon.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import uuid
@@ -95,10 +96,14 @@ def frame(path: str, at: float) -> str | None:
         return None
     try:
         tmp.replace(target)
-    except FileNotFoundError:
+    except OSError:
         # Sama kuva valmistui toisessa pyynnössä juuri äsken: maali on
-        # jo olemassa, joten käytetään sitä. Jos maaliakin ei ole,
-        # kyseessä on jokin muu häiriö, ja pikkukuva jää vain pois.
+        # jo olemassa, joten käytetään sitä. Windows kieltää siirron
+        # (PermissionError) kun toinen pyyntö pitää maalia auki. Jos
+        # maaliakin ei ole, kyseessä on jokin muu häiriö, ja pikkukuva jää
+        # vain pois.
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
         if not target.exists():
             return None
     return str(target)

@@ -237,6 +237,18 @@ const lastExport = () => {
       half: { left: elById('tr-box-half').style.left, width: elById('tr-box-half').style.width }});
   }
   out.letterboxed = boxed;
+
+  // Palan oma ala voittaa tiedoston alan (null = koko ruutu); yhdistys
+  // näyttää kummankin alan, ja vienti saa sen mitä esikatselu näytti.
+  ev('pieces[0].area = null; pieces[1].area = [0, 140, 1920, 800]; plan.area = null');
+  ev('sel = 0; renderBoxes()');
+  out.pieceFull = elById('tr-box-full').style.height;
+  ev('sel = 1; renderBoxes()');
+  out.pieceBars = elById('tr-box-full').style.height;
+  await ev('exportFcpxml()');
+  out.areaExport = sent.at(-1).body.pieces.map((p) => p.area);
+  ev('mergePrev(1)');
+  out.mergedArea = ev('pieces[0].area');
   out.remembered = Object.fromEntries(stored);
   console.log(JSON.stringify(out));
 })().catch((err) => { console.error(err && err.stack || err); process.exit(1); });

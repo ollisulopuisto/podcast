@@ -94,3 +94,12 @@ def test_every_message_key_the_code_asks_for_is_in_the_catalogue():
             if found.group(1) not in i18n.CATALOG:
                 missing.setdefault(found.group(1), []).append(path.name)
     assert not missing, missing
+
+
+def test_the_no_closeup_message_names_only_things_the_interface_has():
+    """Rooli «Lähikuva» poistui käyttöliittymästä 2026-12-04."""
+    from autoraffkat.i18n import CATALOG
+
+    text = CATALOG["roles.no_closeups"]
+    assert "rooli" not in text["fi"] and "Puhujat-välilehdellä" in text["fi"]
+    assert "role" not in text["en"] and "People tab" in text["en"]

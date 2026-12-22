@@ -245,7 +245,7 @@ def _blur(img: np.ndarray, r: int = 3) -> np.ndarray:
 
 def saliency_table(path: str) -> dict:
     """``{"times", "x", "y"}``: kohteen paikka ruudusta kahden ruudun sekuntinopeudella."""
-    return measure._cached(path, _Kind("subject", 3, ("times", "x", "y", "stamped", "area")),
+    return measure._cached(path, _Kind("subject", 4, ("times", "x", "y", "stamped", "area", "boxes")),
                            lambda: _measure_subject(path))
 
 
@@ -275,6 +275,68 @@ def picture_area(log: str, width: int, height: int) -> tuple[int, int, int, int]
     if (x1 - x0) >= width * (1 - BAR_MIN) and (y1 - y0) >= height * (1 - BAR_MIN):
         return None
     return x0, y0, x1 - x0, y1 - y0
+
+
+def frame_boxes(log: str, stamps: list[float]) -> np.ndarray:
+    """Kuva-ala ``(x, y, leveys, korkeus)`` ruuduittain ``cropdetect``-lokista.
+
+    Rivit yhdistetään aikaleimalla: suodin ohittaa ensimmäiset ruudut eikä
+    kirjoita niistä mitään, joten järjestysnumero menisi väärin.
+    """
+    found = {}
+    for m in re.finditer(r"\bt:(-?[\d.]+)[^\n]*?crop=(-?\d+):(-?\d+):(-?\d+):(-?\d+)", log):
+        w, h, x, y = (int(v) for v in m.groups()[1:])
+        if w > 0 and h > 0:
+            found[round(float(m.group(1)), 2)] = (x, y, w, h)
+    return np.asarray([found.get(round(s, 2), (0, 0, 0, 0)) for s in stamps],
+                      dtype=np.int32).reshape(-1, 4)
+
+
+def piece_area(table: dict, start: float, end: float, width: int, height: int,
+               whole: tuple[int, int, int, int] | None,
+               ) -> tuple[int, int, int, int] | None:
+    """Palan oma kuva-ala, tai ``whole`` (koko tiedoston ala) kun se ei ole varma.
+
+    Sekatrailerissa osa kuvista täyttää ruudun ja osa on palkeissa, jolloin
+    koko tiedoston yhdiste on koko ruutu ja palkit jäävät näkyviin. Pimeä
+    kuva näyttää tunnistimelle palkeilta, joten palan ala kelpaa vain kun
+    palkit ovat yhdessä suunnassa, yhtä leveät ja samat vähintään puolessa ruuduista.
+    """
+    times = np.asarray(table["times"], dtype=np.float64)
+    boxes = np.asarray(table["boxes"], dtype=np.int64).reshape(-1, 4)
+    # Näyte voi olla puoli väliä sivussa: reunan ruutu voi olla naapuripalasta.
+    slack = 0.5 / SAMPLE_FPS
+    boxes = boxes[(times >= start + slack) & (times <= end - slack)]
+    boxes = boxes[boxes[:, 2] > 0]
+    if len(boxes) < 2:
+        return whole
+    lo, hi = boxes[:, :2], boxes[:, :2] + boxes[:, 2:]
+    x0, y0 = (int(v) for v in lo.min(axis=0))
+    x1, y1 = (int(v) for v in hi.max(axis=0))
+    tol = (width * BAR_MIN, height * BAR_MIN)
+    bars = [(x0, width - x1), (y0, height - y1)]
+    barred = [sum(b) > t_ for b, t_ in zip(bars, tol, strict=True)]
+    if not any(barred):
+        return None
+    if all(barred):
+        return whole
+    axis = barred.index(True)
+    if abs(bars[axis][0] - bars[axis][1]) > tol[axis]:
+        return whole
+    union_lo, union_hi = (x0, y0)[axis], (x1, y1)[axis]
+    same = (np.abs(lo[:, axis] - union_lo) <= tol[axis]) & (np.abs(hi[:, axis] - union_hi) <= tol[axis])
+    if same.mean() < 0.5:
+        return whole
+    return x0, y0, x1 - x0, y1 - y0
+
+
+def piece_areas(path: str, cuts: list[tuple[float, float]],
+                ) -> list[tuple[int, int, int, int] | None]:
+    """Kuva-ala palaa kohden samasta mittauksesta kuin kohteen paikka."""
+    meta = (info(path) or {}).get("video") or {}
+    width, height = int(meta.get("width") or 0), int(meta.get("height") or 0)
+    table, whole = saliency_table(path), active_area(path)
+    return [piece_area(table, a, b, width, height, whole) for a, b in cuts]
 
 
 def active_area(path: str) -> tuple[int, int, int, int] | None:
@@ -307,7 +369,7 @@ def _measure_subject(path: str) -> dict:
     ffmpeg = get_binary_path("ffmpeg")
     cmd = [
         ffmpeg, "-nostdin", "-v", "info", "-i", path,
-        "-vf", f"fps={SAMPLE_FPS},cropdetect=round=2:reset=0,showinfo,"
+        "-vf", f"fps={SAMPLE_FPS},cropdetect=round=2:reset=1,showinfo,"
                f"scale={SAL_W}:{sh},format=gray",
         "-an", *_passthrough(ffmpeg), "-frames:v", str(MAX_SAMPLES),
         "-f", "rawvideo", "-pix_fmt", "gray", "-",
@@ -338,7 +400,9 @@ def _measure_subject(path: str) -> dict:
             # v2: ajat ovat ruutujen omia (v1:n taulussa tätä saraketta ei ole)
             "stamped": np.ones(1, dtype=np.uint8),
             # v3: kuva-ala palkkien sisällä, tyhjä kun kuva täyttää ruudun
-            "area": np.asarray(area or (), dtype=np.int32)}
+            "area": np.asarray(area or (), dtype=np.int32),
+            # v4: kuva-ala ruuduittain, nollia kun ruudusta ei löytynyt kuvaa
+            "boxes": frame_boxes(log, stamps[:count])}
 
 
 def piece_x(table: dict, start: float, end: float) -> float:

@@ -1262,6 +1262,8 @@ def test_export_warns_when_audio_is_still_processing(scratch_xml):
 
 def test_export_is_quiet_when_audio_is_off(scratch_xml):
     """Ilman äänenkäsittelyä ei ole mitään varoitettavaa."""
+    from autoraffkat.i18n import t
+
     state = AppState(xml_path=str(scratch_xml("multicam.fcpxml")))
     state.load()
     for _ in range(200):
@@ -1278,6 +1280,19 @@ def test_export_is_quiet_when_audio_is_off(scratch_xml):
         },
     ).json()
     assert result["ok"] and result["warnings"] == []
+
+    # Lähdetiedosto katoaa (irrotettu levy): vienti onnistuu mutta sanoo sen,
+    # sillä muuten puuttuva kuva näkyy vasta Final Cutissa.
+    gone = next(m for m in state.timeline.media if m.has_video)
+    real = gone.path
+    gone.path = real + ".gone"
+    try:
+        result = client.post("/api/export", json={}).json()
+    finally:
+        gone.path = real
+    assert result["ok"]
+    assert result["warnings"] == [
+        t("export.source_missing", n=1, names=os.path.basename(real) + ".gone")]
 
 
 def test_export_warns_when_the_source_has_no_multicam_clip(scratch_xml):

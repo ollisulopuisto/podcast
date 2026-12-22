@@ -313,7 +313,12 @@ def test_a_slow_zoom_moves_smoothly_without_wobble(tmp_path, monkeypatch, backen
     frames = np.arange(len(xs))
     smooth = np.polyval(np.polyfit(frames, xs, 2), frames)
     assert np.sqrt(np.mean((xs - smooth) ** 2)) < 0.1
-    assert int(np.sum(np.diff(np.sign(np.diff(xs))) != 0)) <= 2
+    # Takaperin kuljettu matka eikä suunnanvaihtojen määrä: VideoToolboxin
+    # kohina kääntää kuormitettuna yksittäisen ruudun askeleen (48 ajoa kuusi
+    # rinnakkain 2026-12-23: enintään 4 vaihtoa ja 0,045 px takaperin, rms
+    # 0,017-0,023), eikä sitä näe. Pikselipyöristys kulkisi kokonaisia pikseleitä.
+    forward = xs * np.sign(xs[-1] - xs[0])
+    assert np.max(np.maximum.accumulate(forward) - forward) < 0.15
 
 
 def test_every_framework_name_the_av_render_uses_is_preloaded():

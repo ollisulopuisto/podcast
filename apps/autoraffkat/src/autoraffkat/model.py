@@ -88,6 +88,28 @@ LOUDNESS_TARGETS: dict[str, float] = {
 }
 
 
+#: Tätä matalampi ensimmäinen kamera ei määrää ohjelman kokoa.
+PROGRAM_MIN_LINES = 1080
+
+
+def program_size(media) -> tuple[int, int]:
+    """Vaakaohjelman koko ``(leveys, korkeus)``: ensimmäisen kameran, ellei se ole pieni.
+
+    Etätallenteessa 720p-webkamera voi olla listan ensimmäinen, ja koko jakso
+    kutistui sen kokoon. Silloin valitaan pienin vähintään 1080-rivinen kamera
+    (4K:ta ei tarvita webkameroille) tai niiden puuttuessa suurin. Pystykuva
+    kelpaa vain kun muuta ei ole.
+    """
+    sizes = [(m.width, m.height) for m in media if m.has_video and m.width and m.height]
+    if not sizes:
+        return 1920, 1080
+    sizes = [s for s in sizes if s[0] >= s[1]] or sizes
+    if sizes[0][1] >= PROGRAM_MIN_LINES:
+        return sizes[0]
+    big = [s for s in sizes if s[1] >= PROGRAM_MIN_LINES]
+    return min(big, key=lambda s: s[0] * s[1]) if big else max(sizes, key=lambda s: s[0] * s[1])
+
+
 # Viedyn projektin oletusnimi. Se näkyy Final Cutin selaimessa, eli on yhtä
 # lailla käyttäjälle näkyvää tekstiä kuin viennin tiedostonimi. Asetuksissa
 # oleva nimi voittaa tämän ja periytyy jaksosta toiseen, joten vaihtuminen

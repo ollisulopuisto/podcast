@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -174,7 +175,9 @@ def pywebview_menu():
         ),
         ("View", [("Enter Full Screen", "toggleFullScreen:")]),
     ):
-        top = FakeItem(title)
+        # pywebview puts the title on the submenu only; AppKit then calls the
+        # item itself "NSMenuItem" (measured 2026-12-23, macOS 15).
+        top = FakeItem("NSMenuItem")
         sub = FakeMenu(title)
         for name, action in entries:
             sub.addItem_(FakeItem(name, action))
@@ -252,7 +255,8 @@ def run_install(main, spec=SPEC, runs=None, **kw):
 
 
 def titles(menu):
-    return [i.title() for i in menu.items]
+    """What the menu bar shows: the submenu's title wins over the item's own."""
+    return [i.submenu().title() if i.submenu() else i.title() for i in menu.itemArray()]
 
 
 def test_normalize_spec_rejects_garbage_and_keeps_good_items():
@@ -382,7 +386,7 @@ def test_an_appkit_error_leaves_the_menu_and_returns_false():
         target_factory=lambda run: object(),
     )
     assert ok is False
-    bar = [i.title() for i in main.items]
+    bar = titles(main)
     assert bar == ["kuulas", "Edit", "View"]
     edit = main.items[1].submenu()
     assert [i.title() for i in edit.items] == ["Cut", "Copy", "Paste", "Select All"]
@@ -536,3 +540,24 @@ def test_a_jammed_main_thread_reports_not_drawn():
     )
     assert ok is False
     assert not any(i.title() == "Tiedosto" for i in main.items)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs AppKit")
+def test_pywebviews_menus_are_recognised_in_real_appkit():
+    """The duplicate Edit and View of 2026.12.18.1: the title is on the submenu."""
+    import AppKit
+
+    main = AppKit.NSMenu.alloc().init()
+    for title in ("app", "Edit", "View"):
+        sub = AppKit.NSMenu.alloc().init()
+        sub.setTitle_(title)
+        if title == "Edit":
+            for action in ("cut:", "copy:", "paste:", "selectAll:"):
+                sub.addItemWithTitle_action_keyEquivalent_(action, action, "")
+        top = AppKit.NSMenuItem.alloc().init()
+        top.setSubmenu_(sub)
+        main.addItem_(top)
+    native_menu._take_pywebview_menus(main)
+    assert [str(i.submenu().title()) for i in main.itemArray()] == ["app"]
+    # Losing these would take Cmd+C and Cmd+V away from the text fields.
+    assert len(native_menu._kept["edit"]) == 4
