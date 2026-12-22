@@ -1966,6 +1966,117 @@ def test_render_draws_the_gallery_with_everyone_in_their_panel(scratch_xml, vert
     assert np.abs(two - (128, 0, 0)).max() < 40, two      # Guest
 
 
+def _open(xml_path):
+    state = AppState(xml_path=str(xml_path))
+    state.load()
+    for _ in range(200):
+        if state.progress.get("ready"):
+            break
+        time.sleep(0.05)
+    return state, TestClient(create_app(state))
+
+
+def _uses(xml_path, name):
+    """Onko tiedosto viennin mediana (nimi on myös asetusten metatiedossa)."""
+    return any((e.get("src") or "").endswith(name) for e in ET.parse(xml_path).iter())
+
+
+def _still(path, size, color="0xC83214", look="null"):
+    import subprocess
+
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                    f"color={color}:s={size},{look}", "-frames:v", "1", str(path)], check=True)
+    return str(path)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("source", ["multicam.fcpxml", "sync.fcpxml"])
+@pytest.mark.parametrize("vertical", [False, True])
+def test_the_gallery_sits_on_the_chosen_background(scratch_xml, tmp_path, vertical, source):
+    """Taustakuva asetuksista vientiin ja videoon: oma kuva vaaka- ja
+    pystyviennille, ihmiset pienempinä paneeleina sen päällä."""
+    import subprocess
+
+    import numpy as np
+
+    from autoraffkat import layout
+
+    state, client = _open(scratch_xml(source))
+    flat = source == "sync.fcpxml"
+    tracks = {k: v.to_json() for k, v in (_tracks() if flat else _multicam_tracks()).items()}
+    tracks["WIDE.mp4" if flat else "WIDE"]["role"] = "unused"
+    payload = {
+        "tracks": tracks,
+        "globals": Globals(min_shot=1.5, lead=0.15, confirm=0.3, min_overlap=0.4,
+                           vertical=vertical).to_json(),
+        "package": {"stage": {
+            "path": _still(tmp_path / "vaaka.png", "1920x1080"),
+            "vertical_path": _still(tmp_path / "pysty.png", "1080x1920", "0x14C832"),
+            "title_room": False}},
+    }
+    result = client.post("/api/settings", json=payload).json()
+    assert result["ok"], result.get("problems")
+    assert client.get("/api/state").json()["package"]["stage"]["title_room"] is False
+    exp = client.post("/api/export", json={**payload, "render": True}).json()
+    assert exp["ok"], exp.get("problems")
+    assert _uses(exp["path"], "pysty.png") is vertical
+    assert _uses(exp["path"], "vaaka.png") is not vertical
+    for _ in range(1200):
+        if not state.render_progress.get("running"):
+            break
+        time.sleep(0.1)
+    assert not state.render_progress.get("error"), state.render_progress
+    w, h = (1080, 1920) if vertical else (1920, 1080)
+    first = result["segments"][0]
+    middle = (first["start"] + first["end"]) / 2 - result["program"]["start"]
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", f"{middle:.3f}", "-i", exp["render"]["path"],
+         "-frames:v", "1", "-vf", "scale=in_color_matrix=bt709,format=rgb24",
+         "-f", "rawvideo", "-"], check=True, capture_output=True).stdout
+    image = np.frombuffer(raw, np.uint8).reshape(h, w, 3).astype(int)
+    brand = (0x14, 0xC8, 0x32) if vertical else (0xC8, 0x32, 0x14)
+    for y, x in ((10, 10), (h - 10, w - 10), (h // 2, w // 2)):
+        assert np.abs(image[y, x] - brand).max() < 14, (y, x, image[y, x])
+    host, guest = layout.stage_panels(2, w, h, False)
+    for panel, color in ((host, (0, 0, 128)), (guest, (128, 0, 0))):
+        x, y = (int(v) for v in panel.centre)
+        assert np.abs(image[y, x] - color).max() < 40, image[y, x]
+
+
+@needs_ffmpeg
+def test_a_background_that_is_not_used_says_so(scratch_xml, tmp_path):
+    """Asetus päällä ja tuloksessa ei mitään on kerrottava viennissä."""
+    from autoraffkat.i18n import t
+
+    _state, client = _open(scratch_xml("sync.fcpxml"))
+    tracks = {k: v.to_json() for k, v in _tracks().items()}
+    good = _still(tmp_path / "tausta.png", "1920x1080")
+    clear = _still(tmp_path / "lasi.png", "640x360", "red@0.3", "format=rgba")
+
+    def warnings(wide, vertical=False, **stage):
+        tracks["WIDE.mp4"]["role"] = "wide" if wide else "unused"
+        body = {"tracks": tracks, "package": {"stage": {
+                    "path": "", "vertical_path": "", "title_room": True, **stage}},
+                "globals": Globals(vertical=vertical).to_json()}
+        done = client.post("/api/export", json=body).json()
+        assert done["ok"], done
+        return done["warnings"], any(
+            _uses(done["path"], n) for n in ("tausta.png", "lasi.png"))
+
+    found, written = warnings(False, path=good)
+    assert written and not any("taustakuva" in w.lower() for w in found)
+    found, written = warnings(True, path=good)
+    assert t("export.stage_unused") in found and not written
+    found, written = warnings(False, vertical=True, path=good)
+    assert t("export.stage_shape") in found and not written
+    found, written = warnings(False, path=str(tmp_path / "poissa.png"))
+    assert t("export.stage_missing", name="poissa.png") in found and not written
+    found, written = warnings(False, path=clear)
+    assert t("export.stage_transparent", name="lasi.png") in found and not written
+    found, written = warnings(False)
+    assert not any("taustakuva" in w.lower() for w in found)
+
+
 @needs_ffmpeg
 def test_render_and_audio_processing_can_be_stopped(scratch_xml, monkeypatch):
     """Kummankin minuuttien työn saa pysäytettyä käyttöliittymästä.

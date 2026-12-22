@@ -1286,6 +1286,12 @@ class AppState:
                 setattr(pk.beds, name, str(beds[name]))
         if "keep_music_level" in beds:
             pk.beds.keep_music_level = bool(beds["keep_music_level"])
+        stage = raw.get("stage") or {}
+        for name in ("path", "vertical_path"):
+            if name in stage:
+                setattr(pk.stage, name, str(stage[name]))
+        if "title_room" in stage:
+            pk.stage.title_room = bool(stage["title_room"])
 
     def _apply_audio(self, raw: dict) -> None:
         """Äänenkäsittelyn asetukset. Ei käynnistä käsittelyä — se on hidas."""
@@ -1731,6 +1737,31 @@ def _package_preview_spans(state, start, end) -> list[tuple[str, float, float]]:
         for clip in audio_clips(pk, start, end, [], durations)
     ]
     return spans
+
+
+def _gallery_stage(settings, segments, warnings):
+    """Gallerian tausta vientiin (``layout.Stage``), tai None ja syy varoituksiin."""
+    from .. import stage as stage_mod
+
+    chosen = settings.package.stage
+    if not (chosen.path or chosen.vertical_path):
+        return None
+    if not any(len(s.gallery) >= 2 for s in segments):
+        warnings.append(t("export.stage_unused"))
+        return None
+    path = chosen.vertical_path if settings.globals.vertical else chosen.path
+    if not path:
+        warnings.append(t("export.stage_shape"))
+        return None
+    found, problem = stage_mod.load(path, chosen.title_room)
+    if found is None:
+        name = os.path.basename(path)
+        warnings.append({
+            "missing": lambda: t("export.stage_missing", name=name),
+            "format": lambda: t("export.stage_format", name=name),
+            "transparent": lambda: t("export.stage_transparent", name=name),
+        }[problem]())
+    return found
 
 
 def _package_work_dir(xml_path: str | None, out_path: str) -> str:
@@ -3125,6 +3156,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                     placements_for_xml = []
                 else:
                     placements_for_xml = placements
+                gallery_stage = _gallery_stage(state.settings, segments, warnings)
                 passthrough = _passthrough_tracks(state, mic_tracks)
                 if passthrough and state.timeline.multicams:
                     names = {t.key: t.name for t in state.timeline.tracks}
@@ -3153,6 +3185,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                         passthrough=passthrough,
                         package=package_plan,
                         inserts=placements_for_xml,
+                        stage=gallery_stage,
                     )
                 else:
                     # Hiljainen pudotus littanaan vientiin ei saa jäädä
@@ -3181,6 +3214,7 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                         package=package_plan,
                         dialect=dialect,
                         gallery_keys=dict(getattr(roles, "closes", {}) or {}),
+                        stage=gallery_stage,
                     )
                 write_fcpxml(out_path, xml)
                 state.remember(out_path)

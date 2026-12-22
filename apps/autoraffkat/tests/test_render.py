@@ -716,3 +716,56 @@ def test_gallery_panels_are_cut_with_the_picture():
     flat = render.flatten([base, card], render.Fraction(1, 25))
     after = next(s for s in flat if s.start == 20)
     assert after.extras and after.extras[0].file_start == pytest.approx(20 / 25)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("tagged", [False, True])
+@pytest.mark.parametrize("backend", ["ffmpeg", "av"])
+def test_a_gallery_is_drawn_on_the_background(tmp_path, backend, tagged):
+    """Taustakuva näkyy marginaaleissa omana värinään ja paneelit sen päällä;
+    seuraava kuva on ilman taustaa. Väri mitataan: PNG:n RGB muuttuu
+    videoksi BT.709:nä, ei ffmpegin oletuksella (BT.601), jolla brändiväri
+    siirtyisi."""
+    draw = _backend(backend)
+    source, still = tmp_path / "a.mp4", tmp_path / "tausta.png"
+    _bar_source(source, x=960, seconds=4)
+    if tagged:       # kamera joka merkitsee värinsä, kuten useimmat
+        bare, source = source, tmp_path / "merkitty.mp4"
+        subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(bare), "-vf",
+                        "setparams=range=tv:colorspace=bt709"
+                        ":color_primaries=bt709:color_trc=bt709",
+                        "-c:v", "libx264", str(source)], check=True)
+    subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "lavfi",
+                    "-i", "color=0xC83214:s=960x540", "-frames:v", "1", str(still)],
+                   check=True)
+    shot = _panel_shot(source, (100, 200, 800, 800))
+    shot.extras = (_panel_shot(source, (1020, 200, 800, 800)),)
+    shot.backdrop = str(still)
+    plain = _panel_shot(source, (0, 0, 1920, 1080))
+    plain.start, plain.end = 50, 75
+    out = tmp_path / "out.mp4"
+    draw([shot, plain], 1920, 1080, render.Fraction(1, 25), 75, str(out))
+
+    def rgb(index):
+        raw = subprocess.run(
+            [FFMPEG, "-v", "error", "-i", str(out), "-vf",
+             f"select=eq(n\\,{index}),scale=in_color_matrix=bt709,format=rgb24",
+             "-frames:v", "1", "-f", "rawvideo", "-"],
+            check=True, capture_output=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(1080, 1920, 3).astype(int)
+
+    for index in (1, 48):
+        image = rgb(index)
+        for y, x in ((60, 960), (1060, 960), (600, 40), (600, 960), (600, 1880)):
+            assert np.abs(image[y, x] - (0xC8, 0x32, 0x14)).max() < 12, (index, y, x, image[y, x])
+        assert image[600, 300].max() < 30 and image[600, 1200].max() < 30
+        assert image[600, 500].min() > 200 and image[600, 1420].min() > 200
+    assert rgb(60)[60, 100].max() < 30
+
+
+def test_the_background_stays_when_a_card_cuts_the_gallery():
+    base = _panel_shot("a.mp4", (0, 0, 960, 1080))
+    base.backdrop = "tausta.png"
+    flat = render.flatten([base, Shot(10, 20, "", lane=3)], render.Fraction(1, 25))
+    assert [s.backdrop for s in flat] == ["tausta.png", "", "tausta.png"]
+    assert render.slice_shot(base, 5, 9, 0.04).backdrop == "tausta.png"

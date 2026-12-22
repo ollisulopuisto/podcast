@@ -950,6 +950,24 @@ by position. The render reads `Shot.extras`, one more composition track each
 in AVFoundation. Import media writes a **flat** project, so the flat writer
 carries the gallery too (`gallery_keys`); remote episodes go through it.
 
+Panel order is `gallery._seats`: of three, the one with the most close-up time
+in the middle, the same for every gallery and pair in the episode. So
+`Segment.gallery[0]` is not the first speaker, and `angle` follows it.
+
+**With a background** (`package.stage` → `stage.load` → `layout.Stage`) the
+gallery is built differently: *all* panels plus the still go into one
+project-sized compound on lane 1 (`_stage_clip`), and the spine keeps an
+ordinary full-frame close-up under it. The spine clip cannot be a panel there:
+its overflow, hidden by the neighbours in a plain gallery, would cover the
+margins. One lane also leaves 2–4 to reactions, cards and inserts. The render
+gets `Shot.backdrop`; AVFoundation cannot put a still on a track, so
+`render_av._with_backdrops` makes a movie of it and draws it as the last layer.
+The still is converted as BT.709 (ffmpeg's default for RGB is BT.601, a
+different hue), and every panel piece carries the camera's own colour tags
+(`render.colour_tags`): a tag that changes mid-file restarts the decoder.
+A picture with transparent areas is refused, because Final Cut would show the
+close-up through it and the render black.
+
 ## Video files only: each close-up's sound is its speaker's mic
 
 `analysis._camera_mics` fills `roles.mics` from the close-ups when no track is

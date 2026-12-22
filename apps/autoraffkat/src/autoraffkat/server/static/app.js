@@ -858,7 +858,7 @@ function renderGlobals() {
       : T('audio.off'),
     toggle: {
       checked: state.globals.vertical,
-      onChange: (on) => { state.globals.vertical = on; renderGlobals(); schedule(0); if (on) watchVideoSoon(); },
+      onChange: (on) => { state.globals.vertical = on; renderGlobals(); renderPackage(); schedule(0); if (on) watchVideoSoon(); },
     },
     body: (body) => { verticalBody(body, video, reacting); },
   }).row);
@@ -1702,6 +1702,7 @@ function renderPackage() {
     };
   }
   const pk = state.package;
+  if (!pk.stage) pk.stage = { path: '', vertical_path: '', title_room: true };
 
   const select = (options, current, onChange) => {
     const el = document.createElement('select');
@@ -1844,6 +1845,33 @@ function renderPackage() {
     bedsBox.append(toggle);
   }
   host.append(bedsBox);
+
+  /* Gallerian tausta: vain nykyisen kuvasuhteen kuva, jotta ei jää epäselväksi
+     kumpaa tämä vienti käyttää. */
+  const stageBox = document.createElement('div');
+  stageBox.append(Object.assign(document.createElement('h3'),
+    { textContent: T('package.stage') }));
+  const vertical = !!(state.globals && state.globals.vertical);
+  const stageKey = vertical ? 'vertical_path' : 'path';
+  const stageLabel = T(vertical ? 'package.stageVertical' : 'package.stageWide');
+  stageBox.append(field(stageLabel,
+    pathField(pk.stage[stageKey], stageLabel, (v) => { pk.stage[stageKey] = v; })));
+  if (pk.stage[stageKey]) {
+    const toggle = document.createElement('label');
+    toggle.className = 'check';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = pk.stage.title_room !== false;
+    box.addEventListener('change', () => { pk.stage.title_room = box.checked; schedule(0); });
+    toggle.append(box, Object.assign(document.createElement('span'),
+      { textContent: T('package.stageTitleRoom') }));
+    stageBox.append(toggle);
+  }
+  const stageNote = document.createElement('p');
+  stageNote.className = 'muted small';
+  stageNote.textContent = T(vertical ? 'package.stageNoteVertical' : 'package.stageNote');
+  stageBox.append(stageNote);
+  host.append(stageBox);
 }
 
 function renderAudio() {

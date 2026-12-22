@@ -299,6 +299,26 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "Ducking is on, but no microphone matched a mask: no ducking "
         "envelope was written into the export.",
     },
+    "export.stage_unused": {
+        "fi": "Taustakuvaa ei käytetty: leikkauksessa ei ole kohtaa jossa ihmiset näkyvät rinnakkain. Niin on silloin kun jaksossa on laaja kuva.",
+        "en": "The background image was not used: the cut has no shot with people side by side. That is the case when the episode has a wide shot.",
+    },
+    "export.stage_shape": {
+        "fi": "Taustakuvaa ei käytetty: tälle kuvasuhteelle ei ole valittu omaa kuvaa. Vaaka- ja pystyviennillä on kummallakin omansa.",
+        "en": "The background image was not used: no picture is chosen for this shape. The horizontal and the vertical export each have their own.",
+    },
+    "export.stage_missing": {
+        "fi": "Taustakuvaa ei löydy: {name}. Galleria vietiin ilman taustaa.",
+        "en": "The background image is missing: {name}. The gallery was exported without it.",
+    },
+    "export.stage_format": {
+        "fi": "Taustakuva {name} ei kelpaa: valitse PNG-, JPEG- tai TIFF-kuva. Galleria vietiin ilman taustaa.",
+        "en": "The background image {name} cannot be used: choose a PNG, JPEG or TIFF picture. The gallery was exported without it.",
+    },
+    "export.stage_transparent": {
+        "fi": "Taustakuvassa {name} on läpinäkyviä kohtia: tallenna se umpinaisena. Galleria vietiin ilman taustaa.",
+        "en": "The background image {name} has transparent areas: save it as a solid picture. The gallery was exported without it.",
+    },
     "export.package_missing": {
         "fi": "Paketin tiedostoa ei löydy: {name}. Korttia tai pohjaa ei kirjoitettu vientiin.",
         "en": "The package file is missing: {name}. The card or bed was not written into the export.",
