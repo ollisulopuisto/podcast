@@ -62,6 +62,9 @@ class Shot:
     # Gallerian muut paneelit (``gallery.py``): jokainen omana kuvanaan omassa
     # paneelissaan samalla ajalla. Luetaan kuten ``partner``.
     extras: "tuple[Shot, ...]" = ()
+    # Gallerian taustakuva (``layout.Stage``): still joka täyttää ruudun
+    # paneelien alla. Tyhjä = musta.
+    backdrop: str = ""
 
 
 def base_factor(shot: Shot, pw: int, ph: int) -> float:
@@ -231,7 +234,8 @@ def flatten(shots: list[Shot], frame_duration: Fraction) -> list[Shot]:
         return Shot(a, b, shot.path, shot.file_start + (a - shot.start) * seconds,
                     shot.width, shot.height, at(a), at(b - 1) if b - a > 1 else at(a),
                     shot.pos_x, shot.pos_y, shot.fill, shot.lane, shot.crop,
-                    partner, shot.panel, tuple(piece(x, a, b) for x in shot.extras))
+                    partner, shot.panel, tuple(piece(x, a, b) for x in shot.extras),
+                    shot.backdrop)
 
     out: list[Shot] = []
     for shot in base:
@@ -305,7 +309,8 @@ def slice_shot(shot: Shot, a: int, b: int, seconds: float) -> Shot:
                 shot.width, shot.height, at(a), at(b - 1) if b - a > 1 else at(a),
                 shot.pos_x, shot.pos_y, shot.fill, shot.lane, shot.crop,
                 shot.partner, shot.panel,
-                tuple(slice_shot(x, a, b, seconds) for x in shot.extras))
+                tuple(slice_shot(x, a, b, seconds) for x in shot.extras),
+                shot.backdrop)
 
 
 def split_for_overlays(shots: list[Shot], overlays: list[Overlay],
@@ -503,6 +508,31 @@ def _stack_graph(shot: Shot, pw: int, ph: int, fps: str) -> tuple[list[str], str
     return inputs, ";".join(graph)
 
 
+def backdrop_filter(pw: int, ph: int) -> str:
+    """Taustakuva ruudun kokoon: täyttö ja keskirajaus (Final Cutin «fill»).
+
+    Väri muunnetaan BT.709:nä kuten HD-video. ffmpegin oletus RGB-kuvalle on
+    BT.601, ja sillä brändiväri siirtyisi eri sävyyn kuin Final Cutissa.
+    """
+    return (f"scale={pw}:{ph}:force_original_aspect_ratio=increase:flags=lanczos"
+            f":out_color_matrix=bt709:out_range=tv,crop={pw}:{ph},"
+            "setsar=1,format=yuv420p")
+
+
+def colour_tags(path: str) -> str:
+    """``setparams`` joka merkitsee kuvan tiedoston ``path`` väritiedoilla.
+
+    Vain merkintä, arvoihin ei kosketa. Tyhjä polku tai merkitsemätön
+    tiedosto on ``unknown``.
+    """
+    from . import probe
+
+    colour = (probe.info(path).get("video") or {}).get("colour") or {}
+    return "setparams=" + ":".join(
+        f"{name}={colour.get(name) or 'unknown'}"
+        for name in ("range", "colorspace", "color_primaries", "color_trc"))
+
+
 def _panel_graph(shot: Shot, pw: int, ph: int, fps: str,
                  frames: int) -> tuple[list[str], str]:
     """Asettelun kuva yhtenä suodinverkkona: ``(syötteet, filter_complex)``.
@@ -516,13 +546,22 @@ def _panel_graph(shot: Shot, pw: int, ph: int, fps: str,
     inputs: list[str] = []
     graph = [f"color=c=black:s={pw}x{ph}:r={fps}[bg0]"]
     last = "bg0"
+    if shot.backdrop:
+        graph = [f"[{len(tiles)}:v]{backdrop_filter(pw, ph)},"
+                 f"{colour_tags('')}[bg0]"]
     for i, tile in enumerate(tiles):
         x, y, w, h = tile.panel
         inputs += ["-ss", f"{tile.file_start:.6f}", "-i", tile.path]
         graph.append(f"[{i}:v]{video_filter(tile, w, h, frames, fps)}[t{i}]")
         graph.append(f"[{last}][t{i}]overlay=x={x}:y={y}[bg{i + 1}]")
         last = f"bg{i + 1}"
-    graph.append(f"[{last}]setsar=1,format=yuv420p[out]")
+    if shot.backdrop:
+        inputs += ["-loop", "1", "-framerate", fps, "-i", shot.backdrop]
+    # Pala kantaa saman väritiedon kuin saman kameran koko ruudun kuva.
+    # Muuten liitetyn tiedoston merkintä vaihtuu kesken ja purku alustuu
+    # uudestaan (75 ruudun testissä ruutu 60 ei löytynyt).
+    tags = colour_tags(tiles[0].path if tiles else "")
+    graph.append(f"[{last}]setsar=1,format=yuv420p,{tags}[out]")
     return inputs, ";".join(graph)
 
 

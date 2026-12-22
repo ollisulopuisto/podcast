@@ -207,3 +207,49 @@ def gallery_panels(count: int, project_w: int = PROJECT_W,
         return [Panel(a, 0, b - a, project_h) for a, b in pairwise(edges)]
     edges = [0, *(_even(project_h * i / count) for i in range(1, count)), project_h]
     return [Panel(0, a, project_w, b - a) for a, b in pairwise(edges)]
+
+
+# Taustakuvan päällä paneelit ovat pienempiä ja irti toisistaan. Osuudet
+# ovat ruudun lyhyemmästä sivusta (5 % reuna, 2,5 % väli), otsikon tila
+# korkeudesta: 17 % on vaakakuvassa 184 px ja pystyssä 326 px, mikä riittää
+# yhdelle tai kahdelle riville ja logolle. Makua, ei mittausta.
+STAGE_MARGIN = 0.05
+STAGE_GAP = 0.025
+STAGE_TITLE = 0.17
+
+
+@dataclass(frozen=True)
+class Stage:
+    """Gallerian tausta: kuva täyttää ruudun, paneelit sen päällä.
+
+    ``title_room`` jättää yläreunaan tilan kuvassa olevalle jakson nimelle;
+    ilman sitä reunat ovat yhtä leveät joka puolella.
+    """
+
+    path: str
+    width: int
+    height: int
+    title_room: bool = True
+
+
+def stage_panels(count: int, project_w: int = PROJECT_W, project_h: int = PROJECT_H,
+                 title_room: bool = True) -> list[Panel]:
+    """``gallery_panels`` taustan päälle: sama järjestys, reunat ja välit."""
+    short = min(project_w, project_h)
+    margin, gap = _even(short * STAGE_MARGIN), _even(short * STAGE_GAP)
+    top = _even(project_h * STAGE_TITLE) if title_room else margin
+    if count == 4:
+        cols, rows = 2, 2
+    else:
+        cols, rows = (count, 1) if project_w >= project_h else (1, count)
+
+    def size(space: int, parts: int) -> int:
+        return (space - gap * (parts - 1)) // parts // 2 * 2
+
+    w = size(project_w - 2 * margin, cols)
+    h = size(project_h - top - margin, rows)
+    # Pyöristyksen jäännös puoliksi molemmille reunoille: keskimmäinen
+    # paneeli on ruudun keskellä, kuten keskimmäisen ihmisen lähikuva.
+    left = (project_w - cols * w - (cols - 1) * gap) // 4 * 2
+    return [Panel(left + x * (w + gap), top + y * (h + gap), w, h)
+            for y in range(rows) for x in range(cols)]

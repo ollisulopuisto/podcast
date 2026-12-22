@@ -130,6 +130,30 @@ def _exchanges(segments: list[Segment], grid) -> list[Segment]:
     return out
 
 
+def _seats(segments: list[Segment], grid) -> list[int]:
+    """Puhujat paneelien järjestyksessä, sama koko jakson.
+
+    Kolmesta keskellä istuu se, jonka lähikuvaa näytetään eniten. Lähikuvat
+    ovat keskitettyjä, joten leikkaus hänen kuvansa ja gallerian välillä ei
+    siirrä katsetta (Murch, *In the Blink of an Eye*, «eye trace»; Smith
+    2012). Ruutuaika eikä puheaika, koska juuri näitä leikkauksia on eniten.
+    Kahdella ja neljällä keskipaikkaa ei ole, ja järjestys pysyy.
+    """
+    order = list(range(len(grid.speakers)))
+    if len(order) != 3:
+        return order
+    whose = {s.key: s.covers[0] for s in grid.shots
+             if len(s.covers) == 1 and not s.context}
+    shown = [0.0] * 3
+    for seg in segments:
+        if seg.angle in whose:
+            shown[whose[seg.angle]] += seg.duration
+    # Tasatilanteessa keskimmäinen jää paikalleen.
+    host = max(order, key=lambda i: (round(shown[i], 3), i == 1))
+    left, right = (i for i in order if i != host)
+    return [left, host, right]
+
+
 def resolve(segments: list[Segment], grid) -> list[Segment]:
     """Virtuaalikuvat oikeiksi kameroiksi ``Segment.gallery``n kanssa."""
     if not any(is_virtual(s.key) for s in grid.shots):
@@ -137,13 +161,14 @@ def resolve(segments: list[Segment], grid) -> list[Segment]:
     shots = {s.key: s for s in grid.shots}
     names = [sp.name for sp in grid.speakers]
     close = {sp.name: sp.close_key or "" for sp in grid.speakers}
+    seats = _seats(segments, grid)
     out = []
     for seg in _exchanges(segments, grid):
         shot = shots.get(seg.angle)
         if shot is None or not is_virtual(seg.angle):
             out.append(seg)
             continue
-        who = tuple(names[i] for i in shot.covers)
+        who = tuple(names[i] for i in seats if i in shot.covers)
         out.append(replace(seg, angle=close[who[0]], label=shot.label,
                            focus="", gallery=who))
     return out

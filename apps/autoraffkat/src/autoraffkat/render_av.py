@@ -114,7 +114,8 @@ def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
     from dataclasses import replace
 
     _load()
-    flat = flatten(shots, frame_duration)
+    flat = _with_backdrops(flatten(shots, frame_duration), pw, ph, frame_duration,
+                           work, stop)
     # Raja kuvan alkuun lähimpänä puoliväliä: kuvaa ei katkaista. Ei mustan
     # aukon viereen: AVFoundation jättää viennin lopusta tyhjän jakson pois
     # hiljaa, ja liitoksesta puuttui 9 ruutua.
@@ -152,6 +153,43 @@ def draw_parts(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,
     if errors:
         raise next((e for e in errors if isinstance(e, Stopped)), errors[0])
     return names
+
+
+def _with_backdrops(flat: list[Shot], pw: int, ph: int, frame_duration: Fraction,
+                    work: str, stop=None) -> list[Shot]:
+    """Taustakuvat paneeleiksi: AVFoundation ei ota stilliä raidalle.
+
+    Kuvasta tehdään kerran ruudun kokoinen elokuva joka on pisimmän
+    gallerian mittainen, ja se on kuvan viimeinen ``extras`` eli alin kerros
+    (``_render_part`` piirtää ensimmäisen päällimmäisenä).
+    """
+    import os
+    from dataclasses import replace
+
+    from .render import _ffmpeg, _fps, _run, backdrop_filter
+
+    longest: dict[str, int] = {}
+    for shot in flat:
+        if shot.backdrop:
+            longest[shot.backdrop] = max(longest.get(shot.backdrop, 0),
+                                         shot.end - shot.start)
+    if not longest:
+        return flat
+    fps = _fps(frame_duration)
+    movies = {}
+    for i, (path, frames) in enumerate(longest.items()):
+        movies[path] = os.path.join(work, f"tausta{i}.mp4")
+        _run([_ffmpeg(), "-nostdin", "-v", "error", "-y", "-loop", "1",
+              "-framerate", fps, "-i", path, "-vf", backdrop_filter(pw, ph),
+              # Yksi ruutu varaa, ettei raita lopu pyöristykseen.
+              "-frames:v", str(frames + 1), "-an", "-c:v", "libx264",
+              "-preset", "veryfast", "-crf", "12", "-tune", "stillimage",
+              "-colorspace", "bt709", "-color_primaries", "bt709",
+              "-color_trc", "bt709", movies[path]], stop)
+    return [replace(s, backdrop="", extras=(*s.extras, Shot(
+                s.start, s.end, movies[s.backdrop], width=pw, height=ph, fill=True,
+                panel=(0, 0, pw, ph))))
+            if s.backdrop else s for s in flat]
 
 
 def render_video(shots: list[Shot], pw: int, ph: int, frame_duration: Fraction,

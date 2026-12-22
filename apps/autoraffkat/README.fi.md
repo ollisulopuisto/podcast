@@ -366,7 +366,15 @@ keston, vaikka «Laajan kesto» olisi pienempi.
 laajan paikalla on kaikki rinnakkain: alussa, lopussa, pitkän puheenvuoron
 katkossa ja päällekkäispuheessa. Kaksi päällekkäin tai nopeasti vuorotellen
 puhuvaa näytetään parina. Vaakakuvassa sarakkeina, pystyviennissä riveinä,
-neljä 2×2; yli neljällä leikkaus pysyy lähikuvissa.
+neljä 2×2; yli neljällä leikkaus pysyy lähikuvissa. Kolmesta eniten kuvassa
+oleva istuu keskellä, joten leikkaus hänen lähikuvaansa ja takaisin ei siirrä
+katsetta.
+
+**Taustakuva**: Paketti → Tausta kun ihmiset ovat rinnakkain ottaa oman kuvasi
+(jakson nimi, logo) ja näyttää ihmiset sen päällä pienempinä paneeleina.
+Vaaka- ja pystyviennillä on kummallakin omansa. Yläreunasta jää 17 % nimelle
+(184 px / 1080, 326 px / 1920), ellei sitä oteta pois. PNG, JPEG tai TIFF,
+ilman läpinäkyviä kohtia.
 
 **Pelkät videotiedostot, ei erillistä ääntä**: jokaisen lähikuvan oma ääni on
 sen puhujan mikki. Puhujan tunnistus, äänenkäsittely ja vienti toimivat

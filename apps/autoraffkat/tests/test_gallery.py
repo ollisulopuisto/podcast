@@ -8,6 +8,7 @@ nopeasti tai puhuvat päällekkäin.
 """
 
 import numpy as np
+from conftest import needs_ffmpeg
 
 from autoraffkat import gallery
 from autoraffkat.decide import Grid, Segment, ShotLanes, SpeakerLanes, decide
@@ -78,7 +79,8 @@ def test_crosstalk_shows_the_two_who_talk():
     grid = gallery.augment(_remote([(0, 40)], [(40, 58)], [(50, 120)]))
     segments = decide(grid, Globals(wide_every=0, overlap_rule="wide")).segments
     at = next(s for s in segments if s.start <= 54 < s.end)
-    assert at.gallery == ("B", "C")
+    # C puhuu eniten eli istuu keskellä (A, C, B): pari pitää saman järjestyksen.
+    assert at.gallery == ("C", "B")
 
 
 def test_a_quick_back_and_forth_is_one_pair_shot():
@@ -113,7 +115,29 @@ def test_resolving_keeps_the_seams_and_labels():
     segs = [Segment(gallery.GALLERY_KEY, "A & B & C", 0, 5), Segment("cam-A", "A", 5, 40)]
     out = gallery.resolve(segs, grid)
     assert [(s.start, s.end) for s in out] == [(0, 5), (5, 40)]
-    assert out[0].gallery == ("A", "B", "C") and out[0].label == "A & B & C"
+    assert out[0].gallery == ("B", "A", "C") and out[0].label == "A & B & C"
+
+
+def test_the_one_with_most_screen_time_sits_in_the_middle():
+    """Leikkaus keskitetystä lähikuvasta galleriaan ei siirrä katsetta, kun
+    sama ihminen on molemmissa keskellä. Paikat ovat samat koko jakson."""
+    grid = gallery.augment(_remote([(0, 20)], [(20, 40)], [(40, 120)]))
+    segments = decide(grid, Globals(wide_every=0)).segments
+    shown = {s.gallery for s in segments if s.gallery}
+    assert shown == {("A", "C", "B")}
+    everyone = next(s for s in segments if s.gallery)
+    assert everyone.angle == "cam-A"   # kulma on yhä ensimmäinen paneeli
+
+
+def test_two_and_four_people_keep_their_order():
+    n = int(SECONDS / HOP)
+    for names in ("AB", "ABCD"):
+        speakers = [_lane(x, [(0, 60)] if x == "B" else [], n) for x in names]
+        grid = gallery.augment(Grid(n, 0.0, speakers=speakers, shots=[
+            ShotLanes(f"cam-{x}", x, (i,)) for i, x in enumerate(names)]))
+        out = gallery.resolve([Segment(gallery.GALLERY_KEY, "", 0, 5),
+                               Segment("cam-B", "B", 5, 60)], grid)
+        assert out[0].gallery == tuple(names)
 
 
 # ------------------------------------------------------------------ paneelit
@@ -137,10 +161,35 @@ def test_panels_split_the_screen_by_orientation():
                                     (0, 540, 960, 540), (960, 540, 960, 540)]
 
 
+def test_panels_on_a_background_leave_margins_and_room_for_the_title():
+    from autoraffkat import layout
+
+    for w, h in ((1920, 1080), (1080, 1920), (3840, 2160)):
+        for count in (2, 3, 4):
+            for title in (True, False):
+                panels = layout.stage_panels(count, w, h, title)
+                assert len(panels) == count
+                for p in panels:
+                    assert p.x > 0 and p.y > 0
+                    assert p.x + p.w < w and p.y + p.h < h
+                    assert not (p.x % 2 or p.y % 2 or p.w % 2 or p.h % 2)
+                for i, a in enumerate(panels):
+                    for b in panels[i + 1:]:
+                        assert (a.x + a.w < b.x or a.y + a.h < b.y
+                                or b.x + b.w < a.x), (count, w, h)
+                # Vasen ja oikea reuna yhtä leveät: keskimmäinen on keskellä.
+                left = min(p.x for p in panels)
+                right = w - max(p.x + p.w for p in panels)
+                assert abs(left - right) <= 2
+                assert (min(p.y for p in panels) >= 0.15 * h) is title
+    three = layout.stage_panels(3, 1920, 1080)
+    assert abs(three[1].centre[0] - 960) <= 1
+
+
 # ------------------------------------------------------------------ vienti
 
 
-def _gallery_export(fixture_dir, settings=None):
+def _gallery_export(fixture_dir, settings=None, stage=None):
     from fractions import Fraction
 
     from test_write import _roles_for, _StubReframer
@@ -158,9 +207,27 @@ def _gallery_export(fixture_dir, settings=None):
         [("host Track1", "Host"), ("guest Track2", "Guest")],
         Fraction(0), Fraction(36), "Galleriatesti",
         source="multicam.fcpxml", roles=_roles_for(tl), settings=settings,
-        reframer=_StubReframer(scale=1.0, pos_x=0.0),
+        reframer=_StubReframer(scale=1.0, pos_x=0.0), stage=stage,
     )
     return tl, xml
+
+
+def _flat_export(fixture_dir, stage, dialect="fcp", shots=None):
+    from fractions import Fraction
+
+    from autoraffkat.finalcut.read import read_fcpxml
+    from autoraffkat.finalcut.write import build_fcpxml
+
+    tl = read_fcpxml(str(fixture_dir / "sync.fcpxml"))
+    both = ("Host", "Guest")
+    return build_fcpxml(
+        {m.key: m for m in tl.media},
+        [Segment("CLOSE_A.mp4", "Host & Guest", 0.0, 6.0, gallery=both),
+         Segment("CLOSE_B.mp4", "Guest", 6.0, 20.0)],
+        [("MIC_A.wav", "Host"), ("MIC_B.wav", "Guest")],
+        tl.frame_duration, Fraction(0), Fraction(20), "Tausta", dialect=dialect,
+        gallery_keys={"Host": "CLOSE_A.mp4", "Guest": "CLOSE_B.mp4"},
+        stage=stage, shots=shots)
 
 
 def _video_source(clip):
@@ -263,3 +330,103 @@ def test_both_gallery_exports_pass_final_cuts_own_dtd(fixture_dir, validate_fcpx
     for settings in (None, _layout_settings("wide_pair")):
         _, xml = _gallery_export(fixture_dir, settings=settings)
         validate_fcpxml(xml, "gallery-multicam.fcpxml")
+        _, xml = _gallery_export(fixture_dir, settings=settings, stage=_stage())
+        validate_fcpxml(xml, "stage-multicam.fcpxml")
+    validate_fcpxml(_flat_export(fixture_dir, _stage()), "stage-flat.fcpxml")
+
+
+def _stage(title=True):
+    from autoraffkat.layout import Stage
+
+    return Stage("/kuvat/jakso 12.png", 1920, 1080, title)
+
+
+def test_a_background_puts_the_whole_gallery_in_one_compound(fixture_dir):
+    """Tausta ja kaikki paneelit yhtenä yhdistelmänä lanella 1. Spinen kuva
+    vuotaisi paneelistaan taustan päälle, joten se jää tavalliseksi kuvaksi
+    taustan alle; lanet 2–4 jäävät reaktioille, korteille ja inserteille."""
+    from xml.etree import ElementTree as ET
+
+    from autoraffkat import layout
+
+    exports = (_gallery_export(fixture_dir, stage=_stage())[1],
+               _flat_export(fixture_dir, _stage()))
+    want = [layout.panel_anchor(p, 1920, 1080) for p in layout.stage_panels(2, 1920, 1080)]
+    for xml in exports:
+        root = ET.fromstring(xml)
+        ids = [e.get("id") for e in root.find("resources")]
+        assert len(ids) == len(set(ids))
+        first, second = list(root.find(".//project/sequence/spine"))[:2]
+        refs = [c for c in first.findall("ref-clip") if c.get("lane") == "1"]
+        assert len(refs) == 1 and refs[0].get("duration") == first.get("duration")
+        assert refs[0].get("offset") == first.get("start")
+        stage = root.find(f".//resources/media[@id='{refs[0].get('ref')}']/sequence")
+        still, = list(stage.find("spine"))
+        assert still.tag == "video" and still.get("duration") == first.get("duration")
+        asset = root.find(f".//resources/asset[@id='{still.get('ref')}']")
+        assert "jakso%2012.png" in ET.tostring(asset, encoding="unicode")
+        assert still.find("adjust-conform").get("type") == "fill"
+        panels = still.findall("ref-clip")
+        assert [p.get("lane") for p in panels] == ["1", "2"]
+        for panel, (x, y) in zip(panels, want, strict=True):
+            px, py = map(float, panel.find("adjust-transform").get("position").split())
+            assert abs(px - x) < 0.01 and abs(py - y) < 0.01
+            assert root.find(f".//resources/media[@id='{panel.get('ref')}']") is not None
+        # Kuva asetettu kerran resursseihin, ja lähikuva on ilman taustaa.
+        assert xml.count("jakso%2012.png") == 1
+        assert second.find("ref-clip") is None
+
+
+def test_the_background_for_resolve_uses_its_own_asset_form(fixture_dir):
+    from xml.etree import ElementTree as ET
+
+    root = ET.fromstring(_flat_export(fixture_dir, _stage(), dialect="resolve"))
+    asset = next(a for a in root.iter("asset") if "jakso" in (a.get("src") or ""))
+    assert asset.find("media-rep") is None
+
+
+def test_the_renderer_gets_the_background_and_every_panel(fixture_dir):
+    from autoraffkat import layout
+
+    shots = []
+    _flat_export(fixture_dir, _stage(), shots=shots)
+    first, second = shots[:2]
+    want = [(p.x, p.y, p.w, p.h) for p in layout.stage_panels(2, 1920, 1080)]
+    assert first.backdrop == "/kuvat/jakso 12.png"
+    assert [first.panel, *(x.panel for x in first.extras)] == want
+    assert second.backdrop == "" and second.panel is None
+
+
+def test_the_background_is_saved_with_the_episode():
+    from autoraffkat.package import PackageSettings
+
+    pk = PackageSettings()
+    pk.stage.path, pk.stage.vertical_path, pk.stage.title_room = "a.png", "b.png", False
+    again = PackageSettings.from_json(pk.to_json())
+    assert again.stage == pk.stage
+    assert PackageSettings.from_json({"intro": {}}).stage.path == ""
+
+
+@needs_ffmpeg
+def test_a_picture_that_cannot_be_a_background_says_why(tmp_path):
+    import subprocess
+
+    from autoraffkat import stage
+
+    def image(name, source, *extra):
+        path = tmp_path / name
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", source,
+                        "-frames:v", "1", *extra, str(path)], check=True)
+        return str(path)
+
+    good = image("tausta.png", "color=red:s=640x360")
+    found, problem = stage.load(good, True)
+    assert problem == "" and (found.width, found.height) == (640, 360)
+    # Alfakanava joka on täysin peittävä kelpaa (Canva ja moni muu vie näin).
+    opaque = image("alfa.png", "color=red:s=640x360", "-pix_fmt", "rgba")
+    assert stage.load(opaque, True)[1] == ""
+    clear = image("reikä.png", "color=red@0.3:s=640x360,format=rgba")
+    assert stage.load(clear, True) == (None, "transparent")
+    movie = image("video.mp4", "color=red:s=640x360", "-pix_fmt", "yuv420p")
+    assert stage.load(movie, True) == (None, "format")
+    assert stage.load(str(tmp_path / "puuttuu.png"), True) == (None, "missing")

@@ -497,12 +497,15 @@ def build_fcpxml(
     package: tuple[list, list] | None = None,
     dialect: str = DIALECT_FCP,
     gallery_keys: dict[str, str] | None = None,
+    stage: "screen_layout.Stage | None" = None,
 ) -> str:
     """Rakentaa FCPXML-merkkijonon.
 
     ``gallery_keys``: puhuja → lähikuvan avain gallerian paneeleille
     (``Segment.gallery``, ``gallery.py``). Ilman sitä galleria on pelkkä
     ensimmäinen paneeli.
+
+    ``stage`` on gallerian taustakuva (``_stage_clip``).
 
     ``dialect`` valitsee kohdeohjelman: ``resolve`` kirjoittaa FCPXML 1.9:n
     (assetin ``src``, ei ``<media-rep>``) DaVinci Resolvea varten.
@@ -726,6 +729,10 @@ def build_fcpxml(
     first_clip_start_frames = 0
     moves = _movement_plan(spans, frame_duration, settings)
     pieces = _pieces(spans)
+    stage_id = ""
+    if stage is not None and any(len(s.gallery) >= 2 for s in used_segments):
+        lines, stage_id = _stage_asset(stage, next_id, dialect)
+        asset_lines += lines
     for index, (seg, a, b) in enumerate(spans):
         item = media_by_key[seg.angle]
         seg_start_tl = program_start + frame_duration * a
@@ -760,10 +767,18 @@ def build_fcpxml(
         # mikkejä: DTD asettaa intrinsic-params-sisällön ennen ankkuroituja
         # klippejä.
         move = moves[index] if moves else _NO_MOVE
-        tiles = (screen_layout.gallery_panels(len(seg.gallery), seq_width, seq_height)
+        tiles = (_gallery_tiles(len(seg.gallery), seq_width, seq_height, stage)
                  if len(seg.gallery) >= 2 and item.width and item.height else None)
+        # Taustan kanssa kaikki paneelit ovat yhdistelmässä ja spinen kuva
+        # on tavallinen lähikuva sen alla.
+        staged = tiles is not None and stage is not None
         seg_end_tl = program_start + frame_duration * b
-        if tiles is not None:
+        if staged:
+            move = _NO_MOVE
+            shot = _span_reframe(
+                reframer, item, seg, seg_start_tl, seg_end_tl,
+                **_framing_request(move, seg, settings, False))
+        elif tiles is not None:
             move = _NO_MOVE
             shot = (reframer.from_item(item, float(seg_start_tl), float(seg_end_tl),
                                        frame=(tiles[0].w, tiles[0].h))
@@ -774,9 +789,12 @@ def build_fcpxml(
                 **_framing_request(move, seg, settings, pieces[index]))
         gallery_lines: list[str] = []
         gallery_extras: list = []
+        skip = 0 if staged else 1
         for lane, (name, tile) in enumerate(
-                zip(seg.gallery[1:], tiles[1:] if tiles else [], strict=False), start=1):
-            key = gallery_keys.get(name, "")
+                zip(seg.gallery[skip:], tiles[skip:] if tiles else [], strict=False),
+                start=1):
+            # Ensimmäinen paneeli on spinen oma kamera.
+            key = seg.angle if name == seg.gallery[0] else gallery_keys.get(name, "")
             other = media_by_key.get(key)
             place = other.placement_at(seg_start_tl) if other is not None else None
             if (place is None or key not in res_ids or not other.width
@@ -788,12 +806,23 @@ def build_fcpxml(
             other_start = to_frames(place.source_at(seg_start_tl), frame_duration)
             lines, more = _flat_gallery_clip(
                 res_ids[key], key in mic_keys, seq_format, other, other_shot, tile,
-                lane, name, src_frames, other_start, b - a, frame_duration, next_id,
+                lane, name, 0 if staged else src_frames, other_start, b - a,
+                frame_duration, next_id,
                 seq_width, seq_height)
             gallery_lines += lines
             asset_lines += more
             gallery_extras.append(_record_panel(other, other_shot, tile, a, b, seg_start_tl))
-        if tiles is not None:
+        if staged:
+            _record_stage(shots, stage, gallery_extras)
+            lines, more = _stage_clip(stage, stage_id, seg.label, gallery_lines,
+                                      src_frames, b - a, frame_duration, next_id,
+                                      seq_width, seq_height)
+            asset_lines += more
+            transform = [*_transform_lines(
+                shot, _NO_MOVE, b - a, frame_duration, "              ",
+                conform=settings is not None and settings.globals.vertical,
+                origin=src_frames), *lines]
+        elif tiles is not None:
             _record(shots, a, b, item, src_start - item.asset_start, shot, _NO_MOVE,
                     settings, panel=tiles[0], extras=gallery_extras)
             transform = [*_panel_lines(
@@ -1297,6 +1326,71 @@ def _flat_gallery_clip(res_id: str, has_audio: bool, seq_format: str, item, shot
         f'                <keyword start="0s" duration="{span}" value={quoteattr(name)}/>',
         "              </ref-clip>",
     ], resources
+
+
+def _gallery_tiles(count: int, project_w: int, project_h: int, stage):
+    """Gallerian paneelit: koko ruudulla, tai taustan päällä reunoineen."""
+    if stage is None:
+        return screen_layout.gallery_panels(count, project_w, project_h)
+    return screen_layout.stage_panels(count, project_w, project_h, stage.title_room)
+
+
+def _stage_asset(stage, next_id, dialect: str = DIALECT_FCP) -> tuple[list[str], str]:
+    """Taustakuvan ``<format>`` ja ``<asset>``: ``(rivit, assetin id)``.
+
+    Stillillä ei ole kestoa (``0s``) eikä ruutunopeutta; formaatin nimi on se
+    jonka Final Cut itse kirjoittaa kuvalle.
+    """
+    fmt_id, res_id = next_id(), next_id()
+    item = MediaItem(
+        key="stage", name=os.path.basename(stage.path), path=stage.path, src="",
+        asset_duration=ZERO, has_video=True, width=stage.width,
+        height=stage.height, video_sources=1)
+    return [
+        f'    <format id="{fmt_id}" name="FFVideoFormatRateUndefined" '
+        f'width="{stage.width}" height="{stage.height}"/>',
+        *_asset_lines(item, res_id, fmt_id, stage.path, dialect=dialect),
+    ], res_id
+
+
+def _stage_clip(stage, asset_id: str, label: str, panels: list[str], host_start: int,
+                dur: int, frame_duration: Fraction, next_id,
+                project_w: int, project_h: int) -> tuple[list[str], list[str]]:
+    """Galleria taustakuvan päällä yhtenä klippinä lanella 1.
+
+    Projektin kokoinen yhdistelmä: spinellä taustakuva, paneelit sen päällä
+    laneilla 1–4. Ohjelman spinen kuva ei kelpaa paneeliksi, koska sen yli
+    menevä osa peittäisi taustan (ilman taustaa naapuripaneelit peittävät
+    sen). Yhtenä klippinä se ei myöskään vie laneja 2–4 reaktioilta,
+    korteilta ja inserteiltä, ja sen voi Final Cutissa siirtää tai poistaa
+    kerralla: alla on tavallinen lähikuva.
+    """
+    span = frames_str(dur, frame_duration)
+    formats = _Formats()
+    media_id = next_id()
+    fmt_id = formats.get(project_w, project_h, frame_duration, next_id)
+    name = f"{label} tausta"
+    resources = [*formats.lines, *_panel_compound(media_id, name, fmt_id, span, [
+        f'          <video ref="{asset_id}" '
+        f'name={quoteattr(os.path.basename(stage.path))} '
+        f'offset="0s" start="0s" duration="{span}">',
+        '            <adjust-conform type="fill"/>',
+        *panels,
+        "          </video>"])]
+    return [
+        f'              <ref-clip lane="1" ref={quoteattr(media_id)} '
+        f'name={quoteattr(name)} offset="{frames_str(host_start, frame_duration)}" '
+        f'duration="{span}">',
+        f'                <keyword start="0s" duration="{span}" value={quoteattr(label)}/>',
+        "              </ref-clip>",
+    ], resources
+
+
+def _record_stage(shots, stage, panels: list) -> None:
+    """Taustallinen galleria renderöintiin: ensimmäinen paneeli kantaa muut."""
+    if shots is None or not panels:
+        return
+    shots.append(replace(panels[0], extras=tuple(panels[1:]), backdrop=stage.path))
 
 
 def _record_panel(item, shot, panel, a: int, b: int, at):
@@ -2372,8 +2466,12 @@ def _wide_clip(mc, wide_angle: str, item, panels, source: int, dur: int,
 
 def _gallery_clip(mc, angle: str, item, shot, panel, lane: int, name: str,
                   source: int, dur: int, frame_duration: Fraction, next_id,
-                  project_w: int, project_h: int) -> tuple[list[str], list[str]]:
-    """Yksi gallerian paneeli lanelle: ``(rivit, resurssit)``."""
+                  project_w: int, project_h: int,
+                  host_start: int | None = None) -> tuple[list[str], list[str]]:
+    """Yksi gallerian paneeli lanelle: ``(rivit, resurssit)``.
+
+    ``host_start`` on isännän ``start`` kun isäntä ei ole monikameraklippi
+    (taustakuva, ``_stage_clip``)."""
     inner = _panel_inner_of(item, shot, panel)
     if inner is None:
         return [], []
@@ -2391,10 +2489,11 @@ def _gallery_clip(mc, angle: str, item, shot, panel, lane: int, name: str,
          *_panel_lines(inner, "              "),
          "            </mc-source>",
          "          </mc-clip>"])]
+    at = start if host_start is None else frames_str(host_start, frame_duration)
     ax, ay = screen_layout.panel_anchor(panel, project_w, project_h)
     return [
         f'              <ref-clip lane="{lane}" ref={quoteattr(media_id)} '
-        f'name={quoteattr(label)} offset="{start}" duration="{span}">',
+        f'name={quoteattr(label)} offset="{at}" duration="{span}">',
         '                <adjust-conform type="none"/>',
         f'                <adjust-transform position="{_number(ax)} {_number(ay)}"/>',
         f'                <keyword start="0s" duration="{span}" value={quoteattr(name)}/>',
@@ -2705,6 +2804,7 @@ def build_multicam_fcpxml(
     passthrough: list[str] | None = None,
     package: tuple[list, list] | None = None,
     inserts: list | None = None,
+    stage: "screen_layout.Stage | None" = None,
 ) -> str:
     """Rakentaa monikameraleikkauksen: yksi ``<mc-clip>`` per kuva.
 
@@ -2715,6 +2815,8 @@ def build_multicam_fcpxml(
 
     ``inserts``: ``overlays.Placement``-lista (ruutuina) lanelle 4, vain kuva.
     Tyhjä tai puuttuva ei muuta tulosta tavuakaan.
+
+    ``stage`` on gallerian taustakuva (``_stage_clip``).
 
     ``passthrough``: raitojen avaimet joiden ääni soi lähteen tavoin vaikka
     niille ei ole mikkirooleja (``roles``-vapaa miksaus). Ilman tätä
@@ -2836,6 +2938,10 @@ def build_multicam_fcpxml(
     inserts = [i for i in (inserts or []) if 0 <= i.start < program_frames]
     insert_lines, insert_ids = _insert_resources(inserts, next_id, frame_duration)
     extra_resources += insert_lines
+    stage_id = ""
+    if stage is not None and any(len(s.gallery) >= 2 for s, _a, _b in spans):
+        lines, stage_id = _stage_asset(stage, next_id)
+        extra_resources += lines
     attached_room = False
     attached_package = False
     attached_reactions = False
@@ -2903,9 +3009,12 @@ def build_multicam_fcpxml(
         # kehys on alapaneelin, ja liike jää pois.
         span_panels = panels_at(a) if index in wide_of else None
         # Galleria: ihmiset rinnakkain, ensimmäinen spinellä omassa paneelissaan.
-        tiles = (screen_layout.gallery_panels(len(seg.gallery), seq_width, seq_height)
+        tiles = (_gallery_tiles(len(seg.gallery), seq_width, seq_height, stage)
                  if len(seg.gallery) >= 2 and part is not None and part.width
                  and part.height else None)
+        # Taustan kanssa kaikki paneelit ovat yhdistelmässä (``_stage_clip``)
+        # ja spinen kuva on tavallinen lähikuva sen alla.
+        staged = tiles is not None and stage is not None
         if tiles is not None:
             span_panels = None
         # Pinon alla oleva kuva on pinon puolikas: oma paneeli, ei liikettä.
@@ -2917,6 +3026,7 @@ def build_multicam_fcpxml(
         if reframer is not None and part is not None:
             frame_kw = ({"frame": (span_panels.close.w, span_panels.close.h)}
                         if span_panels is not None else
+                        {} if staged else
                         {"frame": (tiles[0].w, tiles[0].h)} if tiles is not None else
                         {"frame": (stack.w, stack.h)} if stack is not None else {})
             shot = reframer.from_item(
@@ -2965,9 +3075,11 @@ def build_multicam_fcpxml(
         if tiles is not None:
             closes = getattr(roles, "closes", {}) if roles is not None else {}
             end_at = float(program_start + frame_duration * b)
+            skip = 0 if staged else 1
             for lane, (name, tile) in enumerate(
-                    zip(seg.gallery[1:], tiles[1:], strict=False), start=1):
-                key = closes.get(name, "")
+                    zip(seg.gallery[skip:], tiles[skip:], strict=False), start=1):
+                # Ensimmäinen paneeli on spinen oma kamera.
+                key = seg.angle if name == seg.gallery[0] else closes.get(name, "")
                 angle = next((x for x in angles_of.get(key, []) if x in own), "")
                 item = next((i for i in timeline.track_media(key)
                              if i.placement_at(at)), None) if key else None
@@ -2978,25 +3090,34 @@ def build_multicam_fcpxml(
                              if reframer is not None else None)
                 lines, more = _gallery_clip(
                     mc, angle, item, tile_shot, tile, lane, name, start_frames,
-                    b - a, frame_duration, next_id, seq_width, seq_height)
+                    b - a, frame_duration, next_id, seq_width, seq_height,
+                    host_start=0 if staged else None)
                 gallery_lines += lines
                 extra_resources += more
                 gallery_extras.append(_record_panel(item, tile_shot, tile, a, b, at))
+        if staged:
+            gallery_lines, more = _stage_clip(
+                stage, stage_id, seg.label, gallery_lines, start_frames, b - a,
+                frame_duration, next_id, seq_width, seq_height)
+            extra_resources += more
         # Pinon alla oleva kuva saa pinon toisen puoliskon. Spinen palat on
         # katkaistu pinon rajoista, joten palanen on kokonaan pinon sisällä
         # tai kokonaan sen ulkopuolella.
         paneled = span_panels is not None
         stack_fcp = _panel_of(part, shot, stack) if stack is not None else None
-        _record(shots, a, b, part, part.file_time_at(at) if part else 0, shot,
-                _move_after(shot, span_move), settings,
-                square=0 if stack_fcp else square,
-                panel=(span_panels.close if paneled
-                       else tiles[0] if tiles is not None
-                       else stack if stack_fcp else None),
-                partner=(_wide_shot(timeline, roles, span_panels, a, b, at)
-                         if paneled else None),
-                extras=[x for x in gallery_extras if x is not None])
-        if tiles is not None:
+        if staged:
+            _record_stage(shots, stage, gallery_extras)
+        else:
+            _record(shots, a, b, part, part.file_time_at(at) if part else 0, shot,
+                    _move_after(shot, span_move), settings,
+                    square=0 if stack_fcp else square,
+                    panel=(span_panels.close if paneled
+                           else tiles[0] if tiles is not None
+                           else stack if stack_fcp else None),
+                    partner=(_wide_shot(timeline, roles, span_panels, a, b, at)
+                             if paneled else None),
+                    extras=[x for x in gallery_extras if x is not None])
+        if tiles is not None and not staged:
             base_transform = _panel_lines(
                 _panel_of(part, shot, tiles[0], seq_width, seq_height),
                 "                ")

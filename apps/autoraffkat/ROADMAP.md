@@ -555,14 +555,16 @@ control audit:
 - **Open, flaky test:** `test_a_slow_zoom_moves_smoothly_without_wobble[ulos-av]` failed once
   (4 direction changes, limit 2) in three full parallel runs on 2026-12-21, and passed six
   times alone. AVFoundation path; cause not known.
-- **Next, background image for remote episodes:** gallery panels smaller, with margins,
-  on a branded still (episode name, logo); the same as a synthetic establishing shot for
-  the opening and closing. Vertical export gets the title on top.
-- **Next, host in the middle (3-person gallery):** the person who talks most sits in the
-  centre panel, so cuts between their (centred) close-up and the gallery do not move the
-  eye (eye trace: Murch, *In the Blink of an Eye*; Smith 2012, "The Attentional Theory
-  of Cinematic Continuity"). Seats stay fixed for the episode. Close-ups stay centred;
-  no animated moves (decided 2026-12-21). Later: a 1 + 3 layout for four people.
+- **Done (2026.12.22.1), background image for remote episodes:** gallery panels on the owner's own
+  still, per orientation, with room for a title. Checked with synthetic videos through
+  both renderers and the app. **Not checked:** import into Final Cut or Resolve (the
+  still inside a compound; the DTD test skips where Final Cut is not installed), a real
+  episode, and inserts over a gallery (the render has never drawn those over panels).
+- **Done (2026.12.22.1), host in the middle (3-person gallery):** the person with the most close-up
+  time sits in the centre panel (eye trace: Murch, *In the Blink of an Eye*; Smith 2012,
+  "The Attentional Theory of Cinematic Continuity"). Close-ups stay centred; no animated
+  moves (decided 2026-12-21). There is no manual seat choice. Later: a 1 + 3 layout for
+  four people.
 
 ## Inserts: stills and video on screen (slideshow / B-roll)
 

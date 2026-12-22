@@ -7,6 +7,20 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.22.1] - 2026-12-22
+
+### Added
+- **Background picture for remote episodes.** Choose your own picture (episode name, logo) under Package → Background when people are side by side. Wherever the cut shows people side by side, including the opening and closing, they now sit on it as smaller panels with margins. The top is kept free for the title in the picture; that can be switched off. The 16:9 and the vertical export each have their own picture. In Final Cut the whole thing is one compound clip above an ordinary close-up, so it can be moved or deleted in one go. PNG, JPEG or TIFF. If the picture is not used, the export says why.
+- **Taustakuva etäjaksoille.** Valitse oma kuva (jakson nimi, logo) kohdasta Paketti → Tausta kun ihmiset ovat rinnakkain. Aina kun leikkaus näyttää ihmiset rinnakkain, myös alussa ja lopussa, he ovat nyt sen päällä pienempinä paneeleina, joilla on reunat. Yläreuna jää vapaaksi kuvassa olevalle nimelle; sen voi ottaa pois. Vaaka- ja pystyviennillä on kummallakin oma kuvansa. Final Cutissa kokonaisuus on yksi yhdistelmäklippi tavallisen lähikuvan päällä, joten sen voi siirtää tai poistaa kerralla. PNG, JPEG tai TIFF. Jos kuvaa ei käytetä, vienti kertoo syyn.
+
+### Changed
+- **Three people side by side: the one on screen the most sits in the middle.** Cutting between their close-up and the three-shot no longer moves the viewer's eye. The seats stay the same through the episode, also when only two are shown.
+- **Kolme rinnakkain: eniten kuvassa oleva istuu keskellä.** Leikkaus hänen lähikuvastaan kolmen kuvaan ei enää siirrä katsojan katsetta. Paikat pysyvät samoina koko jakson, myös kun näkyvissä on vain kaksi.
+
+### Fixed
+- **Rendered video on Windows: side-by-side shots carry the same colour tags as the close-ups.** The tags changed in the middle of the file, which can make a player or editor restart decoding there.
+- **Renderöity video Windowsissa: rinnakkain-kuvilla on samat väritiedot kuin lähikuvilla.** Merkintä vaihtui kesken tiedoston, mikä voi saada soittimen tai editorin aloittamaan purun siinä uudestaan.
+
 ## [2026.12.21.2] - 2026-12-21
 
 ### Added

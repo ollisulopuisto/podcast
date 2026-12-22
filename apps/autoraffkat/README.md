@@ -367,7 +367,14 @@ wide's place is taken by everyone side by side: the opening and closing shots,
 long-turn breaks and crosstalk. Two people talking over each other or going
 back and forth quickly are shown as a pair. Columns in 16:9, rows in a
 vertical export, 2×2 for four people; with more than four the cut stays on
-close-ups.
+close-ups. Of three people, the one on screen the most sits in the middle, so
+cuts to and from their close-up do not move the eye.
+
+**Background picture**: Package → Background when people are side by side takes
+your own picture (episode name, logo) and shows the people on it as smaller
+panels. The 16:9 export and the vertical one each have their own. The top 17 %
+is left for the title (184 px of 1080, 326 px of 1920) unless switched off.
+PNG, JPEG or TIFF, with no transparent areas.
 
 **Video files only, no separate audio**: each close-up's own sound is its
 speaker's mic. Who is talking, the sound processing and the export then work

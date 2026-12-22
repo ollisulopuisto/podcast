@@ -94,7 +94,7 @@ vm.runInContext(`
 (async () => {
   let nodes = all();
   const fields = nodes.filter((n) => n.className === 'path-field');
-  assert.equal(fields.length, 3, 'intro-tiedosto ja kaksi pohjaa pitää olla valintakenttiä');
+  assert.equal(fields.length, 4, 'intro-tiedosto, kaksi pohjaa ja tausta pitää olla valintakenttiä');
   fields.forEach((f) => assert.equal(f.children[0].readOnly, true,
     'polkukenttä ei saa ottaa kirjoitettua tekstiä'));
   const texts = nodes.filter((n) => n.tagName === 'P').map((n) => n.textContent);
@@ -142,5 +142,20 @@ vm.runInContext(`
   vm.runInContext('noteGeneratedAvailability({ progress: {} });', context);
   assert.equal(vm.runInContext('state.generated_available', context), true,
     'tilavastaus ilman kenttää ei saa nollata saatavuutta');
+  /* Gallerian tausta: vaaka- ja pystyviennille oma kuva, ja vanha tila ilman
+     kenttää saa oletuksen eikä kaadu. */
+  const stageField = () => all().filter((n) => n.className === 'path-field').pop();
+  pickReply = { path: '/kuvat/vaaka.png' };
+  await stageField().children.find((c) => c.textContent === 'Valitse…').handlers.click();
+  assert.equal(vm.runInContext('state.package.stage.path', context), '/kuvat/vaaka.png');
+  vm.runInContext('state.globals = { vertical: true }; state.tracks = []; renderPackage();', context);
+  assert.equal(stageField().children[0].value, '', 'pystyviennin kuva on oma kenttänsä');
+  pickReply = { path: '/kuvat/pysty.png' };
+  await stageField().children.find((c) => c.textContent === 'Valitse…').handlers.click();
+  assert.equal(vm.runInContext('JSON.stringify(state.package.stage)', context),
+    JSON.stringify({ path: '/kuvat/vaaka.png', vertical_path: '/kuvat/pysty.png', title_room: true }));
+  const room = all().filter((n) => n.type === 'checkbox').pop();
+  room.checked = false; room.handlers.change();
+  assert.equal(vm.runInContext('state.package.stage.title_room', context), false);
   console.log('package panel: native file pickers and generated-text notice');
 })().catch((err) => { console.error(err); process.exit(1); });

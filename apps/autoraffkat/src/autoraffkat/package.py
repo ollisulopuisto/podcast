@@ -110,6 +110,24 @@ class CreditsSettings:
 
 
 @dataclass
+class StageSettings:
+    """Gallerian taustakuva, oma vaaka- ja pystyviennille: 16:9-kuvan
+    rajaus pystyyn leikkaisi siitä jakson nimen."""
+
+    path: str = ""
+    vertical_path: str = ""
+    title_room: bool = True  # yläreuna vapaana kuvassa olevalle nimelle
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+    @staticmethod
+    def from_json(data: dict | None) -> "StageSettings":
+        return StageSettings(**{k: v for k, v in (data or {}).items()
+                                if k in StageSettings.__dataclass_fields__})
+
+
+@dataclass
 class PackageSettings:
     """Koko paketin asetukset; tallentuu projektin JSON:iin sellaisenaan."""
 
@@ -117,6 +135,7 @@ class PackageSettings:
     outro: TitleCard = field(default_factory=TitleCard)
     credits: CreditsSettings = field(default_factory=CreditsSettings)
     beds: BedSettings = field(default_factory=BedSettings)
+    stage: StageSettings = field(default_factory=StageSettings)
 
     def to_json(self) -> dict:
         return {
@@ -124,6 +143,7 @@ class PackageSettings:
             "outro": self.outro.to_json(),
             "credits": self.credits.to_json(),
             "beds": self.beds.to_json(),
+            "stage": self.stage.to_json(),
         }
 
     @staticmethod
@@ -135,6 +155,7 @@ class PackageSettings:
             outro=TitleCard.from_json(data.get("outro")),
             credits=CreditsSettings.from_json(data.get("credits")),
             beds=BedSettings.from_json(data.get("beds")),
+            stage=StageSettings.from_json(data.get("stage")),
         )
 
 

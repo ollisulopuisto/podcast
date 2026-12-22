@@ -113,6 +113,13 @@ def info(path: str) -> dict:
             "fps": _fps(video.get("avg_frame_rate") or video.get("r_frame_rate")),
             "bitrate": _number(video.get("bit_rate")),
         }
+        # Väritiedot ffmpegin ``setparams``in nimillä, vain merkityt.
+        colour = {name: video[field] for name, field in (
+            ("range", "color_range"), ("colorspace", "color_space"),
+            ("color_primaries", "color_primaries"), ("color_trc", "color_transfer"))
+            if video.get(field) not in (None, "", "unknown", "reserved")}
+        if colour:
+            out["video"]["colour"] = colour
     if audio:
         # Bittisyvyys on PCM:llä ``bits_per_raw_sample``, pakatulla ei mitään.
         depth = audio.get("bits_per_raw_sample") or audio.get("bits_per_sample")
