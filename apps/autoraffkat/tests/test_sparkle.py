@@ -124,6 +124,8 @@ def test_the_spec_takes_the_public_key_derived_from_the_secret():
     (kuulasin malli), joten allekirjoittava ja tarkistava avain eivät erkaannu."""
     spec = (ROOT / "autoraffkat.spec").read_text(encoding="utf-8")
     assert '"SUFeedURL": FEED_URL' in spec
+    # Ilman kieliluetteloa Sparklen ikkuna on aina englanniksi (Selkeä, Updates).
+    assert '"CFBundleLocalizations": ["fi", "en"]' in spec
     assert 'os.environ.get("SPARKLE_PUBLIC_KEY"' in spec
     assert "sparkle_public_ed_key.txt" not in spec
     assert updates.FEED_URL == (

@@ -442,12 +442,19 @@ control audit:
   holds the shared checks (tokens only, scales, contrast in both themes).
   Checked in headless Chrome in both themes; **not** checked in the packaged
   app (does the WKWebView follow the system appearance and `AccentColor`?).
-- **Open, Selkeä:** the contrast test does not yet run over the eight Mac accent
-  colours; the shared checks for hard-coded text, commands and menus are not
-  added; the aliases stay until their rules use the semantic names; spacing,
-  control heights and the compact density tokens are not adopted; speaker and
-  camera colours borrow Selkeä's track and bus palettes (the owner may want their
-  own).
+- **Done (2026.12.23.2), Selkeä sync, both ways:** `selkea.css` is Selkeä's current `tokens.css`;
+  the accent keeps the tokens' lightness (`static/accent.js`, colour from `system_accent.py`) and
+  passes contrast with all eight Mac accents; menu order, Title Case, the Help search field,
+  `--selftest-menus` in the release build, `CFBundleLocalizations`; more shared checks. Selkeä got
+  the rule for marks on a picture, the `font:` shorthand check and autoraffkat's content colours.
+  Checked in headless Chrome with yellow, blue and teal. **Not checked:** the packaged app (accent
+  change while running, the language of Sparkle's window).
+- **Open, Selkeä:** Title Case on English buttons; Selkeä's icons instead of text symbols (✕ ▶ ✎ ⓘ);
+  the shared checks for hard-coded text and commands; the aliases stay until their rules use the
+  semantic names; spacing, control heights and compact density are not adopted; Increase contrast is
+  not followed; Sparkle follows the system's language, not the one chosen in the app. New in
+  Selkeä 2026-12-22 and not looked at yet: Depth (the header content scrolls under is 60 % and
+  blurred) and How to choose a key.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

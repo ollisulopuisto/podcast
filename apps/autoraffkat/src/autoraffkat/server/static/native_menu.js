@@ -45,11 +45,11 @@ const NATIVE_MENUS = [
     { cmd: 'mark-out', label: 'range.markOut' },
     { cmd: 'range-clear', label: 'range.clear' },
   ] },
-  { id: 'audio', label: 'menu.audio', items: [
-    { cmd: 'mix', label: 'audio.run', keys: 'mix' },
-  ] },
   { id: 'view', label: 'menu.view', items: [
     { languages: 'menu.language' },
+  ] },
+  { id: 'audio', label: 'menu.audio', items: [
+    { cmd: 'mix', label: 'audio.run', keys: 'mix' },
   ] },
   { id: 'window', label: 'menu.window', items: [
     { cmd: 'window.minimize', label: 'menu.minimize', os: true },
@@ -96,10 +96,28 @@ const TRAILER_MENUS = [
    takaa. */
 const NATIVE_WHILE_SHEET = new Set(['shortcuts']);
 
+/* Sanat jotka jäävät pienelle englanninkielisessä valikossa (Selkeä, Mac): artikkelit,
+   konjunktiot ja enintään nelikirjaimiset prepositiot. */
+const TITLE_MINOR = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'as', 'at',
+  'by', 'in', 'of', 'on', 'to', 'vs', 'from', 'into', 'onto', 'with', 'via', 'per']);
+
+/* Nimi Macin englanninkielisenä valikkokohtana: «Select all» → «Select All». Ensimmäinen
+   ja viimeinen sana alkavat aina isolla, ja sana jossa on jo iso kirjain jää ennalleen. */
+function titleCase(text) {
+  const words = String(text).split(' ');
+  return words.map((word, i) => {
+    const edge = i === 0 || i === words.length - 1;
+    const bare = word.toLowerCase().replace(/[^\p{L}]+$/u, '');
+    if (/\p{Lu}/u.test(word) || (TITLE_MINOR.has(bare) && !edge)) return word;
+    return word.replace(/\p{L}/u, (letter) => letter.toUpperCase());
+  }).join(' ');
+}
+
 /* Valikon speksi: `{id, label, items}`-lista, jonka `native_menu.py` piirtää. `env`:
    `T(key)`, `keysText(rowId)`, `usable(cmd, arg)`, `checked(cmd, arg)`,
-   `history()` (lista `{id, label, current}`), `sheetOpen()`. */
+   `history()` (lista `{id, label, current}`), `sheetOpen()`, `lang` (kielikoodi). */
 function nativeMenuSpec(env, menus = NATIVE_MENUS) {
+  const name = (key) => (env.lang === 'en' ? titleCase(env.T(key)) : env.T(key));
   const sheet = env.sheetOpen();
   const build = (entries) => {
     const out = [];
@@ -111,18 +129,18 @@ function nativeMenuSpec(env, menus = NATIVE_MENUS) {
           kind: 'item', id: 'history-goto', arg: String(node.id), label: node.label,
           keys: '', enabled: !sheet, checked: !!node.current,
         }));
-        if (items.length) out.push({ kind: 'submenu', label: env.T(entry.submenu), items });
+        if (items.length) out.push({ kind: 'submenu', label: name(entry.submenu), items });
       } else if (entry.languages) {
         const items = env.languages().map((lang) => ({
           kind: 'item', id: 'lang', arg: lang.id, label: lang.label, keys: '',
           enabled: !sheet && env.usable('lang', lang.id), checked: !!lang.current,
         }));
-        if (items.length) out.push({ kind: 'submenu', label: env.T(entry.languages), items });
+        if (items.length) out.push({ kind: 'submenu', label: name(entry.languages), items });
       } else if (entry.submenu) {
-        out.push({ kind: 'submenu', label: env.T(entry.submenu), items: build(entry.items) });
+        out.push({ kind: 'submenu', label: name(entry.submenu), items: build(entry.items) });
       } else {
         const item = {
-          kind: 'item', id: entry.cmd, label: env.T(entry.label),
+          kind: 'item', id: entry.cmd, label: name(entry.label),
           keys: entry.keys ? env.keysText(entry.keys) : '',
           enabled: entry.os ? true
             : !entry.native && env.usable(entry.cmd, entry.arg)
@@ -135,7 +153,7 @@ function nativeMenuSpec(env, menus = NATIVE_MENUS) {
     });
     return out;
   };
-  return menus.map((menu) => ({ id: menu.id, label: env.T(menu.label), items: build(menu.items) }));
+  return menus.map((menu) => ({ id: menu.id, label: name(menu.label), items: build(menu.items) }));
 }
 
 /* Valittu natiivi kohta ajetaan kuten napin painallus. Palauttaa true kun komento

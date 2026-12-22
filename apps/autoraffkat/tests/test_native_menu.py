@@ -136,9 +136,13 @@ class FakeMenu:
 class FakeApp:
     def __init__(self, main):
         self.main = main
+        self.help_menu = None
 
     def mainMenu(self):
         return self.main
+
+    def setHelpMenu_(self, menu):
+        self.help_menu = menu
 
 
 class FakeAppKit:
@@ -146,7 +150,7 @@ class FakeAppKit:
     NSMenuItem = FakeItem
 
     def __init__(self, main):
-        self._app = FakeApp(main)
+        self._app = self.app = FakeApp(main)
 
         class NSApplication:
             @staticmethod
@@ -557,7 +561,31 @@ def test_pywebviews_menus_are_recognised_in_real_appkit():
         top = AppKit.NSMenuItem.alloc().init()
         top.setSubmenu_(sub)
         main.addItem_(top)
+        if title == "View":
+            sub.addItemWithTitle_action_keyEquivalent_("Full", "toggleFullScreen:", "f")
+    # Nimi riippuu kielestä: tunnistus lukee toiminnon (Selkeä, Mac).
+    for item in list(main.itemArray())[1:]:
+        item.submenu().setTitle_("jotain muuta")
     native_menu._take_pywebview_menus(main)
     assert [str(i.submenu().title()) for i in main.itemArray()] == ["app"]
     # Losing these would take Cmd+C and Cmd+V away from the text fields.
     assert len(native_menu._kept["edit"]) == 4
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="needs AppKit")
+def test_the_packaged_apps_own_menu_check_passes_and_can_fail(monkeypatch, capsys):
+    from autoraffkat import selftest
+
+    assert selftest.menus() == 0
+    monkeypatch.setattr(native_menu, "_take_pywebview_menus", lambda *_a: None)
+    assert selftest.menus() == 1
+    assert "selftest-menus: failed" in capsys.readouterr().err
+
+
+def test_the_help_menu_gets_the_systems_search_field():
+    main = pywebview_menu()
+    appkit = FakeAppKit(main)
+    native_menu.install([*SPEC, {"id": "help", "label": "Ohje", "items": [item("shortcuts")]}],
+                        lambda _c: None, platform="darwin", appkit=appkit,
+                        main_thread=lambda fn: fn(), target_factory=lambda run: object())
+    assert appkit.app.help_menu.title() == "Ohje"

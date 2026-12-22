@@ -5,7 +5,7 @@
    esikatselun. Pyynnöt niputetaan ja edellinen keskeytetään, jotta nopea
    raahaus ei kasaa jonoa. */
 
-const SPEAKER_COLORS = ['--sp0', '--sp1', '--sp2', '--sp3', '--sp4'];
+const SPEAKER_COLORS = ['--sp0', '--sp1', '--sp2', '--sp3', '--sp4', '--sp5'];
 const WIDE_COLOR = '--wide';
 const GROUP_COLORS = ['--grp0', '--grp1', '--grp2'];
 const DEBOUNCE_MS = 45;
@@ -4189,6 +4189,7 @@ function pressNative(cmd) {
 function nativeEnv() {
   return {
     T,
+    lang: LANG,
     keysText: (id) => {
       const row = SHORTCUTS.find((s) => s.id === id);
       return row && row.combos ? comboText(row.combos[0], onMac()) : '';

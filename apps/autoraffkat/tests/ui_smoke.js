@@ -1027,6 +1027,9 @@ async function asyncPaths() {
     const spec = context.nativeMenuSpec(env);
     const flat = (items) => items.flatMap((i) => (i.items ? flat(i.items) : [i]));
     const items = spec.flatMap((m) => flat(m.items));
+    if (context.nativeMenuSpec({ ...env, lang: 'en', T: () => 'select all' })[0].label !== 'Select All') {
+      throw new Error('englanninkielinen valikko ei ole Title Casessa');
+    }
     if (!items.some((i) => i.id === 'export-dest' && i.checked)) {
       throw new Error('vientikohde ei näy valittuna');
     }

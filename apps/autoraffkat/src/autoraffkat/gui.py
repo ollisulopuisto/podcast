@@ -12,7 +12,7 @@ from typing import Any
 
 import uvicorn
 
-from . import native_menu, paths
+from . import native_menu, paths, system_accent
 from .server.app import AppState, create_app
 
 log = logging.getLogger("autoraffkat.gui")
@@ -79,7 +79,7 @@ def get_window_config(
         "url": url,
         "width": 1280,
         "height": 820,
-        "min_size": (960, 600),
+        "min_size": (1024, 640),  # Selkeän pienin ikkuna
         "background_color": "#16181c",
     }
 
@@ -106,6 +106,10 @@ class DesktopApi:
             file_types=file_types,
         )
         return list(result) if result else []
+
+    def system_accent(self) -> str | None:
+        """Järjestelmän korostusväri ``#rrggbb``, tai ``None`` (sivu pitää tealin)."""
+        return system_accent.system_accent()
 
     def set_native_menu(self, spec: Any) -> bool:
         """Sivun valikko macOS-valikkorivinä (``native_menu``). Viimeisenä kutsunut

@@ -32,7 +32,7 @@ def run():
 
 @needs_node
 def test_the_menus_are_the_six_the_app_documents(run):
-    assert run["menuIds"] == ["file", "edit", "audio", "view", "window", "help"]
+    assert run["menuIds"] == ["file", "edit", "view", "audio", "window", "help"]
 
 
 @needs_node
@@ -157,3 +157,17 @@ def test_the_trailer_page_loads_the_menu_script_and_starts_it():
     trailer = (STATIC / "trailer.js").read_text(encoding="utf-8")
     assert "createNativeMenuSync" in trailer
     assert "__autoraffkatNativeRun" in trailer
+
+
+@needs_node
+def test_english_menus_are_in_title_case_and_finnish_ones_are_not(run):
+    """Selkeä, Mac: nimi talletetaan lauseen kirjainkoolla ja muunnetaan näytettäessä."""
+    assert run["titled"] == {
+        "Select all": "Select All", "Export for": "Export For", "Mark in": "Mark In",
+        "Trailer to 9:16…": "Trailer to 9:16…", "Relink files…": "Relink Files…",
+        "Open XML…": "Open XML…", "Merge with previous": "Merge with Previous",
+        "Back to the start": "Back to the Start",
+    }
+    assert run["englishMenu"] == ["Näin On", "Näin on"]
+    # Käyttäjän omat ja historian nimet jäävät ennalleen.
+    assert run["englishHistory"] == ["a", "b"]
