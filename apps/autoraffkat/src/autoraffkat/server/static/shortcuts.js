@@ -65,7 +65,7 @@ function matchesCombo(combo, e) {
      Alt (se on selaimen), ja alt-rivi vaatii sen (Option-nuolet trailerissa). */
   if (!combo.mod && !!combo.alt !== !!e.altKey) return false;
   /* Vaihto ratkaisee vain kun rivi sanoo sen: `shift: true` vaatii sen, `false` kieltää
-     sen (⌘R lataa uudestaan, ⇧⌘R renderöi), ja ilman kenttää se ei ratkaise. */
+     sen (⌘E vie, ⇧⌘E renderöi), ja ilman kenttää se ei ratkaise. */
   if (combo.mod && combo.shift !== undefined && !!combo.shift !== !!e.shiftKey) return false;
   /* Option+numero: Macissa Option muuttaa e.key:n toiseksi merkiksi (⌥2 on «™»),
      joten numero tunnistetaan fyysisestä näppäimestä (e.code). */
