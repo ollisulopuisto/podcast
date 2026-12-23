@@ -452,9 +452,14 @@ control audit:
 - **Open, Selkeä:** Title Case on English buttons; Selkeä's icons instead of text symbols (✕ ▶ ✎ ⓘ);
   the shared checks for hard-coded text and commands; the aliases stay until their rules use the
   semantic names; spacing, control heights and compact density are not adopted; Increase contrast is
-  not followed; Sparkle follows the system's language, not the one chosen in the app. New in
-  Selkeä 2026-12-22 and not looked at yet: Depth (the header content scrolls under is 60 % and
-  blurred) and How to choose a key.
+  not followed; Sparkle follows the system's language, not the one chosen in the app.
+- **Done (2026.12.23.3), Selkeä's Depth and How to choose a key:** ↑ and ↓ change the shot (`[` and
+  `]` need Option or AltGr on a Nordic keyboard; they stay as second keys); a focused slider or tab
+  keeps its arrows and a button reached by keyboard its Space; one focus ring rule; popovers on
+  `surface-raised` with a shadow. The bars the content scrolls under stay solid on purpose: they
+  hold sentences and pass over video, and at Depth's 60 % the text falls to 3.2–3.8:1 (measured;
+  the limit is 4.5). **Open, for the owner:** ⇧⌘E for Render video (belongs with ⌘E, Export) with
+  ⇧⌘R as the second key; changeable keys; holding ⌘ to see the keys.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

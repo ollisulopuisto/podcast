@@ -30,6 +30,12 @@
 
 * { box-sizing: border-box; }
 
+/* Kohdistusrengas on yksi sääntö (Selkeä, Checking an app 17). Välilehden radio on
+   piilossa, joten sen rengas on tekstillä. Leikkaavan ryhmän sisällä rengas on
+   reunan sisäpuolella, muuten ryhmä katkaisisi sen. */
+:focus-visible, .tabs input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.arow-open:focus-visible, .tabs input:focus-visible + span { outline-offset: -2px; }
+
 body {
   margin: 0;
   padding: 0 16px 32px;
@@ -115,7 +121,6 @@ p { margin: 0; }
   background-position: right 9px center;
   font: inherit;
 }
-#history-branches:focus-visible { outline: 1px solid var(--accent); }
 
 button {
   font: inherit;
@@ -128,7 +133,6 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: var(--border-strong); }
-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--text-on-accent-fill);
                  font-weight: 600; }
 button.primary:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
@@ -228,7 +232,6 @@ button.busy::before {
   border-radius: 6px;
   padding: 5px 8px;
 }
-.exported input:focus { outline: 1px solid var(--accent); }
 
 main {
   display: grid;
@@ -384,7 +387,6 @@ main {
   cursor: grab;
 }
 .card:active { cursor: grabbing; }
-.card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .card.is-picked { border-color: var(--accent);
                   box-shadow: 0 0 0 1px var(--accent); }
 .card.is-dragging { opacity: .4; }
@@ -426,7 +428,6 @@ main {
   border-color: var(--tint);
   background: color-mix(in srgb, var(--tint) 22%, transparent);
 }
-.card .chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .card .seats { display: flex; flex-direction: column; gap: 4px; }
 .card .seat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .seats { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -632,14 +633,12 @@ button.small:hover { opacity: 1; }
   cursor: pointer;
 }
 .arow-open:hover { background: var(--surface-hover); }
-.arow-open:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
 .arow-toggle {
   margin: 0 4px 0 0;
   width: 15px; height: 15px;
   cursor: pointer;
 }
-.arow-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 
 .arow-name { min-width: 0; }
 .arow-name b { display: block; font-size: 13px; font-weight: 500; }
@@ -738,7 +737,6 @@ dialog.sheet::backdrop { background: var(--surface-scrim); }
 .sheet-head h2 { margin: 0; }
 .sheet-close { font-size: 12px; padding: 4px 9px; }
 .sheet-close kbd { margin-left: 0; }
-.sheet-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .sheet-body { padding: 4px 16px 16px; }
 .sheet-group h3 { margin: 16px 0 6px; }
 .sheet-group dl { margin: 0; }
@@ -933,7 +931,6 @@ main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap
 .tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .tabs span { display: block; padding: 4px 2px; border-radius: 6px; font-size: 12px; }
 .tabs input:checked + span { background: var(--line); font-weight: 600; }
-.tabs input:focus-visible + span { outline: 2px solid var(--focus-ring); }
 .tab-body { flex: 1; min-height: 0; overflow: auto; }
 /* Raitojen leveä ruudukko yhteen sarakkeeseen kapeassa tarkastimessa. */
 .inspector .coverage-track, .inspector .coverage-audio {
@@ -970,14 +967,15 @@ header #mix-host button { max-width: 11rem; overflow: hidden; text-overflow: ell
 .export-dest { position: relative; gap: 2px; }
 .export-dest button { min-height: 30px; }
 .export-dest-hint { position: absolute; top: 100%; right: 0; width: 16rem; z-index: 6;
-                    background: var(--panel); padding: 4px 8px; border-radius: 6px; }
+                    background: var(--surface-raised); padding: 4px 8px; border-radius: 6px;
+                    box-shadow: var(--shadow-raised); }
 .menu { position: relative; }
 .menu summary { cursor: pointer; list-style: none; border: 1px solid var(--line);
                 border-radius: 6px; display: flex; align-items: center; }
 .menu summary::-webkit-details-marker { display: none; }
 .menu summary::after { content: "⌄"; margin-left: 5px; }
 .menu-items { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 15rem;
-              display: grid; padding: 5px; background: var(--panel);
+              display: grid; padding: 5px; background: var(--surface-raised);
               border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-raised); }
 .menu-items button { border: 0; text-align: left; display: flex; justify-content: space-between; }
 .app-prefs { display: flex; gap: 10px; align-items: center; margin-top: 14px; }

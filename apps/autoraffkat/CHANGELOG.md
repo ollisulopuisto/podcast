@@ -7,6 +7,18 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.23.3] - 2026-12-23
+
+### Changed
+- **↑ and ↓ go to the previous and next shot,** as in Final Cut and on the trailer page. `[` and `]` still work, but they are hard to type on a Nordic keyboard.
+- **↑ ja ↓ siirtyvät edelliseen ja seuraavaan kuvaan,** kuten Final Cutissa ja trailer-sivulla. `[` ja `]` toimivat yhä, mutta ne ovat hankalia pohjoismaisella näppäimistöllä.
+- The focus ring looks the same on every control.
+- Kohdistusrengas on samanlainen jokaisessa säätimessä.
+
+### Fixed
+- **The arrow keys move a focused slider and change the tab again,** and Space presses a button you reached with the keyboard. The preview took these keys before.
+- **Nuolinäppäimet siirtävät taas kohdistettua liukusäädintä ja vaihtavat välilehteä,** ja välilyönti painaa nappia, johon tultiin näppäimistöllä. Esikatselu vei nämä näppäimet ennen.
+
 ## [2026.12.23.2] - 2026-12-23
 
 ### Changed

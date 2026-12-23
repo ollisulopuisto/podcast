@@ -3875,9 +3875,9 @@ const SHORTCUTS = [
   { id: 'angle', group: 'preview', label: 'keys.angle',
     combos: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ key: String(n) })),
     scope: ['page'], run: (e) => chooseAngle(Number(e.key) - 1) },
-  { id: 'shotPrev', group: 'preview', label: 'keys.shotPrev', combos: [{ key: '[' }],
+  { id: 'shotPrev', group: 'preview', label: 'keys.shotPrev', combos: [{ key: 'ArrowUp' }, { key: '[' }],
     scope: ['page'], run: () => stepShot(-1) },
-  { id: 'shotNext', group: 'preview', label: 'keys.shotNext', combos: [{ key: ']' }],
+  { id: 'shotNext', group: 'preview', label: 'keys.shotNext', combos: [{ key: 'ArrowDown' }, { key: ']' }],
     scope: ['page'], run: () => stepShot(1) },
   /* Esikatselusoitin (player.js): toisto, merkit toistopäähän ja askellus. */
   { id: 'play', group: 'preview', label: 'keys.play', combos: [{ key: ' ' }],
