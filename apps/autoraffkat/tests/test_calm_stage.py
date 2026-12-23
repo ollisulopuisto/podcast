@@ -80,3 +80,48 @@ def test_nothing_on_the_stage_needs_explaining():
 def test_the_black_around_a_picture_is_black_in_both_themes():
     video = re.search(r"\n\.player video \{([^}]*)\}", CSS).group(1)
     assert "background: #000" in video
+
+
+# ------------------------------------------------ tuontinäkymä, kulman valitsin ja traileri
+
+TRAILER_HTML = (STATIC / "trailer.html").read_text(encoding="utf-8")
+TRAILER = (STATIC / "trailer.js").read_text(encoding="utf-8")
+
+
+def test_the_other_pages_use_the_same_buttons():
+    for page, ids in ((HTML, ("media-sync-close", "media-sync-add", "media-sync-estimate",
+                              "media-sync-listen", "media-sync-import")),
+                      (TRAILER_HTML, ("tr-open", "tr-apply"))):
+        for name in ids:
+            tag = re.search(rf'<button id="{name}"[^>]*>', page).group(0)
+            assert re.search(r'class="[^"]*\b(?:soft|primary)\b', tag), name
+    # Ensisijaisuus vaihtuu kahden napin välillä; toinen jää täytetyksi eikä ääriviivaksi.
+    assert "$(id).classList.toggle('soft', !on);" in APP
+
+
+def test_a_good_sync_draws_no_colour():
+    """Kahdeksan vihreää palkkia sanoi kahdeksan kertaa ettei mitään ole vialla."""
+    bar = re.search(r"\n\.sync-tl-bar \{([^}]*)\}", CSS).group(1)
+    assert "background: var(--surface-active)" in bar and "color: var(--text)" in bar
+    assert ".tl-good" not in CSS
+    assert ".tl-check { background: var(--warn)" in CSS and ".tl-notFound { background: var(--danger)" in CSS
+
+
+def test_a_choice_of_one_is_joined_and_not_in_the_accent():
+    group = re.search(r"\n\.export-dest \{([^}]*)\}", CSS).group(1)
+    assert "gap: 0" in group
+    on = re.search(r"\.export-dest button\[aria-checked=\"true\"\][^{]*\{([^}]*)\}", CSS).group(1)
+    assert "var(--surface-active)" in on and "accent" not in on
+
+
+def test_the_trailer_frames_say_their_name_on_the_picture():
+    """Vihreä ja sininen erosivat vain värillä, ja selitys oli lauseessa kuvan yläpuolella."""
+    i18n = (STATIC / "i18n.js").read_text(encoding="utf-8")
+    for key in ("trailer.box.full", "trailer.box.half"):
+        assert i18n.count(f"'{key}'") == 2 and f"T('{key}')" in TRAILER, key
+    assert "vihreä" not in i18n and "green one" not in i18n
+
+
+def test_piece_actions_wait_for_the_piece_in_hand():
+    assert re.search(r"\.tr-piece:not\(\.selected\):not\(:hover\):not\(:focus-within\) \.small "
+                     r"\{ visibility: hidden; \}", CSS)

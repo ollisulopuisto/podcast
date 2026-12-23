@@ -7,6 +7,18 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.23.6] - 2026-12-23
+
+### Changed
+- **The import and trailer pages match the calmer main screen.** Buttons have a fill, and the boxes around each file are gone.
+- **Tuonti- ja trailer-sivu ovat samaa rauhallista ilmettä kuin päänäkymä.** Napeissa on täyttö, ja tiedostojen ympäriltä lähtivät laatikot.
+- Import: a file that syncs well is grey. Only one to check or one that was not found has a colour. The match figure shows only when a file needs checking, otherwise when you point at its name.
+- Tuonti: hyvin synkkaava tiedosto on harmaa, ja väri on vain tarkistettavalla tai löytymättömällä. Osuvuusluku näkyy vain tarkistettavalla rivillä, muuten kun osoitat nimeä.
+- Trailer: the two frames have their names on the picture, the settings line up, and Split and Merge show on the piece you point at or select.
+- Trailer: kehyksillä on nimet kuvan päällä, asetukset ovat linjassa, ja Puolita ja Yhdistä näkyvät siinä palassa jota osoitat tai joka on valittu.
+- Final Cut Pro and DaVinci Resolve are one joined choice, without the accent colour.
+- Final Cut Pro ja DaVinci Resolve ovat yksi yhteinen valinta ilman korostusväriä.
+
 ## [2026.12.23.5] - 2026-12-23
 
 ### Fixed

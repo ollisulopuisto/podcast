@@ -99,9 +99,14 @@ p { margin: 0; }
   padding-left: 14px;
   border-left: 1px solid var(--line);
 }
-.export-dest { display: inline-flex; align-items: center; gap: 4px; }
+.export-dest { display: inline-flex; align-items: center; gap: 0; }
 .export-dest button { min-height: 36px; white-space: nowrap; }
-.export-dest button[aria-checked="true"] { font-weight: 600; border-color: var(--accent, currentColor); }
+/* Yhteen liitetyt napit ovat valinta yhdestä (Selkeä, Controls beside the content). */
+.export-dest button { border-radius: 0; margin-left: -1px; }
+.export-dest button:first-of-type { border-radius: 4px 0 0 4px; margin-left: 0; }
+.export-dest button:last-of-type { border-radius: 0 4px 4px 0; }
+.export-dest button[aria-checked="true"], .export-dest button[aria-pressed="true"] {
+  position: relative; z-index: 1; font-weight: 600; background: var(--surface-active); border-color: var(--border-strong); }
 .export-dest-hint { flex-basis: 100%; font-size: 12px; color: var(--muted); }
 .render-controls { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -145,6 +150,9 @@ button.ghost { background: transparent; }
 .soft:hover { border-color: var(--text-secondary); }
 .soft:disabled { background: var(--surface-panel); color: var(--text-disabled); opacity: 1; }
 .soft:disabled:hover { border-color: transparent; }
+/* Sulkeva ✕: reuna vasta osoitettaessa. */
+button.quiet { border-color: transparent; }
+button.quiet:hover { background: var(--surface-hover); }
 button:disabled { cursor: default; opacity: .65; }
 button:disabled:hover { border-color: var(--line); }
 kbd { font: inherit; opacity: .6; margin-left: 4px; }
@@ -845,8 +853,8 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .sync-head h2 { margin-top: 0; }
 .sync-head p { margin: 4px 0 12px; }
 .sync-panel > .field { max-width: 520px; }
-.sync-sources { display: grid; gap: 8px; margin: 12px 0; }
-.sync-source { display: grid; grid-template-columns: 96px minmax(110px, 190px) minmax(160px, 260px) minmax(120px, 1fr) 80px 120px; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.sync-sources { display: grid; gap: 0; margin: 12px 0; }
+.sync-source { display: grid; grid-template-columns: 96px minmax(110px, 190px) minmax(160px, 260px) minmax(120px, 1fr) 80px 120px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-subtle); }
 .sync-source small { display: block; color: var(--muted); }
 .sync-actions { justify-content: flex-end; }
 .sync-timeline { margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
@@ -857,12 +865,11 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .sync-tl-name small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .sync-tl-track { position: relative; height: 30px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .sync-tl-zero { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--muted); }
-.sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 22px; padding: 0 6px; color: var(--text-on-accent-fill); background: var(--accent-fill); }
-/* Luokat tl-*: pelkkä .check/.good osuisi muihin sääntöihin. */
-.sync-tl-bar.tl-good { background: var(--ok); }
-.sync-tl-bar.tl-check { background: var(--warn); }
-.sync-tl-bar.tl-none { background: var(--surface-active); color: var(--text); }
-.sync-tl-bar.tl-notFound { background: var(--danger); }
+.sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 22px; padding: 0 6px; color: var(--text); background: var(--surface-active); }
+/* Hyvä synkka ei piirrä väriä: vain poikkeama erottuu (Selkeä, Calm by default).
+   Luokat tl-*: pelkkä .check/.good osuisi muihin sääntöihin. */
+.sync-tl-bar.tl-check { background: var(--warn); color: var(--surface-app); }
+.sync-tl-bar.tl-notFound { background: var(--danger); color: var(--text-on-danger); }
 .sync-tl-bar.tl-manual { background: var(--text-secondary); color: var(--surface-app); }
 .sync-tl-scale { margin: 8px 0 0; font-size: 12px; }
 .sync-tl-status { font-size: 13px; color: var(--muted); }
@@ -894,7 +901,7 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 #bar { cursor: crosshair; }
 
 /* Trailer-sivu */
-.tr-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; padding: 0 16px 24px; }
+.tr-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; padding: 0 0 24px; }
 .tr-stage { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .tr-frame { position: relative; flex: 1 1 360px; max-width: 720px; touch-action: none; cursor: ew-resize; background: #000; line-height: 0; } /* exempt: kuvan musta tausta */
 .tr-frame img { width: 100%; height: auto; display: block; user-select: none; }
@@ -902,15 +909,31 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .tr-box-half { border: 2px solid #3ddc84; } /* exempt: näkyy mille tahansa kuvalle */
 .tr-box-full { border: 2px solid #4da3ff; } /* exempt: näkyy mille tahansa kuvalle */
 /* Option pohjassa: puolikaspaneeli on muokkauksen kohteena. */
+/* Nimi kuvan päällä: pelkkä väri ei kertonut kumpi laatikko on kumpi. */
+.tr-box::before { content: attr(data-name); position: absolute; left: 0; padding: 0 6px; font-size: 12px;
+                  line-height: 18px; font-weight: 600; white-space: nowrap; color: #000; } /* exempt: kuvan päällä */
+.tr-box-half::before { bottom: 0; background: #3ddc84; } /* exempt: sama kuin kehys */
+.tr-box-full::before { top: 0; background: #4da3ff; } /* exempt: sama kuin kehys */
 body.tr-panel-drag .tr-frame { cursor: grab; }
 body.tr-panel-drag .tr-box-half { border-color: var(--warn); border-width: 3px; }
 body.tr-panel-drag .tr-box-full { opacity: 0.35; }
 .tr-comp { width: 202px; height: 360px; background: #111; border: 1px solid var(--line); } /* exempt: kuvan musta tausta */
-.tr-field { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0; }
+.tr-field { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* Asetukset lomakkeen sarakkeissa: nimi 128, kenttä loput (Selkeä, Forms). */
+.tr-splice { background: var(--surface-raised); }
+.tr-splice .tr-field { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 12px; margin: 0 0 10px; }
+.tr-splice .tr-field input[type="number"] { width: 8rem; text-align: right; }
+.tr-splice p { margin: 8px 0; }
+.tr-view > p { margin: 10px 0; }
 .tr-output { flex-wrap: wrap; }
 .tr-list { list-style: none; padding: 0; margin: 8px 0 0; max-height: 50vh; overflow-y: auto; }
-.tr-piece { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
-.tr-piece.selected .tr-piece-main { border-color: var(--accent); }
+.tr-piece { display: flex; gap: 6px; align-items: center; padding-right: 6px; border: 1px solid transparent; border-radius: 6px; }
+.tr-piece:hover { background: var(--surface-hover); }
+.tr-piece.selected { background: var(--accent-subtle); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.tr-piece .tr-piece-main { border-color: transparent; }
+.tr-piece button.small, .sync-source button.small { margin: 0; }
+/* Palan toiminnot odottavat sitä palaa joka on kädessä. */
+.tr-piece:not(.selected):not(:hover):not(:focus-within) .small { visibility: hidden; }
 .tr-piece-main { flex: 1; text-align: left; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .tr-main { grid-template-columns: 1fr; } }
 .header-utilities a.ghost, #tr-back { color: inherit; text-decoration: none; }
@@ -920,9 +943,6 @@ body.tr-panel-drag .tr-box-full { opacity: 0.35; }
 .path-field input { flex: 1; min-width: 0; text-overflow: ellipsis; cursor: default; }
 
 .tr-layout-field { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.tr-layout-field .export-dest { display: flex; gap: 6px; flex-wrap: wrap; }
-
-.tr-layout-field button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-text); }
 
 .insert-row, .insert-form { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; min-width: 0; }
 .insert-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -984,7 +1004,7 @@ header #history-branches { padding-right: 24px; min-width: 6rem; max-width: 8rem
 header .header-utilities { margin-left: auto; font-size: 13px; white-space: nowrap; }
 header #output-controls { margin-left: 0; padding-left: 8px; gap: 6px; }
 header #mix-host button { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
-.export-dest { position: relative; gap: 2px; }
+.export-dest { position: relative; }
 .export-dest button { min-height: 30px; }
 .export-dest-hint { position: absolute; top: 100%; right: 0; width: 16rem; z-index: 6;
                     background: var(--surface-raised); padding: 4px 8px; border-radius: 6px;

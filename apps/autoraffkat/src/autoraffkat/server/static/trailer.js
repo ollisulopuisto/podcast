@@ -93,6 +93,7 @@ function renderBoxes() {
   [['tr-box-half', panelHeight(), p.x_panel], ['tr-box-full', FULL_H, p.x]].forEach(([id, h, x]) => {
     const win = exportWindow(x, h);
     const box = $(id);
+    box.dataset.name = id === 'tr-box-full' ? T('trailer.box.full') : T('trailer.box.half');
     box.style.left = `${win.left * 100}%`;
     box.style.width = `${win.frac * 100}%`;
     // Laatikot rajaavat kuva-alan: palkkeja ei kehystetä.
