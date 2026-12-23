@@ -35,5 +35,6 @@ def test_the_open_state_is_remembered():
 
 def test_closed_the_list_gives_its_room_to_the_picture():
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    assert ".stage > .cuts:not([open])" in css
-    assert ".stage:has(> .cuts:not([open])) .player video" in css
+    # Suljettuna lista on otsikkorivinsä kokoinen, ja vain esikatselu kasvaa.
+    assert ".stage > .panel { flex: none; }" in css
+    assert ".stage > .preview { flex: 1 0 auto;" in css

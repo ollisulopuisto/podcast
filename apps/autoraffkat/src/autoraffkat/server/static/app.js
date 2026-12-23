@@ -142,7 +142,6 @@ let state = null;               // /api/state
 let mediaImport = null;          // valitut kamerat, mikrofonit ja synkka-arviot
 let programRange = [null, null]; // absoluuttiset ohjelman alku- ja loppuajat
 let pictureRow = null;           // esikatselun kuvarivin y-alue napautusta varten
-let rangeMode = 'in';
 let latest = null;              // viimeisin laskettu tulos
 let lastInserts = '[]';        // viimeksi piirretty insertlista
 let lastSeats = '{}';           // viimeksi piirretyt istujat
@@ -503,6 +502,8 @@ function shotCoverage(media, speakers) {
     summary.textContent = T('coverage.selected', {
       names: selected.length ? selected.join(', ') : T('coverage.none'),
     });
+    /* Ruudut kertovat jo ketkä ovat kuvassa; rivi on vain sitä varten ettei ole kukaan. */
+    summary.hidden = selected.length > 0;
   };
   if (!speakers.length) {
     box.append(Object.assign(document.createElement('p'), {
@@ -653,6 +654,8 @@ function renderTracks() {
     audios.forEach((media) => {
       const row = document.createElement('article');
       row.className = 'coverage-audio';
+      const owner = (media.config.speaker || '').trim();
+      if (owner) row.style.setProperty('--tint', colorFor(speakerIndex(owner)));
       row.append(trackCard(media, micOwnerField(media, speakers)));
       host.append(row);
     });
@@ -2285,7 +2288,7 @@ function mixButton(info) {
   wrap.className = 'mix-run';
 
   const run = document.createElement('button');
-  run.className = 'ghost';
+  run.className = 'soft';
   if (busy) {
     const p = info.progress || {};
     const percent = Math.round((p.fraction || 0) * 100);
@@ -2320,7 +2323,7 @@ function mixButton(info) {
     run.classList.add('warn');
     run.addEventListener('click', () => { mixConfirm = false; runMix(true); });
     const cancel = document.createElement('button');
-    cancel.className = 'ghost';
+    cancel.className = 'soft';
     cancel.textContent = T('app.cancel');
     cancel.addEventListener('click', () => { mixConfirm = false; swapMixButton(); });
     wrap.append(run, cancel);
@@ -2731,10 +2734,11 @@ function renderProgramRange() {
   if (active !== outField) {
     outField.value = programRange[1] == null ? '' : Math.max(0, programRange[1] - full.start).toFixed(2);
   }
-  $('mark-in').classList.toggle('active', rangeMode === 'in');
-  $('mark-out').classList.toggle('active', rangeMode === 'out');
   const overlay = $('range-overlay');
-  if (programRange[0] == null && programRange[1] == null) {
+  /* Luvut ja tyhjennys vasta kun rajaus on: levossa ne olivat kolme tyhjää säädintä. */
+  const none = programRange[0] == null && programRange[1] == null;
+  $('range-fields').classList.toggle('hidden', none);
+  if (none) {
     overlay.classList.add('hidden');
     return;
   }
@@ -2883,16 +2887,26 @@ function drawBar() {
   const height = (rows - (hasShots ? 1 : 0)) * rowHeight
     + (hasShots ? shotHeight : 0) + (rows - 1) * gap + 8;
   canvas.style.height = height + 'px';
-  /* Rivien nimet HTML:nä palkin päälle: kankaalla teksti venyisi zoomatessa. */
+  /* Rivien nimet HTML:nä palkin vieressä: päällä ne peittivät jakson alun. Puhujan
+     nimi on täytetty lappu hänen värissään (Selkeä, Names on the content), joten
+     selite ei toista sitä. */
   const labels = $('lane-labels');
   labels.textContent = '';
   if (preview) {
-    const names = preview.speakers.map((sp) => T('lane.speaks', { name: sp.name }))
+    const names = preview.speakers.map((sp) => sp.name)
       .concat(T('lane.picture'), hasSilence ? T('lane.silence') : [],
               hasPackage ? T('lane.package') : [], hasShots ? T('lane.reactions') : []);
     names.forEach((name, row) => {
       const label = document.createElement('span');
       label.textContent = name;
+      label.title = name;
+      const speaker = preview.speakers[row];
+      if (speaker) {
+        const n = speaker.index % SPEAKER_COLORS.length;
+        label.className = 'lane-name';
+        label.style.background = `var(--track-${n}-label)`;
+        label.style.color = `var(--track-${n}-body)`;
+      }
       label.style.top = `${4 + row * (rowHeight + gap)}px`;
       labels.append(label);
     });
@@ -2929,11 +2943,16 @@ function drawBar() {
     ctx.fillStyle = shotColor(value === preview.wide_value ? -1 : value, preview);
     ctx.fillRect(i * step, y, Math.max(step, 1), rowHeight);
   }
-  // Leikkausrajat ohuina viivoina, jotta tiheys näkyy myös silmällä.
+  // Leikkausrajat ohuina viivoina, kun kuvat ovat viivaa selvästi leveämpiä: koko
+  // jaksossa viivoja oli 156 ja rivi näytti viivakoodilta. Väri kertoo vaihdon silti.
   ctx.fillStyle = css('--surface-app');
   ctx.globalAlpha = 0.55;
+  const cuts = [];
   for (let i = 1; i < columns; i++) {
-    if (preview.chosen[i] !== preview.chosen[i - 1]) ctx.fillRect(i * step, y, 1, rowHeight);
+    if (preview.chosen[i] !== preview.chosen[i - 1]) cuts.push(i);
+  }
+  if (width / (cuts.length + 1) >= 16) {
+    cuts.forEach((i) => ctx.fillRect(i * step, y, 1, rowHeight));
   }
   ctx.globalAlpha = 1;
 
@@ -3034,7 +3053,11 @@ function renderRuler() {
     .find((v) => v >= span / 8) || 3600;
   for (let t = Math.ceil(from / nice) * nice; t <= to + 0.001; t += nice) {
     const mark = document.createElement('span');
-    mark.style.left = `${((t - from) / span) * 100}%`;
+    const at = ((t - from) / span) * 100;
+    mark.style.left = `${at}%`;
+    /* Reunojen ajat reunan sisään: keskitettynä viimeinen katkesi paneelin reunaan. */
+    if (at < 3) mark.style.transform = 'none';
+    else if (at > 97) mark.style.transform = 'translateX(-100%)';
     mark.textContent = fmtTime(t);
     host.append(mark);
   }
@@ -3054,8 +3077,9 @@ function renderLegend() {
   const host = $('legend');
   host.textContent = '';
   if (!latest || !latest.preview) return;
-  const entries = latest.preview.speakers.map((s) => [colorFor(s.index),
-    s.has_close ? s.name : T('legend.noClose', { name: s.name })]);
+  /* Puhujan väri on jo rivin nimilapussa. Tähän vain se mikä poikkeaa: ei lähikuvaa. */
+  const entries = latest.preview.speakers.filter((s) => !s.has_close)
+    .map((s) => [colorFor(s.index), T('legend.noClose', { name: s.name })]);
   const videoShots = latest.preview.shots || [];
   if (videoShots.length) {
     videoShots.forEach((shot) => {
@@ -3295,7 +3319,6 @@ function renderCuts() {
           : T('cuts.reactionsOff', { n: shots.length }))
       : '',
   ].filter(Boolean).join(' · ');
-  $('counts').textContent = T('app.decision', { ms: latest.ms });
 }
 
 /* ------------------------------------------------------------ liikenne */

@@ -1298,9 +1298,37 @@ run('esikatselun rivien nimet', () => {
       speakers: [{ name: 'Nyman', index: 0, active: [0.2, 0] }], chosen: [0, 0] } };
     drawBar(); latest = saved; })()`, context);
   const names = (registry.get('lane-labels').children || []).map((c) => c.textContent);
-  if (names.length !== 2 || !names[0].includes('Nyman')) {
+  if (names.length !== 2 || names[0] !== 'Nyman') {
     throw new Error(`rivien nimet: ${JSON.stringify(names)}`);
   }
+  const tag = registry.get('lane-labels').children[0];
+  if (tag.className !== 'lane-name' || !tag.style.background.includes('--track-0-label')) {
+    throw new Error('puhujan nimi ei ole hänen värisensä lappu');
+  }
+});
+
+/* Nimilappu kertoo jo kuka on minkä värinen; selite toisti sen. */
+run('selite ei toista rivien nimiä', () => {
+  const text = vm.runInContext(`(() => { const saved = latest;
+    latest = { preview: { columns: 1, chosen: [0], reactions: [], shots: [], groups: [],
+      speakers: [{ name: 'Nyman', index: 0, has_close: true, active: [1] },
+                 { name: 'Etä', index: 1, has_close: false, active: [0] }] } };
+    renderLegend();
+    const out = $('legend').children.map((c) => c.innerHTML).join('|');
+    latest = saved; return out; })()`, context);
+  if (text.includes('Nyman')) throw new Error(`selite toistaa nimen: ${text}`);
+  if (!text.includes('Etä')) throw new Error('puuttuva lähikuva ei näy selitteessä');
+});
+
+/* Rajauksen luvut ja tyhjennys vasta kun rajaus on. */
+run('rajauksen kentät vain rajauksen kanssa', () => {
+  const bad = vm.runInContext(`(() => { const saved = [latest, programRange];
+    latest = { program: { start: 0, duration: 10, end: 10 }, preview: null };
+    const hidden = () => $('range-fields').classList.contains('hidden');
+    programRange = [null, null]; renderProgramRange(); const rest = hidden();
+    programRange = [2, null]; renderProgramRange(); const set = hidden();
+    [latest, programRange] = saved; return !rest || set; })()`, context);
+  if (bad) throw new Error('kentät näkyvät väärään aikaan');
 });
 
 /* Aikajana ja leikkauslista näytetään vasta kun yksi mikki on nimetty ja

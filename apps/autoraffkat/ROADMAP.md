@@ -462,6 +462,12 @@ control audit:
   2026-12-23. **Open:** changeable keys; holding ⌘ to see the keys.
 - **Done (2026.12.23.4), Render video is ⇧⌘E** (belongs with ⌘E, Export); ⇧⌘R stays as the second
   key. ⇧⌘E used to export the timeline too, and no longer does.
+- **In a branch (2026.12.23.5), calmer main screen** (Selkeä's Controls beside the content, Names on the
+  content, and marks budget, 2026-12-23): soft buttons, controls on `surface-raised`, name tags in a
+  column of their own, range fields only with a range, one frame per camera. Found on the way, with a
+  synthetic four-speaker 20-minute episode: the ruler, legend and cut list were below the window's
+  edge at 1440×900 and 1280×800. **Not checked:** the packaged app (WebKit), Windows, a real episode.
+  **Left as is:** the angle picker, sync page and trailer page still use outlined buttons.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

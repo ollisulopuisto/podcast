@@ -142,7 +142,7 @@ def test_nothing_is_see_through_with_a_blur():
     assert "backdrop-filter" not in CSS
     for selector in ("header", ".sheet-head", "th", ".sync-actions"):
         body = re.search(r"(?:^|\n)" + re.escape(selector) + r" \{([^}]*position: sticky[^}]*)\}", CSS).group(1)
-        assert re.search(r"background: var\(--(?:bg|panel|surface-lane)\)", body), selector
+        assert re.search(r"background: var\(--(?:bg|panel|surface-lane|surface-raised)\)", body), selector
 
 
 def test_popovers_float_with_a_raised_surface_and_shadow():
