@@ -88,13 +88,28 @@ function isTypingTarget(el) {
     .includes(type);
 }
 
+/* Kuuluuko näppäin kohdistetulle säätimelle eikä sovellukselle. Nuolet siirtävät
+   liukusäädintä ja vaihtavat radion (myös tarkastimen välilehden). Välilyönti painaa
+   nappia vain kun siihen on tultu näppäimistöllä: hiirellä painettu nappi jää joissakin
+   moottoreissa kohdistetuksi, ja toisto painaisi sitä uudestaan. */
+function controlOwnsKey(el, key) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName.toUpperCase();
+  const type = tag === 'INPUT' ? String(el.type || '').toLowerCase() : '';
+  if (/^Arrow/.test(key)) return type === 'range' || type === 'radio';
+  if (key !== ' ') return false;
+  const pressable = tag === 'BUTTON' || tag === 'SUMMARY'
+    || ['checkbox', 'radio', 'button', 'submit', 'reset', 'file'].includes(type);
+  return pressable && typeof el.matches === 'function' && el.matches(':focus-visible');
+}
+
 /* Rekisterin rivi tälle painallukselle tässä tilassa, tai null. */
 function findShortcutIn(shortcuts, e, scope) {
   const typing = isTypingTarget(e.target);
   return (shortcuts || []).find((s) => (s.scope || []).includes(scope)
     && !(typing && (s.id === 'undo' || s.id === 'redo'))
     && (s.combos || []).some((c) => matchesCombo(c, e)
-      && (c.mod || !typing || scope === 'palette'))) || null;
+      && (c.mod || ((!typing || scope === 'palette') && !controlOwnsKey(e.target, e.key))))) || null;
 }
 
 /* Kaikki näppäinkäsittely kulkee tästä. Palauttaa osuman, jotta kortin oma

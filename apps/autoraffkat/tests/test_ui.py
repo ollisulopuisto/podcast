@@ -197,7 +197,7 @@ def test_button_focus_visible_styles_defined():
     ilman että hiirellä klikkaaminen jättää häiritsevää kehystä.
     """
     css = (STATIC / "style.css").read_text(encoding="utf-8")
-    assert "button:focus-visible" in css
+    assert "\n:focus-visible" in css
     assert "var(--accent)" in css
 
 

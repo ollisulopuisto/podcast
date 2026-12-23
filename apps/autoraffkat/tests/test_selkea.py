@@ -123,6 +123,35 @@ def test_no_gradients_emoji_exclamation_marks_or_model_names():
     assert not re.findall(r"\b(?:GPT|OpenAI|Claude|Gemini|Whisper|pyannote)\b", code)
 
 
+def test_the_focus_ring_is_one_global_rule():
+    """Poikkeus vain siirtää renkaan reunan sisään, ettei leikkaava ryhmä katkaise sitä;
+    piilotetun radion rengas piirretään sen näkyvälle tekstille."""
+    code = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    rules = re.findall(r"([^{}]+)\{([^{}]*\boutline(?:-offset)?:[^{}]*)\}", code)
+    found = {sel.strip(): " ".join(body.split()) for sel, body in rules}
+    assert found == {
+        ":focus-visible, .tabs input:focus-visible + span":
+            "outline: 2px solid var(--focus-ring); outline-offset: 2px;",
+        ".arow-open:focus-visible, .tabs input:focus-visible + span": "outline-offset: -2px;",
+    }
+
+
+def test_nothing_is_see_through_with_a_blur():
+    """Selkeän Depth sallisi 60 %:n palkin sisällön päälle. Meillä palkeissa on lauseita
+    ja alla videota: 60 % antaa tekstille pahimmillaan 3,2-3,8:1, kun raja on 4,5."""
+    assert "backdrop-filter" not in CSS
+    for selector in ("header", ".sheet-head", "th", ".sync-actions"):
+        body = re.search(r"(?:^|\n)" + re.escape(selector) + r" \{([^}]*position: sticky[^}]*)\}", CSS).group(1)
+        assert re.search(r"background: var\(--(?:bg|panel|surface-lane)\)", body), selector
+
+
+def test_popovers_float_with_a_raised_surface_and_shadow():
+    for selector in (".menu-items", ".export-dest-hint"):
+        body = next(b for b in re.findall(re.escape(selector) + r" \{([^}]*)\}", CSS)
+                    if "position: absolute" in b)
+        assert "var(--surface-raised)" in body and "var(--shadow-raised)" in body, selector
+
+
 def test_hidden_beats_every_display_rule():
     """``display: grid`` voittaisi pelkän attribuutin (Selkeä, Checking an app 10)."""
     assert re.search(r"\.hidden, \[hidden\] \{ display: none !important; \}", CSS)
