@@ -7,6 +7,22 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.23.5] - 2026-12-23
+
+### Fixed
+- **The time ruler, the legend and the cut list always fit in the window.** With several speakers they were below the bottom edge at 1440 × 900 and smaller, and the page did not scroll. The picture now gives way instead, and an open cut list scrolls in its own panel.
+- **Aika-asteikko, selite ja leikkauslista mahtuvat aina ikkunaan.** Usean puhujan jaksossa ne jäivät alareunan alle 1440 × 900 -kokoisessa ja pienemmässä ikkunassa, eikä sivu vierinyt. Nyt kuva joustaa, ja avattu leikkauslista vierii omassa paneelissaan.
+- Render and Export are at the right edge of the toolbar again, and the toolbar wraps in the smallest window instead of cutting Export off.
+- Renderöinti ja vienti ovat taas työkalurivin oikeassa reunassa, ja pienimmässä ikkunassa rivi jakautuu kahdeksi eikä katkaise vientinappia.
+
+### Changed
+- **A calmer main screen.** Speakers' names are tags in their own colour beside the timeline, no longer on top of it. Buttons have a fill instead of an outline, and the toolbar and settings are lighter than the content.
+- **Rauhallisempi päänäkymä.** Puhujien nimet ovat omanvärisinä lappuina aikajanan vieressä eivätkä enää sen päällä. Napeissa on täyttö reunaviivan sijaan, ja työkalurivi ja asetukset erottuvat sisällöstä vaaleampina.
+- The start and end fields show only when a range is set. The calculation time and the help sentence are gone, and the area around the picture is black in the light theme too.
+- Alun ja lopun kentät näkyvät vasta kun rajaus on asetettu. Laskenta-aika ja ohjelause poistuivat, ja kuvan ympärys on musta myös vaaleassa teemassa.
+- Each microphone has its speaker's colour, and cameras are rows instead of boxes inside boxes.
+- Mikrofonilla on puhujansa väri, ja kamerat ovat rivejä eivätkä laatikoita laatikoissa.
+
 ## [2026.12.23.4] - 2026-12-23
 
 ### Changed

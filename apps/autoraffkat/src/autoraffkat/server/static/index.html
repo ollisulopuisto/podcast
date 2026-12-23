@@ -31,8 +31,8 @@
     </details>
   </div>
   <div id="history-controls" class="toolbar-group" role="group">
-    <button id="history-undo" class="ghost" data-t="history.undo">Kumoa</button>
-    <button id="history-redo" class="ghost" data-t="history.redo">Tee uudelleen</button>
+    <button id="history-undo" class="soft" data-t="history.undo">Kumoa</button>
+    <button id="history-redo" class="soft" data-t="history.redo">Tee uudelleen</button>
     <select id="history-branches" aria-label="Muokkaushaarat"></select>
   </div>
   <div class="header-utilities">
@@ -41,8 +41,8 @@
   <div id="output-controls" class="toolbar-group" role="group">
     <span id="mix-host"></span>
     <span class="render-controls">
-      <button id="render" class="ghost">Renderöi video</button>
-      <button id="render-stop" class="ghost hidden">Pysäytä</button>
+      <button id="render" class="soft">Renderöi video</button>
+      <button id="render-stop" class="soft hidden">Pysäytä</button>
     </span>
     <span id="export-dest" class="export-dest" role="radiogroup"></span>
     <button id="export" class="primary">Vie XML</button>
@@ -97,26 +97,23 @@
   <div id="stage" class="stage">
     <p id="stage-empty" class="panel muted stage-empty" data-t="stage.untagged">Nimeä vähintään yksi mikki ja merkitse yksi kamera Puhujat-välilehdellä, niin leikkaus näkyy tässä.</p>
     <section class="panel preview">
-  <div class="preview-head">
-    <h2 id="preview-title" data-t="app.preview">Esikatselu</h2>
-    <span id="zoom-note" class="zoomed hidden"></span>
-    <span id="counts" class="muted"></span>
-  </div>
+  <h2 id="preview-title" class="visually-hidden" data-t="app.preview">Esikatselu</h2>
   <div id="player" class="player is-empty">
     <video id="player-video" preload="metadata" playsinline></video>
     <div class="player-bar">
-      <button id="player-play" type="button" class="ghost" data-t="player.play">Toista / tauko</button>
+      <button id="player-play" type="button" class="soft" data-t="player.play">Toista / tauko</button>
       <span id="player-time" class="player-time">0:00.00</span>
       <span id="player-note" class="muted small"></span>
+      <div class="range-controls" role="group" aria-labelledby="preview-title">
+        <span id="range-fields" class="range-fields hidden">
+          <label class="range-number"><span data-t="range.in">Alku (s)</span><input id="range-in" type="number" step="0.04"></label>
+          <label class="range-number"><span data-t="range.out">Loppu (s)</span><input id="range-out" type="number" step="0.04"></label>
+          <button id="range-clear" type="button" class="soft" data-t="range.clear">Tyhjennä rajaus</button>
+        </span>
+        <button id="mark-in" type="button" class="soft" data-t="range.markIn">Merkitse alku</button>
+        <button id="mark-out" type="button" class="soft" data-t="range.markOut">Merkitse loppu</button>
+      </div>
     </div>
-  </div>
-  <div class="range-controls" role="group" aria-labelledby="preview-title">
-    <button id="mark-in" type="button" class="ghost" data-t="range.markIn">Merkitse alku</button>
-    <button id="mark-out" type="button" class="ghost" data-t="range.markOut">Merkitse loppu</button>
-    <label class="range-number"><span data-t="range.in">Alku (s)</span><input id="range-in" type="number" step="0.04"></label>
-    <label class="range-number"><span data-t="range.out">Loppu (s)</span><input id="range-out" type="number" step="0.04"></label>
-    <button id="range-clear" type="button" class="ghost" data-t="range.clear">Tyhjennä rajaus</button>
-    <span class="muted small" data-t="range.instruction">Napsauta aikajanaa siirtääksesi toistopäätä; I ja O merkitsevät alun ja lopun.</span>
   </div>
   <div class="timeline-wrap">
     <canvas id="bar" height="120"></canvas>
@@ -129,7 +126,10 @@
     </div>
   </div>
   <div id="ruler" class="ruler"></div>
-  <div id="legend" class="legend"></div>
+  <div class="legend-row">
+    <div id="legend" class="legend"></div>
+    <span id="zoom-note" class="zoomed hidden"></span>
+  </div>
 </section>
 
         <section id="angle-picker" class="panel angle-picker hidden"></section>

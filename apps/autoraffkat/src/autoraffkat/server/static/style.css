@@ -53,7 +53,7 @@ header {
   padding: 14px 0 12px;
   /* Läpinäkymätön: aiemmin alareunan liukuvärjäys päästi vierivän sisällön
      pilkun verhon taakse, ja palkki näytti piirtävän sisällön päälle. */
-  background: var(--bg);
+  background: var(--surface-raised);
   border-bottom: 1px solid var(--line);
 }
 
@@ -86,6 +86,8 @@ p { margin: 0; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .hidden, [hidden] { display: none !important; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+                   white-space: nowrap; }
 
 /* Työkalurivi on ryhmitelty tiedostoihin, historiaan ja tulosteisiin. Tila on
    omalla rivillään, jotta valmis videotiedoston polku ei siirtele painikkeita. */
@@ -137,6 +139,12 @@ button.primary { background: var(--accent-fill); border-color: var(--accent-fill
                  font-weight: 600; }
 button.primary:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 button.ghost { background: transparent; }
+/* Aina näkyvä komento sisällön vieressä: täyttö ilman reunaa, ettei se näytä sisällön
+   laatikolta (Selkeä, Buttons ja Controls beside the content). */
+.soft { background: var(--surface-active); border-color: transparent; }
+.soft:hover { border-color: var(--text-secondary); }
+.soft:disabled { background: var(--surface-panel); color: var(--text-disabled); opacity: 1; }
+.soft:disabled:hover { border-color: transparent; }
 button:disabled { cursor: default; opacity: .65; }
 button:disabled:hover { border-color: var(--line); }
 kbd { font: inherit; opacity: .6; margin-left: 4px; }
@@ -516,7 +524,9 @@ input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 90px; }
 .ruler { position: relative; height: 16px; margin-top: 4px; font-size: 12px;
          color: var(--muted); }
 .ruler span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12px; }
+.legend-row { display: flex; gap: 14px; margin-top: 10px; }
+.legend-row .zoomed { margin-left: auto; text-align: right; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px;
             margin-right: 6px; }
 
@@ -695,8 +705,7 @@ tr.reaction td:nth-child(2) { padding-left: 22px; }
 
 /* Zoomausvihje viivaimen oikeaan reunaan. Absoluuttinen kuten muutkin
    viivaimen merkinnät, mutta oikeaan reunaan kiinnitettynä. */
-.preview-head .zoomed { color: var(--accent-text); font-size: 12px; margin-left: auto;
-                        margin-right: 12px; }
+.zoomed { color: var(--text-secondary); font-size: 12px; }
 #bar { cursor: ew-resize; touch-action: none; }
 
 /* Reaktiorivit joita ei viedä: sama tieto, mutta ei lupausta. */
@@ -860,10 +869,14 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 @media (max-width: 720px) { .sync-tl-row { grid-template-columns: 1fr; gap: 3px; } }
 @media (max-width: 720px) { .sync-source { grid-template-columns: 1fr; gap: 6px; } }
 
-.range-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
-.range-number { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
-.range-number input { width: 104px; }
-.range-controls button.active { border-color: var(--accent); color: var(--text); }
+.range-controls, .range-fields { display: flex; align-items: center; gap: 8px; }
+.range-controls { margin-left: auto; }
+.player-bar button { white-space: nowrap; }
+.range-number { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.range-number input { width: 88px; font-variant-numeric: tabular-nums; }
+/* Nimisarake aikajanan vieressä; asteikko alkaa samasta kohdasta kuin jana. */
+.preview { --lane-head: 112px; }
+.timeline-wrap, .ruler { margin-left: var(--lane-head); }
 .timeline-wrap { position: relative; }
 .range-overlay { position: absolute; inset: 0; pointer-events: none; }
 .range-shade { position: absolute; top: 0; bottom: 0; background: var(--selection-range); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
@@ -871,7 +884,7 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 /* Esikatselusoitin (player.js): laaja kuva aikajanan yläpuolella, toistopää viivana. */
 .player { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
 .player video { width: 100%; max-height: 38vh; aspect-ratio: 16 / 9; object-fit: contain;
-                background: var(--surface-sunken); border-radius: 6px; }
+                background: #000; border-radius: 6px; } /* exempt: kuvan musta tausta */
 .player.is-empty video, .player.is-gap video { opacity: 0.25; }
 .player-bar { display: flex; align-items: center; gap: 12px; }
 .player-time { font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -942,18 +955,25 @@ main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap
   body { height: 100vh; box-sizing: border-box; padding-bottom: 12px;
          display: flex; flex-direction: column; overflow: hidden; }
   main.workspace { flex: 1; min-height: 0; }
-  .stage > .cuts { flex: 1; min-height: 120px; display: flex; flex-direction: column; }
-  .stage > .cuts .table-wrap { flex: 1; min-height: 0; max-height: none; }
-  /* Suljettuna lista vie vain otsikkorivinsä, ja kuva saa tilan (2026-12-20). */
-  .stage > .cuts:not([open]) { flex: 0 0 auto; min-height: 0; }
-  .stage:has(> .cuts:not([open])) .player video { max-height: 56vh; }
+  /* Kuva joustaa, muu pitää kokonsa: kiinteä 56 % ikkunasta työnsi asteikon, selitteen ja
+     leikkauslistan alareunan alle, kun puhujia oli neljä (mitattu 1440×900 ja 1280×800). */
+  .stage { overflow-y: auto; }
+  .stage > .panel { flex: none; }
+  .stage > .preview { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .stage > .preview > * { flex: none; }
+  .stage > .preview > .player { flex: 1 0 auto; }
+  .player video { flex: 1 1 0; min-height: 160px; max-height: none; aspect-ratio: auto; }
+  /* Paneeli vierii itse: <details> käärii sisältönsä laatikkoon, jota flex ei kutista. */
+  .stage > .cuts[open] { flex: 0 1 38%; min-height: 190px; overflow-y: auto; }
+  .stage > .cuts .table-wrap { max-height: none; overflow: visible; }
   .sync-panel { max-height: 60vh; overflow: auto; flex-shrink: 0; }
 }
 @media (max-width: 1099px) { main.workspace { grid-template-columns: minmax(0, 1fr); } }
 
 /* Työkalurivi yhdellä rivillä. Näppäinvihjeet näkyvät valikossa ja
    työkaluvihjeissä, eivät rivin napeissa: niille ei ole leveyttä. */
-header { flex-wrap: nowrap; display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+/* Palkki yltää reunasta reunaan: se on säätimien taso, ei sisällön. */
+header { flex-wrap: nowrap; display: flex; align-items: center; gap: 8px; margin: 0 -16px 12px; padding: 10px 16px; }
 header .titles { flex: 0 1 220px; margin-right: 4px; }
 header .titles p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 header button, header summary, header select#history-branches {
@@ -979,7 +999,10 @@ header #mix-host button { max-width: 11rem; overflow: hidden; text-overflow: ell
               border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow-raised); }
 .menu-items button { border: 0; text-align: left; display: flex; justify-content: space-between; }
 .app-prefs { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+@media (max-width: 1099px) { header { flex-wrap: wrap; } }
 body.native-menus header { flex-wrap: nowrap; }
+/* Aputoiminnot ovat valikossa, joten tulosteet pitää työntää itse oikeaan reunaan. */
+body.native-menus header #output-controls { margin-left: auto; padding-left: 0; border-left: 0; }
 
 /* Kortin tekniset tiedot ja mikin säätimet, suljettuna oletuksena. */
 /* Tiedot on kuvake kortin oikeassa yläkulmassa; sisältö aukeaa kortin alle. */
@@ -1005,18 +1028,27 @@ body.empty #media-sync:not(.hidden) ~ #start { display: none; }
 body.empty .sync-panel { margin-top: 12px; max-height: calc(100vh - 28px); overflow: auto; }
 .start-actions { display: flex; gap: 8px; }
 
-/* Mikkirivillä on vain kortti: toista kehystä sen ympärille ei tarvita. */
-.inspector .coverage-audio { border: 0; padding: 0; }
+/* Tarkastin on säätimien taso, vasen puoli sisältöä. Raita on rivi viivan välissä:
+   kortti kortissa paneelissa oli kolme sisäkkäistä kehystä. */
+.inspector > .tab-body > .panel { background: var(--surface-raised); }
+.inspector .patch { gap: 0; }
+.inspector .coverage-track, .inspector .coverage-audio { border: 0; border-radius: 0; padding: 10px 0; }
+.inspector .coverage-track + .coverage-track, .inspector .coverage-audio + .coverage-audio {
+  border-top: 1px solid var(--border-subtle); }
+.inspector .coverage-track .card, .inspector .coverage-audio .card { border: 0; padding: 0; background: none; }
+.inspector .card-details > summary { right: -2px; }
+.inspector .coverage-context { border-top: 0; padding-top: 0; }
 
 /* Lisäasetukset yhtenä suljettuna korttina. */
 .more { border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; margin-top: 10px; }
 .more > summary { cursor: pointer; padding: 9px 0; font-weight: 500; }
 .more[open] { padding-bottom: 10px; }
 
-/* Esikatselun rivien nimet palkin vasemmassa reunassa. */
-.lane-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.lane-labels span { position: absolute; left: 4px; margin-top: 3px; padding: 0 5px; font-size: 12px;
-                    line-height: 16px; border-radius: 4px; background: var(--surface-raised); color: var(--text); }
+/* Esikatselun rivien nimet omassa sarakkeessaan. Rengasta ei tarvita: lappu ei ole värin päällä. */
+.lane-labels { position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--lane-head)); width: calc(var(--lane-head) - 10px); }
+.lane-labels span { position: absolute; left: 0; max-width: 100%; margin-top: 2px; font-size: 12px; line-height: 18px;
+                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+.lane-labels .lane-name { padding: 0 6px; border-radius: 2px; font-weight: 600; }
 
 /* Tuonnin rivi: kuva tai kuuntelu, nimi, kuka, synkkapalkki, tila, tarkistus. */
 .sync-source .thumb { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--surface-sunken); }
