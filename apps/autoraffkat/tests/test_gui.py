@@ -51,7 +51,7 @@ def test_window_config():
     assert config["url"] == "http://127.0.0.1:8731"
     assert config["width"] >= 960
     assert config["height"] >= 600
-    assert config["min_size"] == (960, 600)
+    assert config["min_size"] == (1024, 640)
 
 
 def test_launch_gui_passes_icon(monkeypatch, tmp_path):

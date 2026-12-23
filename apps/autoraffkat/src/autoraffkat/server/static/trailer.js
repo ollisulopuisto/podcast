@@ -505,6 +505,7 @@ function trailerEnv() {
   };
   return {
     T, usable, run,
+    lang: LANG,
     sheetOpen: () => false,
     keysText: (rowId) => {
       const row = trailerShortcut(rowId);

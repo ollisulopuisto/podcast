@@ -1073,7 +1073,7 @@ const STRINGS = {
     'menu.window': 'Window',
     'menu.help': 'Help',
     'menu.minimize': 'Minimize',
-    'menu.closeWindow': 'Close Window',
+    'menu.closeWindow': 'Close window',
     'menu.language': 'Language',
     'lang.fi': 'Suomi',
     'lang.en': 'English',

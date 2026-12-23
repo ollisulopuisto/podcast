@@ -44,6 +44,11 @@ def main(argv: list[str] | None = None) -> int:
 
         return plugin_load(argv[1])
 
+    if argv == ["--selftest-menus"]:
+        from autoraffkat.selftest import menus
+
+        return menus()
+
     if argv == ["--selftest-jit"]:
         from autoraffkat.selftest import main as selftest_main
 

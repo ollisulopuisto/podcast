@@ -7,6 +7,20 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.23.2] - 2026-12-23
+
+### Changed
+- **The accent colour is readable whatever you chose in System Settings.** It still follows the Mac, but text, frames and focus rings are adjusted so that yellow and orange also stand out. The main button is your colour exactly, with black or white text.
+- **Korostusväri erottuu, valitsitpa Järjestelmäasetuksissa minkä tahansa.** Se seuraa yhä Macia, mutta teksti, kehykset ja kohdistus säädetään niin, että myös keltainen ja oranssi näkyvät. Päänappi on tarkalleen valitsemasi väri, teksti musta tai valkoinen.
+- **Menu bar:** View comes before Audio, English menus use Mac capitalisation, and Help has the system's search field.
+- **Valikkorivi:** Näytä on ennen Ääni-valikkoa, englanninkieliset valikot ovat Macin kirjainkoolla ja Ohjeessa on järjestelmän hakukenttä.
+- A sixth speaker has a colour of their own. The smallest window is 1024 × 640.
+- Kuudennella puhujalla on oma väri. Pienin ikkuna on 1024 × 640.
+
+### Fixed
+- The update window can be in Finnish; before, it was always in English.
+- Päivitysikkuna voi olla suomeksi; ennen se oli aina englanniksi.
+
 ## [2026.12.23.1] - 2026-12-23
 
 ### Fixed

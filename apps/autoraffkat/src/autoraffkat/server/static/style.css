@@ -18,23 +18,15 @@
   --sp2: var(--track-2-wave);
   --sp3: var(--track-3-wave);
   --sp4: var(--track-4-wave);
+  --sp5: var(--track-5-wave);
   --grp0: var(--bus-1-spine);
   --grp1: var(--bus-2-spine);
   --grp2: var(--bus-3-spine);
 }
 /* selkea-aliases:end */
 
-/* Aksentti on järjestelmän oma (Selkeä, Decisions 2026-12-12); teal selkea.css:ssä
-   on varaväri jos moottori ei tunne AccentColoria. */
-@supports (color: AccentColor) {
-  :root, [data-theme] {
-    --accent: AccentColor;
-    --accent-text: AccentColor;
-    --text-on-accent: AccentColorText;
-    --accent-subtle: color-mix(in srgb, AccentColor 22%, transparent);
-    --focus-ring: AccentColor;
-  }
-}
+/* Korostus on järjestelmän oma: accent.js laskee sen arvot, ja selkea.css:n teal
+   jää kun järjestelmä ei kerro väriä. */
 
 * { box-sizing: border-box; }
 
@@ -87,7 +79,7 @@ p { margin: 0; }
 
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
 
 /* Työkalurivi on ryhmitelty tiedostoihin, historiaan ja tulosteisiin. Tila on
    omalla rivillään, jotta valmis videotiedoston polku ei siirtele painikkeita. */
@@ -137,9 +129,9 @@ button {
 }
 button:hover { border-color: var(--border-strong); }
 button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--text-on-accent);
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--text-on-accent-fill);
                  font-weight: 600; }
-button.primary:hover { filter: brightness(1.08); }
+button.primary:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 button.ghost { background: transparent; }
 button:disabled { cursor: default; opacity: .65; }
 button:disabled:hover { border-color: var(--line); }
@@ -361,9 +353,9 @@ main {
   position: absolute; left: 1px; right: 1px; top: 50%;
   height: 7px; margin-top: -3.5px;
   background:
-    radial-gradient(circle at 3.5px 50%, var(--tint) 3px, transparent 3.5px),
-    radial-gradient(circle at calc(100% - 3.5px) 50%, var(--tint) 3px, transparent 3.5px),
-    linear-gradient(to right, var(--tint), var(--tint));
+    radial-gradient(circle at 3.5px 50%, var(--tint) 3px, transparent 3.5px), /* exempt: viivan pää, ei liukuväri */
+    radial-gradient(circle at calc(100% - 3.5px) 50%, var(--tint) 3px, transparent 3.5px), /* exempt: viivan pää, ei liukuväri */
+    linear-gradient(to right, var(--tint), var(--tint)); /* exempt: tasainen viiva */
   background-size: 100% 100%, 100% 100%, 100% 2px;
   background-position: 0 0, 0 0, 0 50%;
   background-repeat: no-repeat;
@@ -440,8 +432,9 @@ main {
 .seats { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .seat-frame { position: relative; line-height: 0; border-radius: 6px; overflow: hidden; }
 .seat-frame img { width: 100%; height: auto; display: block; }
-.seat-box { position: absolute; box-sizing: border-box; border: 2px solid var(--tint, var(--text-on-accent));
-            border-radius: 4px; color: var(--text-on-accent); font: 600 11px/1 system-ui, sans-serif;
+.seat-box { position: absolute; box-sizing: border-box; border: 2px solid var(--tint, #fff); /* exempt: kuvan päällä */
+            border-radius: 4px; font: 600 12px/1 system-ui, sans-serif;
+            color: #fff; /* exempt: kuvan päällä */
             padding: 2px 3px; }
 .seat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .seat-name { display: inline-flex; align-items: center; gap: 4px; }
@@ -857,7 +850,7 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .sync-tl-name small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .sync-tl-track { position: relative; height: 30px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .sync-tl-zero { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--muted); }
-.sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 22px; padding: 0 6px; color: var(--text-on-accent); background: var(--accent); }
+.sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 22px; padding: 0 6px; color: var(--text-on-accent-fill); background: var(--accent-fill); }
 /* Luokat tl-*: pelkkä .check/.good osuisi muihin sääntöihin. */
 .sync-tl-bar.tl-good { background: var(--ok); }
 .sync-tl-bar.tl-check { background: var(--warn); }

@@ -225,6 +225,19 @@ def _detach(node: Any) -> None:
         parent.removeItem_(node)
 
 
+def _pywebview_menu(sub: Any) -> str:
+    """``"edit"``, ``"view"`` tai ``""``: pywebviewin valikko sen kohtien toiminnoista.
+
+    Nimestä ei voi päätellä: pywebview nimeää vain alivalikon, AppKit antaa itse
+    kohdalle nimen «NSMenuItem» (Edit ja View jäivät siksi riviin, 2026.12.18.1), ja
+    alivalikon nimi riippuu kielestä. Sama sääntö kuin Selkeässä (Mac, Menus).
+    """
+    actions = {str(i.action()) for i in sub.itemArray()}
+    if actions & set(_NATIVE_EDIT_ACTIONS):
+        return "edit"
+    return "view" if "toggleFullScreen:" in actions else ""
+
+
 def _take_pywebview_menus(main: Any, taken: list | None = None) -> None:
     """Siirtää pywebviewin Edit- ja View-sisällöt pois rivistä ``_kept``iin. ``taken`` kerää
     ``(ylätason kohta, alivalikko, sen kohdat, paikka)``, jotta ne voi palauttaa virheessä."""
@@ -233,18 +246,15 @@ def _take_pywebview_menus(main: Any, taken: list | None = None) -> None:
         sub = item.submenu()
         if sub is None or item.tag() == MENU_TAG:
             continue
-        # Otsikko on alivalikolla: pywebview ei nimeä itse kohtaa, ja AppKit
-        # antaa sille silloin nimeksi «NSMenuItem». Kohdan nimestä luettuna
-        # Edit ja View jäivät riviin omiemme lisäksi (2026.12.18.1).
-        name = str(sub.title())
-        if taken is not None and name in ("Edit", "View"):
+        name = _pywebview_menu(sub)
+        if taken is not None and name:
             taken.append((item, sub, list(sub.itemArray()), original.index(item)))
-        if name == "Edit":
+        if name == "edit":
             _kept["edit"] = [
                 i for i in sub.itemArray() if str(i.action()) in _NATIVE_EDIT_ACTIONS
             ]
             main.removeItem_(item)
-        elif name == "View":
+        elif name == "view":
             _kept["view"] = list(sub.itemArray())
             main.removeItem_(item)
 
@@ -299,6 +309,9 @@ def _draw(spec: list[dict], main: Any, appkit: Any, target: Any) -> None:
                 _detach(kept)
                 sub.addItem_(kept)
         top.setSubmenu_(sub)
+        if menu["id"] == "help":
+            # Järjestelmän hakukenttä: komennon nimi löytää sen kohdan valikosta.
+            appkit.NSApplication.sharedApplication().setHelpMenu_(sub)
         main.insertItem_atIndex_(top, position)
         position += 1
 

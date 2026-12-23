@@ -161,6 +161,7 @@ jobs:
           set -euo pipefail
           app=dist/autoraffkat.app/Contents/MacOS/autoraffkat
           "$app" --selftest-jit
+          "$app" --selftest-menus
           # Liitännäisikkunan lapsi: pakattu binääri ei saa antaa `-m`:ää
           # omalle komentoriville. Tyhjä polku antaa «failed»-rivin, ei ikkunaa.
           set +e

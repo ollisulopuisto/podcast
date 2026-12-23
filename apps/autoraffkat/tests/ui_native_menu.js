@@ -12,10 +12,10 @@ const vm = require('vm');
 const ctx = vm.createContext({ Promise, JSON, String, Set });
 vm.runInContext(
   fs.readFileSync(path.join(process.argv[2], 'native_menu.js'), 'utf8')
-    + '\nthis.api = { nativeMenuSpec, runNativeChoice, createNativeMenuSync, NATIVE_MENUS, TRAILER_MENUS };',
+    + '\nthis.api = { nativeMenuSpec, runNativeChoice, createNativeMenuSync, NATIVE_MENUS, TRAILER_MENUS, titleCase };',
   ctx,
 );
-const { nativeMenuSpec, runNativeChoice, createNativeMenuSync, NATIVE_MENUS, TRAILER_MENUS } = ctx.api;
+const { nativeMenuSpec, runNativeChoice, createNativeMenuSync, NATIVE_MENUS, TRAILER_MENUS, titleCase } = ctx.api;
 
 function env(over = {}) {
   const runs = [];
@@ -45,6 +45,13 @@ out.mixKeys = all.find((i) => i.id === 'mix').keys;
 out.exportRadios = all.filter((i) => i.id === 'export-dest').map((i) => [i.arg, i.checked]);
 out.historyItems = all.filter((i) => i.id === 'history-goto').map((i) => [i.arg, i.checked]);
 out.clipboardEnabled = all.filter((i) => /^edit\./.test(i.id)).map((i) => i.enabled);
+
+out.titled = Object.fromEntries(['Select all', 'Export for', 'Mark in', 'Trailer to 9:16…',
+  'Relink files…', 'Open XML…', 'Merge with previous', 'Back to the start'].map((x) => [x, titleCase(x)]));
+const named = { T: () => 'Näin on' };
+out.englishMenu = ['en', 'fi'].map((lang) => nativeMenuSpec(env({ ...named, lang }))[0].items[0].label);
+out.englishHistory = nativeMenuSpec(env({ lang: 'en' })).flatMap((m) => flat(m.items))
+  .filter((i) => i.id === 'history-goto').map((i) => i.label);
 
 const sheetSpec = nativeMenuSpec(env({ sheetOpen: () => true }));
 const sheetAll = sheetSpec.flatMap((m) => flat(m.items));
