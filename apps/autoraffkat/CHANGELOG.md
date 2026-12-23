@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.23.4] - 2026-12-23
+
+### Changed
+- **Render video is now ⇧⌘E** (Ctrl+Shift+E on Windows), next to ⌘E for Export. ⇧⌘R still works. ⇧⌘E no longer exports the timeline.
+- **Videon renderöinti on nyt ⇧⌘E** (Windowsissa Ctrl+Shift+E), viennin ⌘E:n parina. ⇧⌘R toimii yhä. ⇧⌘E ei enää vie aikajanaa.
+
 ## [2026.12.23.3] - 2026-12-23
 
 ### Changed

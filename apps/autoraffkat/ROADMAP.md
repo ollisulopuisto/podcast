@@ -458,8 +458,10 @@ control audit:
   keeps its arrows and a button reached by keyboard its Space; one focus ring rule; popovers on
   `surface-raised` with a shadow. The bars the content scrolls under stay solid on purpose: they
   hold sentences and pass over video, and at Depth's 60 % the text falls to 3.2–3.8:1 (measured;
-  the limit is 4.5). **Open, for the owner:** ⇧⌘E for Render video (belongs with ⌘E, Export) with
-  ⇧⌘R as the second key; changeable keys; holding ⌘ to see the keys.
+  the limit is 4.5). Selkeä's Depth page has the figures since
+  2026-12-23. **Open:** changeable keys; holding ⌘ to see the keys.
+- **Done (2026.12.23.4), Render video is ⇧⌘E** (belongs with ⌘E, Export); ⇧⌘R stays as the second
+  key. ⇧⌘E used to export the timeline too, and no longer does.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

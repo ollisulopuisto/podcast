@@ -300,7 +300,8 @@ def test_the_old_shortcuts_still_work(run):
     sc = run["scenarios"]
     assert sc["cmdE"] == {"exports": 1, "prevented": True}
     mac = run["platform"] == "mac"
-    assert sc["ctrlShiftE"] == (1 if mac else 2)
+    # Vaihdon kanssa E renderöi, joten vienti ei enää lähde siitä.
+    assert sc["ctrlShiftE"] == 1
     assert sc["ctrlOFromField"] == {"opens": 0 if mac else 1, "prevented": not mac}
     assert sc["cmdEFromSheet"] == {"exports": 1, "closed": True}
 
@@ -311,6 +312,10 @@ def test_shift_tells_apart_the_command_pairs(run):
     pairs = run["scenarios"]["shiftPairs"]
     assert pairs["cmdR"] == ["reload"]
     assert pairs["cmdShiftR"] == ["render"]
+    # ⇧⌘E kuuluu ⌘E:n (vienti) pariksi ja näkyy ensin; vanha ⇧⌘R jää toiseksi.
+    assert pairs["cmdE"] == ["export"]
+    assert pairs["cmdShiftE"] == ["render"]
+    assert pairs["renderKeys"] == ["Meta+Shift+E", "Meta+Shift+R"]
     assert pairs["cmdZ"] == ["undo"]
     assert pairs["cmdShiftZ"] == ["redo"]
 

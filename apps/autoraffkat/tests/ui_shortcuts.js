@@ -500,7 +500,7 @@ const sheetOpen = () => !!sheet().open || sheet().attributes.open !== undefined;
   sc.redrawAllRendersStatic = /function redrawAll\(\)\s*\{\s*renderStatic\(\);/.test(
     fs.readFileSync(path.join(staticDir, 'app.js'), 'utf8'));
 
-  /* Vaihto erottaa parit: ⌘R / ⇧⌘R ja ⌘Z / ⇧⌘Z. Mitataan mikä rivi osuu. */
+  /* Vaihto erottaa parit: ⌘R / ⇧⌘R, ⌘E / ⇧⌘E ja ⌘Z / ⇧⌘Z. Mitataan mikä rivi osuu. */
   const rowFor = (init) => {
     const e = { key: 'x', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, ...init };
     const hit = ev('SHORTCUTS').filter((r) => (r.combos || []).some((c) => context.matchesCombo(c, e)));
@@ -508,6 +508,8 @@ const sheetOpen = () => !!sheet().open || sheet().attributes.open !== undefined;
   };
   sc.shiftPairs = {
     cmdR: rowFor({ key: 'r' }), cmdShiftR: rowFor({ key: 'r', shiftKey: true }),
+    cmdE: rowFor({ key: 'e' }), cmdShiftE: rowFor({ key: 'e', shiftKey: true }),
+    renderKeys: context.ariaKeys(ev('SHORTCUTS').find((r) => r.id === 'render')).split(' ').filter((k) => k.startsWith('Meta')),
     cmdZ: rowFor({ key: 'z' }), cmdShiftZ: rowFor({ key: 'z', shiftKey: true }),
   };
 
