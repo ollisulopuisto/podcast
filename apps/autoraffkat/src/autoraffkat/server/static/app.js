@@ -3217,7 +3217,7 @@ function renderAnglePicker() {
     head.append(auto);
   }
   const close = Object.assign(document.createElement('button'),
-    { type: 'button', className: 'ghost small', textContent: '✕' });
+    { type: 'button', className: 'ghost small quiet', textContent: '✕' });
   close.setAttribute('aria-label', T('angle.close'));
   close.addEventListener('click', closeAnglePicker);
   head.append(close);
@@ -4610,7 +4610,7 @@ function paintSyncPrimary() {
     || Object.keys(mediaImport.edited || {}).length);
   [['media-sync-estimate', !done], ['media-sync-import', done]].forEach(([id, on]) => {
     $(id).classList.toggle('primary', on);
-    $(id).classList.toggle('ghost', !on);
+    $(id).classList.toggle('soft', !on);
   });
 }
 
@@ -4784,7 +4784,7 @@ function renderMediaSync() {
     } else {
       const play = document.createElement('button');
       play.type = 'button';
-      play.className = 'ghost play';
+      play.className = 'soft play';
       play.textContent = '▶';
       play.setAttribute('aria-label', T('sync.playMic', { name: source.name }));
       play.title = T('sync.playMic', { name: source.name });
@@ -4801,8 +4801,13 @@ function renderMediaSync() {
     if (reference) hint.textContent = T('sync.clock');
     else if (estimate && estimate.shift_seconds !== null) {
       const score = Number(estimate.correlation);
-      hint.textContent = `r=${Number.isFinite(score) ? syncDecimal(score, 2) : '—'}`;
-      if (estimate.window_expanded) hint.textContent += ` · ${T('sync.expanded')}`;
+      /* Osuvuusluku on kehittäjän mitta: näkyvissä vain kun rivi pitää tarkistaa. */
+      const match = `r=${Number.isFinite(score) ? syncDecimal(score, 2) : '—'}`;
+      name.title = match;
+      hint.textContent = [
+        syncRowStatus(estimate, estimate.shift_seconds, true, false) === 'check' ? match : '',
+        estimate.window_expanded ? T('sync.expanded') : '',
+      ].filter(Boolean).join(' · ');
     } else if (mediaImport.result) {
       const why = syncRowError(estimate);
       hint.textContent = T('sync.noEstimate') + (why ? ` (${why})` : '');
@@ -4858,7 +4863,7 @@ function renderMediaSync() {
       mediaImport.bars[source.path].track.title = T('sync.editOffset');
       const check = document.createElement('button');
       check.type = 'button';
-      check.className = 'ghost small';
+      check.className = 'soft small';
       check.textContent = T('sync.check');
       check.disabled = !complete;
       check.addEventListener('click', () => playSyncPreview('speaker', source.path));

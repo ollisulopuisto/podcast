@@ -20,7 +20,7 @@
   </div>
   <div class="toolbar">
     <div class="toolbar-group" role="group">
-      <button id="tr-open" class="ghost" data-t="trailer.open">Avaa trailer…</button>
+      <button id="tr-open" class="soft" data-t="trailer.open">Avaa trailer…</button>
     </div>
     <div id="tr-output" class="toolbar-group tr-output" role="group">
       <span id="tr-dest" class="export-dest" role="radiogroup"></span>
@@ -43,9 +43,8 @@
       <span data-t="trailer.layout">Asettelu</span>
       <div id="tr-layout" class="export-dest" role="group"></div>
     </div>
-    <p class="muted" data-t="trailer.handoff">Lisää oma video ja tekstitys Final Cutissa. Säädä ääni siellä.</p>
-    <h2 id="tr-view-title" data-t="trailer.framing">Kehystys</h2>
-    <p class="muted" data-t="trailer.framingHelp">Vedä kuvaa vaakasuunnassa siirtääksesi kohdetta. Vihreä laatikko on puolikas, sininen koko ruutu.</p>
+    <h2 id="tr-view-title" class="visually-hidden" data-t="trailer.framing">Kehystys</h2>
+    <p class="muted" data-t="trailer.framingHelp">Vedä kuvaa vaakasuunnassa siirtääksesi kohdetta. Option+raahaus siirtää vain paneelia.</p>
     <div class="tr-stage">
       <div id="tr-frame" class="tr-frame" aria-label="Lähdekuva">
         <img id="tr-img" alt="" draggable="false">
@@ -54,6 +53,7 @@
       </div>
       <canvas id="tr-comp" class="tr-comp" width="270" height="480" aria-label="Esikatselu"></canvas>
     </div>
+    <p class="muted small" data-t="trailer.handoff">Lisää oma video ja tekstitys Final Cutissa. Säädä ääni siellä.</p>
   </section>
   <section class="panel tr-splice" aria-labelledby="tr-splice-title">
     <h2 id="tr-splice-title" data-t="trailer.splice">Pilkonta</h2>
@@ -68,11 +68,11 @@
       <input id="tr-min" type="number" min="0.3" max="30" step="0.1" value="1"></label>
     <label class="tr-field hidden" id="tr-every-row"><span data-t="trailer.every">Joka (s)</span>
       <input id="tr-every" type="number" min="0.5" max="600" step="0.5" value="3"></label>
-    <button id="tr-apply" class="ghost" data-t="trailer.apply" disabled>Pilko uudestaan</button>
-    <p class="muted" data-t="trailer.applyHelp">Uusi pilkonta poistaa käsin tehdyt kehykset.</p>
+    <button id="tr-apply" class="soft" data-t="trailer.apply" disabled>Pilko uudestaan</button>
+    <p class="muted small" data-t="trailer.applyHelp">Uusi pilkonta poistaa käsin tehdyt kehykset.</p>
     <h3 id="tr-count"></h3>
-    <p class="muted" data-t="trailer.keys">↑/↓ valitsee palan, ←/→ siirtää kehystä (⇧ suurempi askel), M yhdistää edelliseen.</p>
     <ol id="tr-list" class="tr-list"></ol>
+    <p class="muted small" data-t="trailer.keys">↑/↓ valitsee palan, ←/→ siirtää kehystä (⇧ suurempi askel), M yhdistää edelliseen.</p>
   </section>
 </main>
 <script src="/static/accent.js"></script>
