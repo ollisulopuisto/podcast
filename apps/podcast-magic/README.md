@@ -245,6 +245,17 @@ audio, or none, runs on the usual rule and says so. A session with no muted
 stretch at all stops with an explanation instead of running as if it had
 learned something.
 
+**Also mute the stretches where only somebody else talks.** With at least ten
+such words on a track, and ten of the owner's, the program learns for each
+microphone who is speaking, from the level of the word and how much of every
+other person leaks into that microphone. That replaces the threshold and
+"Margin to loudest" for the track, so a loud and a quiet microphone no longer
+share one limit. Words you left open in the edited part always stay. The log
+says for each track whether this was learned, and why not if it was not. It
+has been measured on constructed conversations, not yet on a real session, and
+it gets worse if the leak grows later in the recording. The method follows
+[CleanSlate](https://github.com/Today20092/podcast-bleed-reducer) (MIT).
+
 Stretches you muted by hand stay muted: words Whisper heard inside them do not
 open them again. The numbers (90, 1 dB, 0.3 s windows, 3 s, 3 dB) are taste,
 not measurements, and live in `silence/calibrate.py`; check the log of the
