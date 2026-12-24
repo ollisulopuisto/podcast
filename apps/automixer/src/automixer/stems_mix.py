@@ -26,7 +26,7 @@ import threading
 from dataclasses import asdict
 from types import SimpleNamespace
 
-from speechmix import blocks, chain, envelopes, masks, panning, programme, stems
+from speechmix import blocks, chain, delivery, envelopes, masks, panning, programme, stems
 from speechmix.timeline import Span, Track
 
 from . import events as live
@@ -300,6 +300,22 @@ def flags(session_path: str, path: str, loader=None) -> int:
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def _deliver(output: str, target: str, chapters, kbps: int | None) -> None:
+    """Yksi valmis tiedosto miksauksesta, ja mitä siitä tarkistettiin."""
+    made = delivery.deliver(output, target, chapters, kbps)
+    if made.ok:
+        _log(f"delivered and checked → {made.path}")
+    else:
+        why = [made.error] if made.error else [
+            f"{c.name}: {c.detail}" for c in made.checks if not c.ok
+        ]
+        _log(f"! {os.path.basename(target)} was not delivered: {'; '.join(why)}. "
+             f"The mix is fine: {output}")
+    live.emit("delivered", path=made.path, format=made.format, ok=made.ok,
+              checks=[asdict(c) for c in made.checks],
+              **({"error": made.error} if made.error else {}))
+
+
 def mix(
     session_path: str,
     output: str,
@@ -324,6 +340,9 @@ def mix(
     loader=None,
     progress=None,
     events: bool = False,
+    formats=(),
+    kbps: int | None = None,
+    chapters=(),
 ) -> stems.StemResult:
     """Miksaa istunnon ``output``iin. Palauttaa ohjelman tason tulokset.
 
@@ -351,7 +370,19 @@ def mix(
     ``cache``: käsitellyt puheraidat otetaan välimuistista, kun raidan syöte ja
     ketjun asetukset ovat samat (``stem_cache``). ``None`` on
     ``AUTOMIXER_CACHE`` (oletus päällä), ``False`` ohittaa välimuistin.
+
+    ``formats``: valmiista miksauksesta tehtävät tiedostot (``mp3``, ``m4a``,
+    ``flac``) ``output``in viereen, bittinopeutena ``kbps`` ja mukana
+    ``chapters`` (``delivery.Chapter``, sekunteja miksauksen alusta). Jokainen
+    avataan ja tarkistetaan (``speechmix.delivery``). Epäonnistunut toimitus
+    kerrotaan (``delivered``, ``ok: false``) mutta ei kaada miksausta: WAV on
+    valmis ja hyvä.
     """
+    targets = [f"{os.path.splitext(output)[0]}.{kind}" for kind in dict.fromkeys(formats)]
+    for target in targets:
+        delivery.check_target(output, target)
+    if kbps is not None:
+        kbps = delivery.check_kbps(kbps)
     if keep_music_level and bed_under_speech_db is not None:
         raise ValueError(
             "keep_music_level and bed_under_speech_db exclude each other "
@@ -394,6 +425,12 @@ def mix(
         if not speech and not music and not mastered:
             raise stems.StemError("no audio tracks in the session")
         seconds = loaded.duration
+        late = [c.title for c in chapters if c.start >= seconds] if targets else []
+        if late:
+            raise stems.StemError(
+                f"chapters start after the end of the session ({_mmss(seconds)}): "
+                + ", ".join(late)
+            )
 
         def placed(path: str, name: str) -> Track:
             # Kaikki stemit ovat aikajanan mittaisia ja alkavat nollasta:
@@ -732,6 +769,9 @@ def mix(
              f"limiting {result.program_limit_cost:.1f} LU → {output}")
         live.emit("mastered", lufs=result.program_lufs, lift_db=result.program_boost,
                   limiting_lu=result.program_limit_cost)
+        for target in targets:
+            tick(96, f"writing {os.path.basename(target)}")
+            _deliver(output, target, chapters, kbps)
         tick(100, "done")
         live.emit("done", path=output)
         return result

@@ -7,6 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.24.1] - 2026-12-24
+
+### Added
+- **The finished file, with chapters, checked.** `--deliver mp3|m4a|flac` writes the file to publish beside the WAV, `--chapters FILE` (Podcasting 2.0 JSON) puts the chapters into it, and `--deliver-kbps N` sets the bit rate. Every delivered file is opened again and decoded to its end; its length, sample rate, channels, level and chapters must match the mix, or it is not left behind. A failure is told and the WAV stays. With `--events` each file is one `delivered` event. For kuulas folders and Hindenburg sessions; without the flags nothing changes. The idea is from [Altered Audio Editor](https://github.com/geekcastradio/altered-audio-editor); no code is. Not yet tried on a real episode or in a podcast app.
+
 ## [2026.12.14.2] - 2026-12-14
 
 ### Added
