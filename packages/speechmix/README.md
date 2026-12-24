@@ -67,6 +67,21 @@ name.
 
 Ducking is after. A level rider is before.
 
+## The finished file
+
+`delivery.py` turns a mix (a WAV) into what is published: MP3, M4A or FLAC,
+with chapters. It writes under a partial name, decodes the file to its end,
+compares it with the WAV (length, sample rate, channels, level, chapters) and
+renames it only when everything matched. A failure is returned, not raised:
+`Delivery.ok`, `checks`, `error`. An hour takes about 40 s on an M1 Max.
+
+An M4A whose first chapter starts later than zero gets a leading `–` entry,
+because the format would otherwise stretch that chapter back to the start.
+
+Chapters in the export and checking the finished file are ideas from
+[Altered Audio Editor](https://github.com/geekcastradio/altered-audio-editor)
+(GPL-3.0). No code was taken.
+
 ## The third seam: the plug-in's own window
 
 `editor.py` is a child process, and both ends of it are here. A plug-in's
