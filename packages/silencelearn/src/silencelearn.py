@@ -61,7 +61,39 @@ puhetta **taukoineen**, joten sen puheen taso on ikkunoiden yläneljännes
 (``SPEECH_PERCENTILE_TRANSCRIPT``), ei alaneljännes: se olisi tauko. Kutsuja
 antaa vain ``level`` ja ``missing``; sanoja ei kysytä.
 
-Mikään tässä tiedostossa olevista luvuista ei ole mitattu. Ne ovat makuarvoja
+**Kuka puhuu, opittuna (``Voice``).** Yksi desibeliraja olettaa että mikit
+vuotavat toisiinsa samalla tavalla, eivätkä ne vuoda. Kun muokatulla ajalla on
+tarpeeksi sanoja kummastakin lajista, jokaiselle raidalle sovitetaan pieni
+logistinen malli: sanan taso ja paljonko se ylittää sen, mitä kunkin muun
+mikin puhujasta kuuluisi tähän vuotona. Käyttäjän vaimennus on opetus: vaimennetun alueen sana ei ole tämän
+mikin puhujan, vaimentamaton on. Raidat ovat toisistaan riippumattomia, joten
+päällekkäinen puhe jää molemmille.
+
+Ajatus on CleanSlate-ohjelmasta (https://github.com/Today20092/podcast-bleed-reducer,
+MIT, Copyright (c) 2026 CleanSlate contributors): yksi L2-säännöllistetty
+logistinen malli raitaa kohti, ihmisen merkitsemistä esimerkeistä, ylitys
+odotetusta vuodosta, vakioidut piirteet ja kieltäytyminen huonosta opetuksesta. Koodi on oma: täällä yksikkö
+on litteroitu sana eikä 32 ms:n kehys, eikä puheentunnistinta tai mikkien
+välistä korrelaatiota ole.
+
+Mitattu 2026-12-24 rakennetuilla kolmen mikin keskusteluilla (puhesynteesi,
+huonekaiku, 7 min, kuusi arvontaa joita säädöissä ei käytetty, litterointi
+kuulee 40 % muiden sanoista, muokattu alku 3 min). Päällekkäisistä omista
+sanoista kadonnut / vuotosanoista läpi:
+
+    vuoto            6 dB:n sääntö     opittu ero-raja    ``Voice``
+    −20..−12 dB      14,3 % /  0,1 %   0,2 % / 54,5 %     0,2 % /  0,2 %
+    −16..−6 dB       13,3 % /  9,3 %   1,2 % / 66,1 %     3,8 % /  0,9 %
+    −10..−3 dB        9,7 % / 38,6 %   0,8 % / 77,2 %     8,5 % /  2,1 %
+    vahvistus ±8 dB  20,0 % / 30,4 %   7,1 % / 66,2 %     6,1 % /  5,1 %
+    liukuu +5 dB     10,1 % / 33,8 %   0,6 % / 86,2 %     1,2 % / 28,2 %
+
+Yksin puhutuista sanoista ``Voice`` hukkasi enintään 0,2 %. Vuoto joka kasvaa
+muokatun alun jälkeen (viimeinen rivi) on sen heikko kohta.
+
+Oikealla, käsin muokatulla istunnolla mallia ei ole mitattu.
+
+Muut tämän tiedoston luvut eivät ole mitattuja. Ne ovat makuarvoja
 ja ensimmäisen oikean istunnon tarkistamatta: aja oppiminen istunnolla ja
 katso lokista mitä raita sai.
 """
@@ -71,7 +103,7 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from itertools import pairwise
-from math import floor, isnan
+from math import exp, floor, isnan, log1p
 from operator import itemgetter
 from typing import Protocol
 
@@ -137,6 +169,44 @@ GAP_MARGIN_DB = 2.0
 # Kynnys jää tämän verran alle hiljaisimman päästettävän sanan. Makuarvo.
 KEEP_MARGIN_DB = 0.5
 
+# ``Voice``: sana on omaa puhetta kun malli antaa sille vähintään tämän. Alle
+# puolikas, koska kadonnut puhe on pahempi virhe kuin läpi päässyt vuoto.
+# Mitattu samanlaisilla keskusteluilla (−10..−3 dB, 3 min) ensimmäisellä
+# piirrejoukolla, ennen odotettua vuotoa: 0,5 hukkasi 3,0 %
+# omista sanoista ja päästi 3,9 % vuodosta, 0,3 1,6 % ja 6,2 %, 0,15 0,7 % ja
+# 21,7 %.
+VOICE_SHARE = 0.3
+
+# Esimerkkisanoja kummastakin lajista vähintään näin monta. Vaimennetuista
+# lasketaan vain ne, joiden aikana jokin muu mikki on kovempi: hiljaisuus ei
+# kerro vuodosta. Makuarvo.
+MIN_VOICE_WORDS = 10
+
+# Malli hylätään, jos se ei toista edes omaa opetustaan: vähintään näin suuri
+# osa vaimentamattomista sanoista jää ja vaimennetuista putoaa. Vaimentamattomien
+# joukossa on aina vuotosanoja (kaksi puhuu yhtä aikaa), joten raja on kaukana
+# sadasta. Makuarvo.
+MIN_VOICE_FIT = 0.75
+
+# Ylitys rajataan: kun sana on näin paljon odotetun vuodon yllä, se on omaa
+# puhetta eikä lisä kerro enempää. Ilman rajaa yksin puhutut sanat (kymmeniä
+# desibelejä yli) vetivät rajan niin ylös, että päällekkäisen puheen hiljaisempi
+# puhuja putosi. Mitattu (−16..−6 dB, 3 min), päällekkäisistä omista sanoista
+# kadonnut / vuodosta läpi: 8 dB 2,3 % / 1,4 %, 12 dB 3,9 % / 1,1 %, 20 dB
+# 5,5 % / 0,8 %.
+VOICE_EXCESS_CAP = 12.0
+
+# Odotettu vuoto mikille josta ei ole tarpeeksi esimerkkejä: autoraffkatissa
+# mitattu mediaani 12,8 dB pyöristettynä. Esimerkkien määrä on makuarvo.
+UNKNOWN_LEAK_DB = 12.0
+MIN_LEAK_WORDS = 5
+
+# Säännöllistys on CleanSlaten arvo (0,01 keskitappiosta). Tasoja rajataan
+# alhaalta, jottei digitaalinen hiljaisuus venytä asteikkoa (makuarvo).
+VOICE_L2 = 0.01
+VOICE_FLOOR_DB = -80.0
+VOICE_STEPS = 50
+
 # Klipeistä oppiessa vaimentamattomia ikkunoita pitää olla näin monta, jotta
 # puheen taso lasketaan ja vartija toimii: kuusi ikkunaa on noin sekunti
 # (WINDOW + 5 × HOP = 1,05 s). Makuarvo, ei mitattu.
@@ -145,9 +215,11 @@ MIN_SPEECH_WINDOWS = 6
 __all__ = [
     "BLEED_GAP_PERCENTILE", "BLOCK_GAP", "FLOOR_DB", "GAP_MARGIN_DB", "GUARD_DB", "HOP",
     "KEEP_MARGIN_DB", "MARGIN_DB", "MIN_BLEED_FRAMES", "MIN_SECONDS",
-    "MIN_SPEECH_WINDOWS", "MIN_SPEECH_WORDS", "PERCENTILE", "SPEECH_GAP_PERCENTILE",
+    "MIN_SPEECH_WINDOWS", "MIN_SPEECH_WORDS", "MIN_VOICE_FIT", "MIN_VOICE_WORDS",
+    "PERCENTILE", "SPEECH_GAP_PERCENTILE",
     "SPEECH_PERCENTILE_TRANSCRIPT", "SPEECH_PERCENTILE_VETTED", "SPEECH_WORDS",
-    "WINDOW", "Calibration", "Clip", "Levels", "Region", "Source", "Track",
+    "VOICE_SHARE", "WINDOW", "Calibration", "Clip", "Levels", "Region", "Source",
+    "Track", "Voice",
     "calibrate", "calibrate_clips", "horizon", "percentile",
 ]
 
@@ -206,6 +278,177 @@ class Source(Protocol):
         """Puuttuiko jokin äänitiedosto (selittää tyhjän tuloksen)."""
 
 
+def _voice_features(
+    mine: float, others: list[float | None], leaks: tuple[float, ...]
+) -> list[float]:
+    """Taso, ylitys jokaisen muun mikin odotetusta vuodosta ja niistä pienin.
+
+    Mittaamaton mikki on kuin hiljainen: tiedon puute ei saa viedä sanaa.
+    """
+    mine = max(mine, VOICE_FLOOR_DB)
+
+    def excess(level: float | None, leak: float) -> float:
+        if level is None:
+            return VOICE_EXCESS_CAP
+        over = mine - (max(level, VOICE_FLOOR_DB) - leak)
+        return max(-VOICE_EXCESS_CAP, min(VOICE_EXCESS_CAP, over))
+
+    over = [excess(level, leak) for level, leak in zip(others, leaks, strict=True)]
+    return [mine, *over, min(over)]
+
+
+def _leaks(count: int, muted: list[tuple]) -> tuple[float, ...]:
+    """Kuinka paljon hiljempaa kukin muu kuuluu tähän mikkiin kuin omaansa, dB.
+
+    Mediaani vaimennetuista sanoista joiden aikana juuri se mikki on kovin.
+    """
+    gaps: list[list[float]] = [[] for _ in range(count)]
+    for mine, others in muted:
+        heard = [(level, k) for k, level in enumerate(others) if level is not None]
+        if heard and max(heard)[0] > mine:
+            level, k = max(heard)
+            gaps[k].append(level - mine)
+    return tuple(
+        percentile(g, 50.0) if len(g) >= MIN_LEAK_WORDS else UNKNOWN_LEAK_DB for g in gaps
+    )
+
+
+def _sigmoid(z: float) -> float:
+    return 1.0 / (1.0 + exp(-max(-60.0, min(60.0, z))))
+
+
+@dataclass(frozen=True)
+class Voice:
+    """Yhden raidan malli: onko sana tämän mikin puhujan."""
+
+    others: tuple[str, ...]            # muiden raitojen nimet, piirteiden järjestys
+    leaks: tuple[float, ...]           # kunkin odotettu vuoto tähän mikkiin, dB
+    means: tuple[float, ...]
+    scales: tuple[float, ...]          # 0 = piirre ei vaihdellut, ei käytössä
+    weights: tuple[float, ...]
+    bias: float
+    own_words: int = 0                 # opetuksen vaimentamattomat sanat
+    muted_words: int = 0
+
+    def share(self, mine: float, others: dict[str, float | None]) -> float:
+        """0–1. Raitojen luvut eivät summaudu yhteen: kaksi voi puhua."""
+        row = _voice_features(mine, [others.get(name) for name in self.others], self.leaks)
+        return _sigmoid(self.bias + sum(
+            w * (x - m) / s
+            for x, m, s, w in zip(row, self.means, self.scales, self.weights, strict=True)
+            if s
+        ))
+
+    def owns(self, mine: float, others: dict[str, float | None]) -> bool:
+        return self.share(mine, others) >= VOICE_SHARE
+
+
+def _solve(matrix: list[list[float]], right: list[float]) -> list[float]:
+    """Gaussin eliminointi. Matriisi on symmetrinen ja positiivinen (L2)."""
+    n = len(right)
+    rows = [[*row, value] for row, value in zip(matrix, right, strict=True)]
+    for i in range(n):
+        pivot = max(range(i, n), key=lambda k: abs(rows[k][i]))
+        rows[i], rows[pivot] = rows[pivot], rows[i]
+        for k in range(i + 1, n):
+            factor = rows[k][i] / rows[i][i]
+            for j in range(i, n + 1):
+                rows[k][j] -= factor * rows[i][j]
+    out = [0.0] * n
+    for i in reversed(range(n)):
+        out[i] = (rows[i][n] - sum(rows[i][j] * out[j] for j in range(i + 1, n))) / rows[i][i]
+    return out
+
+
+def _fit_logistic(rows: list[list[float]], own: list[bool]) -> list[float]:
+    """Newtonin askeleet, puolitettuina kunnes tappio pienenee.
+
+    Rivit on jo vakioitu; viimeinen paino on vakio, jota ei säännöllistetä
+    (pieni luku pitää matriisin kääntyvänä).
+    """
+    count = len(rows)
+    full = [[*row, 1.0] for row in rows]
+    size = len(full[0])
+    ridge = [VOICE_L2] * (size - 1) + [1e-9]
+
+    def loss(w: list[float]) -> float:
+        total = 0.0
+        for row, y in zip(full, own, strict=True):
+            z = sum(a * b for a, b in zip(row, w, strict=True))
+            total += max(z, 0.0) - (z if y else 0.0) + log1p(exp(-abs(z)))
+        return total / count + sum(r * a * a for r, a in zip(ridge, w, strict=True)) / 2
+
+    weights = [0.0] * size
+    best = loss(weights)
+    for _step in range(VOICE_STEPS):
+        gradient = [r * w for r, w in zip(ridge, weights, strict=True)]
+        hessian = [[ridge[i] if i == j else 0.0 for j in range(size)] for i in range(size)]
+        for row, y in zip(full, own, strict=True):
+            p = _sigmoid(sum(a * b for a, b in zip(row, weights, strict=True)))
+            miss, curve = (p - y) / count, p * (1 - p) / count
+            for i, a in enumerate(row):
+                gradient[i] += miss * a
+                for j in range(size):
+                    hessian[i][j] += curve * a * row[j]
+        move = _solve(hessian, gradient)
+        scale = 1.0
+        while scale > 1e-4:
+            tried = [w - scale * m for w, m in zip(weights, move, strict=True)]
+            value = loss(tried)
+            if value < best:
+                break
+            scale /= 2
+        else:
+            break
+        done = best - value < 1e-10
+        weights, best = tried, value
+        if done:
+            break
+    return weights
+
+
+def _learn_voice(
+    names: tuple[str, ...], own: list[tuple], muted: list[tuple]
+) -> tuple[Voice | None, str]:
+    """Malli sanoista ``(oma taso, muiden tasot)``, tai ``None`` ja syy."""
+    if not names:
+        return None, "yksi raita: ei mihin verrata"
+    leaked = sum(
+        1 for mine, others in muted if any(o is not None and o > mine for o in others)
+    )
+    if len(own) < MIN_VOICE_WORDS or leaked < MIN_VOICE_WORDS:
+        return None, (f"esimerkkejä liian vähän: {len(own)} vaimentamatonta sanaa, "
+                      f"{leaked} vaimennettua toisen puhuessa, "
+                      f"kumpiakin vähintään {MIN_VOICE_WORDS}")
+    leaks = _leaks(len(names), muted)
+    rows = [_voice_features(mine, list(others), leaks) for mine, others in (*own, *muted)]
+    labels = [True] * len(own) + [False] * len(muted)
+    columns = list(zip(*rows, strict=True))
+    means = [sum(c) / len(c) for c in columns]
+    scales = [
+        (sum((x - m) ** 2 for x in c) / len(c)) ** 0.5
+        for c, m in zip(columns, means, strict=True)
+    ]
+    scales = [s if s > 1e-6 else 0.0 for s in scales]
+    standard = [
+        [(x - m) / s if s else 0.0 for x, m, s in zip(row, means, scales, strict=True)]
+        for row in rows
+    ]
+    *weights, bias = _fit_logistic(standard, labels)
+    voice = Voice(names, leaks, tuple(means), tuple(scales), tuple(weights), bias,
+                  len(own), len(muted))
+    others_of = [dict(zip(names, others, strict=True)) for _mine, others in (*own, *muted)]
+    kept = [voice.owns(mine, others) for (mine, _), others in
+            zip((*own, *muted), others_of, strict=True)]
+    stays = sum(kept[: len(own)]) / len(own)
+    drops = 1 - sum(kept[len(own):]) / len(muted)
+    if min(stays, drops) < MIN_VOICE_FIT:
+        return None, (f"vaimennetut ja vaimentamattomat sanat eivät erotu toisistaan "
+                      f"({100 * stays:.0f} % omista jäisi, {100 * drops:.0f} % "
+                      "vaimennetuista putoaisi)")
+    return voice, ""
+
+
 @dataclass
 class Calibration:
     """Yhden raidan opittu kynnys ja ero-raja, tai syy miksi niitä ei ole."""
@@ -229,6 +472,10 @@ class Calibration:
     # niistä, joka on kynnyksen yläpuolella (``None`` = ei vaimentamattomia).
     unmuted_frames: int = 0
     kept_share: float | None = None
+    # Malli siitä onko sana tämän mikin puhujan, tai ``None`` ja syy. Kun malli
+    # on, se korvaa sekä kynnyksen että ero-rajan.
+    voice: Voice | None = None
+    voice_note: str = ""
 
 
 def percentile(values: list[float], q: float) -> float:
@@ -417,10 +664,26 @@ def calibrate(tracks: list[Track], source: Source) -> dict[str, Calibration]:
                     return levels
         return levels
 
+    def examples(name: str, muted: bool) -> list[tuple]:
+        """Muokatun ajan sanat: ``(oma taso, muiden tasot)``."""
+        rows = []
+        for region in regions[name]:
+            if region.muted != muted:
+                continue
+            for _ws, _wl, start, end in words.in_region(region):
+                mine = level_at(name, start, end) if start < edited else None
+                if mine is not None:
+                    rows.append((mine, tuple(
+                        level_at(o.name, start, end) for o in tracks if o.name != name)))
+        return rows
+
     out: dict[str, Calibration] = {}
     for track in tracks:
         name = track.name
         found = Calibration()
+        found.voice, found.voice_note = _learn_voice(
+            tuple(t.name for t in tracks if t.name != name),
+            examples(name, muted=False), examples(name, muted=True))
         muted_levels: list[float] = []
         bleed_levels: list[float] = []
         bleed_gaps: list[float] = []

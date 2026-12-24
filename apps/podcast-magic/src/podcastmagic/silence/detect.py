@@ -209,6 +209,7 @@ def dominant_words(
     cache: AudioCache | None = None,
     extra_dir: str = "",
     margins: dict | None = None,
+    voices: dict | None = None,
 ) -> dict:
     """Raita -> onko sen jokainen sana omaa puhetta vai vuotoa.
 
@@ -216,6 +217,10 @@ def dominant_words(
     joille käyttäjän vaimennuksista on opittu oma ero-raja
     (``calibrate.Calibration.dominance``). Muilla raidoilla käytetään
     oletusta.
+
+    ``voices`` (raita -> ``silencelearn.Voice``) korvaa koko desibelisäännön
+    raidoilla joille on opittu malli: se tietää kuinka paljon kukin toinen
+    mikki vuotaa juuri tähän.
 
     **Tämä on kopio, ei tuonti.** Sama päätös samalla vakiolla on jo
     ``speechmix.grid.speech_grid``issa (``DOMINANCE_DB = 6.0``,
@@ -242,8 +247,8 @@ def dominant_words(
     Tyhjä tulos tarkoittaa «sääntöä ei sovelleta»: yksi raita, ei sanoja,
     tai ``dominance`` nollassa. Yhdellä mikillä ei ole mihin verrata.
     """
-    margins = margins or {}
-    if (settings.dominance <= 0 and not margins) or len(session.tracks) < 2:
+    margins, voices = margins or {}, voices or {}
+    if (settings.dominance <= 0 and not margins and not voices) or len(session.tracks) < 2:
         return {}
     windows = probe_windows(session)
     if not windows:
@@ -293,6 +298,14 @@ def dominant_words(
     out = {}
     for row, track in enumerate(session.tracks):
         mine = [i for i, (_s, _e, name) in enumerate(windows) if name == track.name]
+        voice = voices.get(track.name)
+        if voice is not None:
+            for i in mine:
+                if measured[row, i]:
+                    keep[row, i] = voice.owns(float(levels[row, i]), {
+                        other.name: float(levels[k, i]) if measured[k, i] else None
+                        for k, other in enumerate(session.tracks) if k != row
+                    })
         out[track.name] = keep[row, mine]
     return out
 
@@ -305,6 +318,7 @@ def speech_intervals(
     extra_dir: str = "",
     dominance=None,
     calibration=None,
+    edited: float = 0.0,
 ) -> TrackResult:
     """Yhden raidan puhejaksot aikajanalla.
 
@@ -315,6 +329,9 @@ def speech_intervals(
     vaimennetuista alueista opittu kynnys: kun siinä on kynnys, sana jonka taso
     jää sen alle on hiljainen, pohja + herkkyys -sääntö jää käyttämättä.
     Ilman kynnystä (ei opittu) raita ajetaan tavallisella säännöllä. Kun
+    siinä on malli (``voice``), ``dominance`` on jo mallin päätös, tasoa ei
+    verrata mihinkään, ja muokatun ajan (``edited``) vaimentamattomat sanat
+    jäävät: käyttäjä on kuullut ne, ja hänen merkintänsä voittaa mallin. Kun
     ``settings.learn`` on päällä, käsin vaimennetun alueen sanat eivät avaa
     sitä: ne lasketaan mutta eivät koskaan päädy kuuluviin jaksoihin.
     """
@@ -322,6 +339,7 @@ def speech_intervals(
     cache = cache or AudioCache()
     missing: set[str] = set()
     floors: dict[str, float] = {}
+    learned_voice = calibration is not None and calibration.voice is not None
 
     for region in track.regions:
         hand_muted = settings.learn and is_muted(region)
@@ -333,6 +351,10 @@ def speech_intervals(
             # arvaus, ja kynnys on opittu juuri tällaisista alueista.
             if hand_muted:
                 result.words_hand_muted += 1
+                continue
+
+            if learned_voice and start < edited:
+                result.intervals.append((start, end))
                 continue
 
             # Vuototarkistus ennen kynnystä: se on tarkempi vastaus samaan
@@ -360,7 +382,9 @@ def speech_intervals(
                         if path not in floors:
                             floors[path] = noise_floor_of(samples)
                         level = audio_io.dbfs(samples, word.start, word.end)
-                        if calibration is not None and calibration.threshold is not None:
+                        if learned_voice:
+                            limit = -np.inf
+                        elif calibration is not None and calibration.threshold is not None:
                             limit = calibration.threshold
                         else:
                             limit = floors[path] + settings.sensitivity

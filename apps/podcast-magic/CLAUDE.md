@@ -220,6 +220,21 @@ on helppo tehdä väärin:
   `split_track` avaisi alueen uudestaan jos Whisper kuuli siinä sanan. Ilman
   `learn`ia käytös on ennallaan.
 
+### Opittu puhuja
+
+Kun muokatulla ajalla on vähintään `MIN_VOICE_WORDS` omaa sanaa ja yhtä monta
+vaimennettua sanaa toisen puhuessa, `Calibration.voice` ratkaisee kynnyksen
+**ja** ero-rajan sijaan (`dominant_words(voices=…)`). Kolme asiaa:
+
+* **Käyttäjän merkintä voittaa mallin.** Muokatun ajan vaimentamattomat sanat
+  jäävät, vaikka malli pudottaisi ne (`speech_intervals(edited=…)`).
+* **Mittaamaton ei päätä.** Sana jonka tasoa ei saatu jää, ja puuttuva naapuri
+  on kuin hiljainen.
+* **Colab-skripti ei käytä mallia**, kuten ei ero-rajaakaan.
+
+Mittaukset ja lähde (CleanSlate, MIT) ovat `silencelearn`in moduulissa.
+**Oikealla käsin muokatulla istunnolla tätä ei ole vielä kokeiltu.**
+
 ### Sidechain
 
 Muiden raitojen vaimennukset ovat todiste samalta ajalta (`horizon`: viimeisen
