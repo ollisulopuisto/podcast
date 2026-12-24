@@ -57,7 +57,7 @@ jobs:
         # samasta askeleesta on kaksi versiota joista toinen vanhenee.
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Testien ffmpeg tulee järjestelmästä: kehityksessä binääri haetaan
       # PATHista, ja vasta pakattu ohjelma käyttää niputettua.
@@ -71,13 +71,14 @@ jobs:
         if: matrix.platform == 'windows'
         run: choco install ffmpeg -y --no-progress
 
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          enable-cache: true
+          enable-cache: ${{ github.ref_type != 'tag' }}
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          package-manager-cache: false
 
       # Työtila, ei yksi jäsen: jaettu työkalusto (pytest, ruff) on juuren
       # `dependency-groups`issa, ja `uv sync` jäsenen hakemistossa jättää sen
@@ -134,7 +135,7 @@ jobs:
       # palvelimelta. Välimuisti pitää käännöksen pystyssä silloinkin kun se
       # palvelin on nurin.
       - name: Cache bundled ffmpeg
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/podcast-magic/bin
           key: ffmpeg-${{ matrix.platform }}-${{ runner.arch }}-${{ hashFiles('apps/podcast-magic/scripts/fetch_binaries.py') }}
@@ -214,7 +215,7 @@ jobs:
           esac
           ls -la dist
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: podcast-magic-${{ matrix.platform }}
           path: |
@@ -238,9 +239,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: apps/podcast-magic/dist
           name: podcast-magic-macos
@@ -282,11 +283,11 @@ jobs:
 
       # Mac on julkaistu ennen muiden latausta, jakamista tai siirtoa.
       # Virhe pysäyttää ajon mutta ei poista jo saatavilla olevaa levykuvaa.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: apps/podcast-magic/dist
           name: podcast-magic-windows
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: apps/podcast-magic/dist
           name: podcast-magic-linux

@@ -7,6 +7,9 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Helsinki"
+    # A hijacked release is usually found within days. Security fixes do not wait.
+    cooldown:
+      default-days: 7
     groups:
       all-uv:
         patterns:
@@ -18,6 +21,9 @@ updates:
       day: "monday"
       time: "06:00"
       timezone: "Europe/Helsinki"
+    # A hijacked release is usually found within days. Security fixes do not wait.
+    cooldown:
+      default-days: 7
     groups:
       all-github-actions:
         patterns:

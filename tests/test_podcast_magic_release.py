@@ -127,7 +127,7 @@ def test_upload_or_existing_release_failure_is_not_suppressed(publisher, tmp_pat
 def test_workflow_publishes_mac_before_downloading_other_platforms():
     text = (ROOT / ".github/workflows/build-podcast-magic.yml").read_text()
     release = text.split("\n  release:\n")[1]
-    assert "actions/checkout@v7" in release
+    assert "actions/checkout@" in release
     assert release.index("name: podcast-magic-macos") < release.index("--stage macos")
     assert release.index("--stage macos") < release.index("name: podcast-magic-linux")
     assert release.index("name: podcast-magic-windows") < release.index("--stage others")

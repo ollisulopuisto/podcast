@@ -474,6 +474,10 @@ control audit:
   podcast-magic (`speechmix.localweb`) and also refuses requests another web page starts, and a
   plug-in is loaded only from the plug-in folders. **Not checked:** the packaged app's own window
   (WebKit), Windows.
+- **Done (unreleased), checked downloads:** the Windows ffmpeg is pinned like the Mac's, a cached copy
+  is checked too, every GitHub action in the repository is pinned to a commit, and releases are not
+  built from a shared uv or npm cache. **Known and left:** Pillow's open alert has no fix; no app
+  imports Pillow.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in
