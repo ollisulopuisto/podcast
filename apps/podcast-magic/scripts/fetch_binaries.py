@@ -88,28 +88,17 @@ def tool_filename(tool: str, target_os: str) -> str:
     return f"{tool}.exe" if os_name(target_os) == "windows" else tool
 
 
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def _verify(path: Path, expected: str) -> None:
     """Tarkistussumma. Väärä tiedosto ei saa päätyä pakettiin hiljaa."""
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = _digest(path)
     if digest != expected:
         raise SystemExit(
             f"Tarkistussumma ei täsmää: {path.name}\n  odotettu {expected}\n  saatu    {digest}"
         )
-
-
-def _arch_of(path: Path) -> str:
-    """Mach-O-binäärin arkkitehtuuri, tai '?' jos sitä ei saa selville.
-
-    Luetaan otsikosta eikä `file`-komennolla, jotta tämä toimii myös siellä
-    missä sitä ei ole. Vain macOS: siellä väärä arkkitehtuuri on se joka
-    toimii kääntäjän koneella ja hajoaa käyttäjän koneella.
-    """
-    with open(path, "rb") as fh:
-        head = fh.read(8)
-    if len(head) < 8 or head[:4] not in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):
-        return "?"
-    cpu = int.from_bytes(head[4:8], "little")
-    return {0x0100000C: "arm64", 0x01000007: "x86_64"}.get(cpu, "?")
 
 
 def download_file(url: str, dest: Path) -> None:
@@ -134,12 +123,11 @@ def fetch_binaries(
         for tool in ("ffmpeg", "ffprobe"):
             asset = f"{tool}-{slug}"
             dest = dest_dir / tool_filename(tool, system)
-            if dest.exists():
-                if system != "darwin" or _arch_of(dest) == arch:
-                    print(f"{tool} on jo olemassa kohteessa {dest}")
-                    continue
-                print(f"{tool} on väärää arkkitehtuuria, haetaan uudestaan")
-                dest.unlink()
+            # Summa eikä nimi: kansio voi tulla välimuistista, ja vanha tai
+            # väärän arkkitehtuurin binääri hajoaisi vasta käyttäjän koneella.
+            if dest.exists() and _digest(dest) == SHA256[asset]:
+                print(f"{tool} on jo olemassa kohteessa {dest}")
+                continue
 
             temp = tmp_path / asset
             download_file(f"{BASE}/{asset}", temp)
