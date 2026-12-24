@@ -7,6 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.25.1] - 2026-12-25
+
+### Fixed
+- **`--deliver`: a silent channel is caught, and noisy audio is not refused.** The level check looks at each channel on its own. Before, a file whose quieter channel had gone silent could pass, and applause or rain at a low bit rate could be refused although the file was right.
+
 ## [2026.12.24.1] - 2026-12-24
 
 ### Added
