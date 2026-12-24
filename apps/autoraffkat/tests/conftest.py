@@ -22,9 +22,9 @@ def test_client_host():
 
     Ei ``monkeypatch``illa: testin oma ``monkeypatch.undo()`` peruisi tämänkin.
     """
-    from autoraffkat.server import app as server
+    from speechmix import localweb
 
-    server.EXTRA_HOSTS.add("testserver")
+    localweb.EXTRA_HOSTS.add("testserver")
 
 
 @pytest.fixture(autouse=True)

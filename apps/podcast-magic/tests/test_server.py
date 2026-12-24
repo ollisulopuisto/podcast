@@ -212,3 +212,19 @@ def test_a_job_path_is_matched_exactly_not_normalised(tmp_path):
     assert runner.written_path("") == ""
     assert runner.written_path("a\0b") == ""
     assert runner._written == {given}
+
+
+@pytest.mark.parametrize("headers", [
+    {"Host": "rebind.evil.example"},
+    {"Origin": "https://evil.example"},
+    {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"},
+])
+def test_another_website_cannot_use_the_server(client, headers):
+    assert client.get("/api/browse", headers=headers).status_code == 403
+    assert client.post("/api/job/cancel", headers=headers).status_code == 403
+
+
+def test_the_name_given_with_host_works(tmp_path):
+    app = create_app(start_dir=str(tmp_path), host="render-mac")
+    with TestClient(app, base_url="http://render-mac:8741") as own:
+        assert own.get("/api/state").status_code == 200

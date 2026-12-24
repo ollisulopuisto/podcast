@@ -850,6 +850,8 @@ def process(
 
     try:
         workers = chain.worker_count(settings.plugin_workers)
+        # Asetukset kulkevat projektin mukana, joten polku voi olla vieraan antama.
+        chain.require_installed(settings.plugin_path)
         plugin = chain.load_pool(
             settings.plugin_path,
             settings.plugin_params,

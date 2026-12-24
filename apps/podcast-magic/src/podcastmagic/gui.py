@@ -116,7 +116,7 @@ def launch(
     import webview
 
     name_the_app()
-    app = create_app(start_dir=start_dir, session=session)
+    app = create_app(start_dir=start_dir, session=session, host=host)
     server = BackgroundServer(app, host=host, port=free_port(port))
     server.start()
     if not server.wait():

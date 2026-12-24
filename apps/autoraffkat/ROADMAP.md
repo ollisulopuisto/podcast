@@ -467,9 +467,13 @@ control audit:
   column of their own, range fields only with a range, one frame per camera. Found on the way, with a
   synthetic four-speaker 20-minute episode: the ruler, legend and cut list were below the window's
   edge at 1440×900 and 1280×800. **Not checked:** the packaged app (WebKit), Windows, a real episode.
-- **In a branch (2026.12.23.6), the same for the import and trailer pages:** soft buttons, colour only
+- **Done (2026.12.23.6), the same for the import and trailer pages:** soft buttons, colour only
   on a sync that needs checking, names on the trailer frames, piece actions on the piece in hand,
   joined buttons for a choice of one. Checked in headless Chrome; the packaged app is not checked.
+- **Done (2026.12.24.1), the local server and plug-ins:** the Host/Origin check is shared with
+  podcast-magic (`speechmix.localweb`) and also refuses requests another web page starts, and a
+  plug-in is loaded only from the plug-in folders. **Not checked:** the packaged app's own window
+  (WebKit), Windows.
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

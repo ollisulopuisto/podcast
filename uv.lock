@@ -306,7 +306,7 @@ requires-dist = [
 
 [[package]]
 name = "autoraffkat"
-version = "2026.12.23.6"
+version = "2026.12.24.1"
 source = { editable = "apps/autoraffkat" }
 dependencies = [
     { name = "fastapi" },
@@ -3213,7 +3213,7 @@ wheels = [
 
 [[package]]
 name = "podcast-magic"
-version = "2026.10.30.1"
+version = "2026.12.24.1"
 source = { editable = "apps/podcast-magic" }
 dependencies = [
     { name = "fastapi" },

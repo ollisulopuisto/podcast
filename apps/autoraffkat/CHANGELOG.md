@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.24.1] - 2026-12-24
+
+### Security
+- **A project can no longer bring its own plug-in.** autoraffkat only loads plug-ins from the computer's plug-in folders. A plug-in chosen from anywhere else is skipped, and the app says so. A web page open in the browser can no longer make autoraffkat load one either.
+- **Projekti ei voi enää tuoda omaa liitännäistään.** autoraffkat lataa liitännäisiä vain koneen liitännäiskansioista. Muualla oleva ohitetaan, ja sovellus kertoo siitä. Myöskään selaimessa auki oleva verkkosivu ei voi enää saada autoraffkatia lataamaan sellaista.
+
 ## [2026.12.23.6] - 2026-12-23
 
 ### Changed

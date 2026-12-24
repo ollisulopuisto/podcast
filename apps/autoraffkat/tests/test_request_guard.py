@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from autoraffkat.server import app as server
+from speechmix import localweb
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "autoraffkat"
 
@@ -31,9 +32,9 @@ def test_the_apps_own_addresses_are_served(base):
 
 def test_ipv6_loopback_counts_as_its_own_address():
     # TestClient ei osaa IPv6-osoitetta base_url:ssä, joten suoraan.
-    assert server._own_host("[::1]:8731", "127.0.0.1")
-    assert not server._own_host("", "127.0.0.1")
-    assert not server._own_host("testserver.example", "127.0.0.1")
+    assert localweb.own_host("[::1]:8731", "127.0.0.1")
+    assert not localweb.own_host("", "127.0.0.1")
+    assert not localweb.own_host("testserver.example", "127.0.0.1")
 
 
 def test_a_foreign_name_pointing_here_is_refused():

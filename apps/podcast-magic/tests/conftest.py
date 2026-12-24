@@ -11,6 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 
+@pytest.fixture(scope="session", autouse=True)
+def test_client_host():
+    """``TestClient``in oletusnimi: tuotannossa sitä ei hyväksytä."""
+    from speechmix import localweb
+
+    localweb.EXTRA_HOSTS.add("testserver")
+
+
 @pytest.fixture
 def session_file(tmp_path: Path) -> Path:
     """Pieni istunto, jossa on kaksi raitaa ja yksi valmis litterointi.

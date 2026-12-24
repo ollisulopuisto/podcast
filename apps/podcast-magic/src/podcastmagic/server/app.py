@@ -14,6 +14,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from speechmix import localweb
+
 from .. import __version__, pick
 from ..binaries import has_binary
 from ..jobs import RUNNER
@@ -23,8 +25,16 @@ from ..paths import get_resource_path
 STATIC_DIR = get_resource_path("server/static")
 
 
-def create_app(start_dir: str = "", session: str = "") -> FastAPI:
+def create_app(start_dir: str = "", session: str = "",
+               host: str = "127.0.0.1") -> FastAPI:
     app = FastAPI(title="Podcast Magic", docs_url=None, redoc_url=None)
+
+    @app.middleware("http")
+    async def only_own_page(request, call_next):
+        """Vain oma sivu ja paikalliset asiakkaat: rajapinta koskee levyyn."""
+        if localweb.refused(request.method, request.url.path, request.headers, host):
+            return JSONResponse({"detail": "Forbidden"}, status_code=403)
+        return await call_next(request)
 
     @app.get("/")
     def index():
