@@ -1149,8 +1149,9 @@ def test_plugin_parameters_accept_only_scalars(scratch_xml, tmp_path):
 
 def test_plugin_parameters_endpoint_lists_the_controls(scratch_xml, monkeypatch):
     """Säätimet ovat oma pyyntönsä: liitännäisen lataus kestää sekunteja."""
-    from speechmix import editor
+    from speechmix import chain, editor
 
+    monkeypatch.setattr(chain, "PLUGIN_DIRS", ("/x",))
     # Kyselyn tekee lapsiprosessi (editor.probe_specs), ei isäntäprosessi.
     monkeypatch.setattr(
         editor,

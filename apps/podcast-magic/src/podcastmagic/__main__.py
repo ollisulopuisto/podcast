@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from .server.app import create_app
 
-    app = create_app(start_dir=here, session=session)
+    app = create_app(start_dir=here, session=session, host=args.host)
     url = f"http://{args.host}:{args.port}/"
     if not args.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

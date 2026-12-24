@@ -1535,3 +1535,17 @@ def test_an_ambiguous_name_returns_every_candidate():
 def test_a_misspelt_name_falls_back_to_the_closest():
     assert names(chain.find_plugin("dxrevise", INSTALLED)) == ["Accentize-dxRevive"]
     assert chain.find_plugin("ei-mitään-tällaista", INSTALLED) == []
+
+
+def test_only_a_plugin_in_a_plugin_folder_counts_as_installed(tmp_path, monkeypatch):
+    folder = tmp_path / "VST3"
+    (folder / "Vendor" / "Deep.vst3").mkdir(parents=True)
+    (folder / "Good.vst3").mkdir()
+    (tmp_path / "Downloads" / "Evil.vst3").mkdir(parents=True)
+    monkeypatch.setattr(chain, "PLUGIN_DIRS", (str(folder),))
+    assert chain.is_installed(str(folder / "Good.vst3"))
+    assert chain.is_installed(str(folder / "Vendor" / "Deep.vst3"))
+    assert not chain.is_installed(str(tmp_path / "Downloads" / "Evil.vst3"))
+    assert not chain.is_installed(f"{folder}/../Downloads/Evil.vst3")
+    assert not chain.is_installed(str(folder))
+    assert not chain.is_installed("")

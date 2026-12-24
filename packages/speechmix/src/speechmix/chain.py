@@ -255,6 +255,29 @@ def plugins() -> list[dict]:
     return [{"name": name, "path": path} for name, path in sorted(found.items())]
 
 
+def is_installed(path: str) -> bool:
+    """Onko polku jossakin liitännäiskansiossa, myös valmistajan alikansiossa."""
+    if not path:
+        return False
+    real = os.path.normcase(os.path.abspath(os.path.expanduser(path)))
+    return any(
+        real.startswith(os.path.join(
+            os.path.normcase(os.path.abspath(os.path.expanduser(folder))), ""))
+        for folder in PLUGIN_DIRS
+    )
+
+
+def require_installed(path: str) -> None:
+    """Torjuu liitännäisen joka ei ole asennettu. Tyhjä polku kelpaa.
+
+    Liitännäisen lataaminen on vieraan natiivikoodin ajamista. Kun polku tulee
+    projektista tai pyynnöstä eikä käyttäjältä itseltään, siihen kelpaa vain se
+    minkä käyttäjä on asentanut. Automixerin ``--plugin`` ei kulje tätä kautta.
+    """
+    if path and not is_installed(path):
+        raise ChainError(t("audio.plugin_missing", path=path))
+
+
 def _plain(text: str) -> str:
     """Nimi vertailua varten: pienet kirjaimet, vain kirjaimet ja numerot."""
     return "".join(c for c in text.lower() if c.isalnum())
