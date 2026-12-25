@@ -730,6 +730,8 @@ def upload_info(command: list[str]) -> tuple[str | None, int | None, str | None]
     return Path(local).name, size, via
 
 
+GOOGLE_SIGN_IN = "https://accounts.google.com/o/oauth2/"
+
 #: Sekuntia ``heartbeat``-tapahtumien välillä pitkän ``colab exec``-komennon aikana.
 HEARTBEAT_S = 30.0
 
@@ -854,9 +856,11 @@ def _execute_single(
                 # yhteyskatkolla (käyttäjäraportti 2026-11-18).
                 if "Timeout waiting for reply" in stripped:
                     has_reply_timeout = True
-                if "accounts.google.com/o/oauth2" in stripped:
+                # Linkin tulostaa ``drivemount``. ``exec``in tulosteessa on istunnon
+                # omia nimiä, eikä nimi saa avata verkkosivua.
+                if not is_colab_exec and GOOGLE_SIGN_IN in stripped:
                     for token in stripped.split():
-                        if "accounts.google.com/o/oauth2" in token:
+                        if token.startswith(GOOGLE_SIGN_IN):
                             if opened_auth_urls is None or token not in opened_auth_urls:
                                 if opened_auth_urls is not None:
                                     opened_auth_urls.add(token)
