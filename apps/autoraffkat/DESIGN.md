@@ -26,7 +26,7 @@ adjusting. Every other structural decision follows from that.
                                           │
                     ┌─────────────────────┴──────────────────────┐
                     │                                            │
-              audio/envelope.py                            the user's roles
+              speechmix/rms.py                             the user's roles
               ffmpeg + RMS 20 ms                           and controls
               disk cache                                        │
               SECONDS                                           │
@@ -46,7 +46,7 @@ adjusting. Every other structural decision follows from that.
                     bar for the browser            new project
 ```
 
-The boundary runs between `envelope.py` and `analysis.py`. Everything below it
+The boundary runs between `speechmix/rms.py` and `analysis.py`. Everything below it
 is re-run every time a slider moves.
 
 Measured on a two-hour input: `decide.py` 11 ms (rule *wide*), 38 ms (rule
@@ -55,7 +55,7 @@ the fixture is 4.5 ms.
 
 ## The envelope
 
-`envelope.py` decodes the audio with ffmpeg to mono at 8 kHz and computes RMS
+`speechmix/rms.py` decodes the audio with ffmpeg to mono at 8 kHz and computes RMS
 in decibels every 20 ms. 8 kHz is plenty for speech energy and quarters the
 decode time compared with 48 kHz; frequency response is irrelevant because the
 decision only looks at level.
@@ -114,9 +114,9 @@ hundreds of thousands of samples.
 
 The order:
 
-1. **Confirm time.** Speech runs shorter than the confirm time are dropped
-   (`_open_runs`). Pauses shorter than the confirm time are filled
-   (`_close_gaps`) so word gaps don't fragment a run.
+1. **Turns, not sounds.** A pause of at most `TURN_GAP` (0.3 s) inside one
+   speaker's turn is filled so word gaps don't fragment it, and a turn shorter
+   than `TURN_MIN` (0.8 s) never moves the picture (`_turns`).
 2. **1/f Dynamic Tempo Modulation.** `_compute_tempo` computes turn-taking rate
    across a rolling 45s window, scaling effective minimum dwell times $\tau$
    during fast banter vs slow passages.
@@ -542,7 +542,7 @@ must open immediately. `open_windows` drops runs that are too short
 (`hold`). The lookahead is only possible because processing is offline —
 its absence is exactly what makes a real-time gate eat words.
 
-`_close_gaps` was dead code in `decide.py` until then. Filling word gaps now
+Filling word gaps
 happens implicitly: lookahead and hold expand runs in both directions, and
 adjacent ones merge.
 

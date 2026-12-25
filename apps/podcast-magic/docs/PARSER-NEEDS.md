@@ -113,9 +113,9 @@ The reader-to-chain translation already exists
 (`nhsx/pipeline.py:tracks()` → `speechmix.timeline.Track`), so the work is
 not parsing but placement:
 
-* promote `read.py` + the `pipeline.py` translation into a workspace
-  package (`packages/nhsx`), depending on speechmix timeline types —
-  speechmix itself stays session-format-blind;
+* done: `read.py` and the `pipeline.py` translation are the workspace package
+  `packages/nhsx`, depending on speechmix timeline types — speechmix itself
+  stays session-format-blind;
 * automixer consumes `Track`s nearly as-is;
 * autoraffkat gets Hindenburg as an *audio* input and nothing for its
   picture layer — a session has no video, no angles, no roles. That limit

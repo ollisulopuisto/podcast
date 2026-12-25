@@ -67,32 +67,6 @@ def cache_key(path: str) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
-def probe_audio(path: str) -> bool:
-    """Onko tiedostossa ääniraitaa."""
-    try:
-        ffprobe_bin = binaries.get_binary_path("ffprobe")
-        out = subprocess.run(
-            [
-                ffprobe_bin,
-                "-v",
-                "error",
-                "-select_streams",
-                "a:0",
-                "-show_entries",
-                "stream=index",
-                "-of",
-                "csv=p=0",
-                path,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return out.returncode == 0 and bool(out.stdout.strip())
-
-
 def _decode_rms(path: str, progress=None) -> np.ndarray:
     """Purkaa äänen virtana ja palauttaa RMS-desibelit HOP-välein."""
     win = max(1, int(round(SAMPLE_RATE * HOP)))

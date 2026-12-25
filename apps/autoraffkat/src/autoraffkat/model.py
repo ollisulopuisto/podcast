@@ -470,12 +470,3 @@ class Segment:
     @property
     def duration(self) -> float:
         return self.end - self.start
-
-
-@dataclass
-class Speaker:
-    """Puhujan yhteensopivuusnäkymä: mikit ja ensimmäinen lähikuva."""
-
-    name: str
-    mic_keys: list[str] = field(default_factory=list)
-    close_key: str | None = None

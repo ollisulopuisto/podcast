@@ -202,8 +202,8 @@ uv run python scripts/build_app.py          # dist/autoraffkat.app
 uv run python scripts/build_app.py --dmg    # …and dist/autoraffkat.dmg
 ```
 
-Pushing a `v*` tag runs the same two commands on CI and publishes the disk
-image to Releases; see `.github/workflows/build.yml`.
+Pushing an `autoraffkat-v*` tag runs the same two commands on CI and publishes the disk
+image to Releases; see `.github/workflows/build-autoraffkat.yml`.
 
 The build bundles static ffmpeg and ffprobe binaries, downloading them into
 `bin/` on the first run from [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)

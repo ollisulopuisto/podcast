@@ -402,10 +402,8 @@ that registers a panel. `modules.py` lists them; the shell and the server do
 not change. The shell owns the session picker and the job queue, so a new
 module inherits both.
 
-The intended fifth is [automixer](https://github.com/ollisulopuisto/automixer)'s
-speech chain. `nhsx/pipeline.py` already exposes the session in the shape that
-chain expects — a track with a speaker and a list of spans on the programme
-timeline — so the work left is the chain itself, not the plumbing.
+The mix stage of *Whole chain* is [automixer](../automixer), run as a command:
+session in, WAV out. Its speech chain is not copied here.
 
 ## Layout
 

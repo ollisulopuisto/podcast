@@ -16,6 +16,9 @@ and this project adheres to Calendar Versioning (CalVer).
 - `chain.is_installed(path)` and `chain.require_installed(path)`: whether a plug-in lies in one of `PLUGIN_DIRS`. For paths that come from a project or a request; `load_plugin` itself is unchanged, so automixer's `--plugin` takes any path as before.
 - `mixlaw`: dxRevive's Mix as a slider from one render. `dry_weight(mix)` is `(1 - mix)^2.37` (`MIX_EXPONENT`, fitted to seven measured levels of Studio 2, largest error 0.0095), and `mix_blend(raw, wet, mix, wet_lag=0)` blends the raw with one 100 % render by that law. The consumer is kuulas, outside this repository, so `tests/test_workspace_agrees.py` gets an explicit `EXTERNAL_CONSUMERS` exception with a written reason, and a test that fails when an exception is stale or hides a module that has a consumer here.
 
+### Removed
+- Functions and error classes that no app and not kuulas called any more: `dsp.db_to_lin`, `dsp.peak_dbfs`, `dsp.moving_peak`, `dsp.one_pole`, `dsp.release_smooth`, `rms.probe_audio`, `programme.boost_to`, `SpeechGrid.coverage`, `meter.MOMENTARY_SEC`, `errors.Misaligned` and `errors.LengthChanged`. What an app gets from the chain does not change.
+
 ## [2026.10.9.1] - 2026-10-09
 
 ### Fixed
