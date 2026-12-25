@@ -302,6 +302,7 @@ main {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface-lane);
+  cursor: default;
 }
 
 .card-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
