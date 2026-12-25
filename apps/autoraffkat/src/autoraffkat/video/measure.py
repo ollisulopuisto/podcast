@@ -149,9 +149,9 @@ def known_key(path: str, detector: "detect.Detector", crowd: bool = False,
 def duration(path: str) -> float:
     """Tiedoston kesto sekunteina, tai 0. Otsikosta, ei pakettivirrasta.
 
-    Erotus on koko juttu: ``keyframe_times`` lukee jokaisen paketin läpi,
-    tämä lukee yhden kentän. Kevyt otos tarvitsee vain tietää mistä välistä
-    poimia.
+    Erotus on koko juttu: avainruutujen luettelo lukisi jokaisen paketin
+    läpi, tämä lukee yhden kentän. Kevyt otos tarvitsee vain tietää mistä
+    välistä poimia.
     """
     probe = get_binary_path("ffprobe")
     done = subprocess.run(
@@ -163,26 +163,6 @@ def duration(path: str) -> float:
         return float(done.stdout.strip().rstrip(","))
     except ValueError:
         return 0.0
-
-
-def keyframe_times(path: str) -> list[float]:
-    """Avainruutujen aikaleimat sekunteina."""
-    probe = get_binary_path("ffprobe")
-    done = subprocess.run(
-        [probe, "-v", "error", "-skip_frame", "nokey", "-select_streams", "v",
-         "-show_entries", "frame=pts_time", "-of", "csv=p=0", path],
-        capture_output=True, text=True, timeout=TIMEOUT,
-        stdin=subprocess.DEVNULL)
-    times = []
-    for token in done.stdout.split():
-        # csv=p=0 jättää silti pilkun perään, ja aikaleimattomasta ruudusta
-        # tulee «N/A». Kumpikin siivotaan tässä, koska yksi väärin luettu
-        # aikaleima siirtäisi kaikki mittaukset väärään kohtaan.
-        try:
-            times.append(float(token.strip().rstrip(",")))
-        except ValueError:
-            continue
-    return times
 
 
 def _extract_with_times(
@@ -251,12 +231,6 @@ def _extract_with_times(
     return frames, times
 
 
-def _extract(path: str, into: Path) -> list[Path]:
-    """Purkaa avainruudut JPEGeiksi järjestyksessä."""
-    frames, _ = _extract_with_times(path, into)
-    return frames
-
-
 # Kuinka monta ruutua istumajärjestykseen riittää.
 #
 # Kysymys on eri kuin reaktiokuvilla: siellä etsitään **hetkiä** ja jokainen
@@ -281,9 +255,9 @@ def sample_file(path: str, detector: detect.Detector,
     Ruudut haetaan syötteen haulla (``-ss`` ennen ``-i``), joka hyppää
     lähimpään avainruutuun purkamatta väliin jäävää — se on koko idea.
     """
-    # **Ei** ``keyframe_times``: se lukee koko tiedoston läpi ffprobella, ja
-    # se on tässä koko hinta — 20 minuutin tiedostolla enemmän kuin ruutujen
-    # poiminta. Aikaleimoja ei tarvita: paikkaa ei sidota hetkeen, ja
+    # **Ei** avainruutujen luetteloa: se lukisi koko tiedoston läpi
+    # ffprobella, ja se oli tässä koko hinta — 20 minuutin tiedostolla
+    # enemmän kuin ruutujen poiminta. Aikaleimoja ei tarvita: paikkaa ei sidota hetkeen, ja
     # ``-ss`` hakee lähimmän avainruudun itse. Kestoon riittää formaatin
     # oma luku, joka tulee otsikosta eikä pakettivirrasta.
     span = duration(path)

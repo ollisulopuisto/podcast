@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 # Mediatiedostojen tyypilliset päätteet
 AUDIO_EXTENSIONS = {".wav", ".aif", ".aiff", ".m4a", ".mp3", ".flac", ".aac", ".ogg", ".caf"}
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".mkv", ".avi", ".mts", ".m2ts", ".braw", ".r3d"}
-MEDIA_EXTENSIONS = AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
 
 # Hakemistot joita ei skannata
 IGNORE_DIRS = {

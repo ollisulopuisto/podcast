@@ -118,16 +118,6 @@ def _plugin_params(raw) -> dict:
     return out
 
 
-# Kuinka kauan vaimennus odottaa verhokäyriä ennen kuin luovuttaa. Analyysi
-# on välimuistissa ja kestää yleensä sekunteja; käsittely kestää minuutteja,
-# joten odottaminen on aina halvempaa kuin väärä tulos.
-ANALYSIS_WAIT_S = 180.0
-
-
-def _log_mix(message: str) -> None:
-    print(f"[ääni] {message}", flush=True)
-
-
 def _written_path(state: "AppState", given: object) -> str:
     """Polku jonka palvelin itse kirjoitti ja joka on yhä levyllä, tai HTTP-virhe.
 

@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Removed
+- Code that no mix used any more, such as the limiter from before the shared mastering. Mixes do not change.
+
 ## [2026.12.24.1] - 2026-12-24
 
 ### Added

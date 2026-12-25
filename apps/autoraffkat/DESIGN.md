@@ -114,9 +114,9 @@ hundreds of thousands of samples.
 
 The order:
 
-1. **Confirm time.** Speech runs shorter than the confirm time are dropped
-   (`_open_runs`). Pauses shorter than the confirm time are filled
-   (`_close_gaps`) so word gaps don't fragment a run.
+1. **Turns, not sounds.** A pause of at most `TURN_GAP` (0.3 s) inside one
+   speaker's turn is filled so word gaps don't fragment it, and a turn shorter
+   than `TURN_MIN` (0.8 s) never moves the picture (`_turns`).
 2. **1/f Dynamic Tempo Modulation.** `_compute_tempo` computes turn-taking rate
    across a rolling 45s window, scaling effective minimum dwell times $\tau$
    during fast banter vs slow passages.
@@ -542,7 +542,7 @@ must open immediately. `open_windows` drops runs that are too short
 (`hold`). The lookahead is only possible because processing is offline —
 its absence is exactly what makes a real-time gate eat words.
 
-`_close_gaps` was dead code in `decide.py` until then. Filling word gaps now
+Filling word gaps
 happens implicitly: lookahead and hold expand runs in both directions, and
 adjacent ones merge.
 

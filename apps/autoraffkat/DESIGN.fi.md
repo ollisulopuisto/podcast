@@ -115,9 +115,9 @@ näytteitä satojatuhansia.
 
 Järjestys:
 
-1. **Vahvistusaika.** Puhejaksot jotka ovat lyhyempiä kuin vahvistusaika
-   pudotetaan (`_open_runs`). Alle vahvistusajan mittaiset tauot täytetään
-   (`_close_gaps`), jotta sanavälit eivät pilko jaksoa.
+1. **Vuoroja, ei ääniä.** Saman puhujan vuoron sisällä enintään
+   `TURN_GAP`in (0,3 s) tauko täytetään, jotta sanavälit eivät pilko sitä, ja
+   alle `TURN_MIN`in (0,8 s) vuoro ei siirrä kuvaa (`_turns`).
 2. **1/f-tempo-ohjaus.** `_compute_tempo` laskee vuorottelunopeuden liukuvassa
    45 s ikkunassa ja säätää efektiivistä vähimmäiskestoa $\tau$ nopean dialogin
    ja rauhallisen puheen välillä.
@@ -531,8 +531,8 @@ yskäisy), avaa etukäteen (`lookahead`) ja pitää auki jälkikäteen (`hold`).
 Ennakko on mahdollinen vain koska käsittely on jälkikäteistä — juuri sen
 puuttuminen tekee reaaliaikaisesta portista sanoja syövän.
 
-`_close_gaps` oli tähän asti kuollutta koodia `decide.py`:ssä. Sanavälien
-täyttö tapahtuu nyt implisiittisesti: ennakko ja pito laajentavat jaksoja
+Sanavälien
+täyttö tapahtuu implisiittisesti: ennakko ja pito laajentavat jaksoja
 molempiin suuntiin, ja lähekkäiset sulautuvat.
 
 Vaimennus tehdään näytetasolla jaksoittain eikä koko tiedoston mittaisella

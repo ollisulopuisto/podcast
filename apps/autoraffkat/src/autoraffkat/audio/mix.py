@@ -68,7 +68,6 @@ ROOM_ROLE = "effects.Tilaääni"
 #: Kameran ääni ohjelmaraitana, kun ulkoisia mikkejä ei ole (``programme_track``).
 PROGRAMME_ROLE = "dialogue.Ohjelma"
 
-MAX_LAG_MS = stems.MAX_LAG_MS
 TIMEOUT = 3600
 
 
@@ -198,11 +197,6 @@ def weight_of(path: str) -> float:
         return float(max(1, os.path.getsize(path)))
     except OSError:
         return 1.0
-
-
-def frame_count(path: str) -> int | None:
-    """Äänen näytemäärä; kirjastossa (``speechmix.stems.frame_count``)."""
-    return stems.frame_count(path)
 
 
 def extract_dir() -> Path:
@@ -344,24 +338,6 @@ def track_of(item, **fields) -> Track:
     )
 
 
-def closed_ranges(item, closed, program_start: float, rate: int):
-    """Ruudukon kiinni-jaksot tämän tiedoston näyteväleiksi."""
-    return envelopes.closed_ranges(track_of(item), closed, program_start, rate)
-
-
-def speech_blocks(item, mask, program_start: float, rate: int,
-                  block: int, count: int):
-    """Puhujan oma puhe lohkoittain tässä tiedostossa."""
-    return envelopes.speech_blocks(
-        track_of(item), mask, program_start, rate, block, count
-    )
-
-
-def _geometry(item, frames: int) -> tuple:
-    """Tiedoston sijainti aikajanalla, vertailukelpoisena avaimena."""
-    return envelopes.geometry(track_of(item), frames)
-
-
 _anyone_speaking = stems.anyone_speaking
 delivery_lufs = stems.delivery_lufs
 
@@ -385,27 +361,6 @@ def program_deliver(jobs: list[dict], result: "MixResult", ducks: dict,
                     speech=None) -> None:
     """Ohjelma masterointitasoon. Kirjastossa: ``speechmix.stems.program_deliver``."""
     stems.program_deliver(_with_tracks(jobs), result, ducks, extra, settings, speech)
-
-
-def program_ceiling(jobs: list[dict], result: "MixResult",
-                    envelopes: dict | None = None,
-                    extra: dict | None = None,
-                    **kwargs) -> None:
-    """Huippukatto ohjelmalle. Kirjastossa: ``speechmix.stems.program_ceiling``."""
-    stems.program_ceiling(_with_tracks(jobs), result, envelopes, extra, **kwargs)
-
-
-def _envelope_block(job: dict, envelopes_by_speaker: dict | None, low: int,
-                    high: int, rate: int) -> np.ndarray:
-    """Vaimennuksen kerroin. Kirjastossa: ``speechmix.stems.envelope_block``."""
-    (job,) = _with_tracks([job])
-    return stems.envelope_block(job, envelopes_by_speaker, low, high, rate)
-
-
-def _drop(path: str) -> None:
-    """Poistaa tilapäistiedoston, jos se on olemassa."""
-    with contextlib.suppress(OSError):
-        os.remove(path)
 
 
 def own_output(path: str) -> bool:

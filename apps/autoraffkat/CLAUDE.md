@@ -377,9 +377,10 @@ because some frames have no face in them and the sample must not shrink to
 nothing by chance. `SIDE_MIN_FRAMES` is 5 for the same reason it is not 100:
 a hundred would have forced the full decode back.
 
-The trap there is `keyframe_times`, and it is the entire cost. It reads
-every packet in the file with ffprobe, which on a 20-minute clip is longer
-than the frame extraction it was meant to serve — the first version of the
+The trap there was listing the keyframes first, and it was the entire cost
+(`keyframe_times`, removed since). It read every packet in the file with
+ffprobe, which on a 20-minute clip is longer than the frame extraction it was
+meant to serve — the first version of the
 light scan timed out at five minutes doing nothing else. The sample needs no
 timestamps at all: `-ss` finds the nearest keyframe by itself, and a seating
 position is not tied to a moment. `measure.duration` reads one header field
