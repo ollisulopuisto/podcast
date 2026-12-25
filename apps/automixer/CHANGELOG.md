@@ -8,7 +8,7 @@ and this project adheres to Calendar Versioning (CalVer).
 ## [Unreleased]
 
 ### Changed
-- **Mixing without the GPU is nearly twice as fast.** On an M1 Max with the GPU off, 5 minutes of three speakers and music took 150 s and takes 82 s; the mix is bit-identical. With mlx installed the GPU does this work, and nothing changes.
+- **Mixing without the GPU needs half the processor time.** On an M1 Max with the GPU off, 5 minutes of three speakers and music took 114 s of processor time and takes 56 s; on the clock 100 s became 69 s (medians of three runs on a busy machine). The mix is bit-identical. With mlx installed the GPU does this work, and nothing changes.
 
 ## [2026.12.24.1] - 2026-12-24
 
