@@ -1314,7 +1314,8 @@ run('selite ei toista rivien nimiä', () => {
       speakers: [{ name: 'Nyman', index: 0, has_close: true, active: [1] },
                  { name: 'Etä', index: 1, has_close: false, active: [0] }] } };
     renderLegend();
-    const out = $('legend').children.map((c) => c.innerHTML).join('|');
+    const out = $('legend').children
+      .map((c) => c.children.map((n) => n.textContent).join('')).join('|');
     latest = saved; return out; })()`, context);
   if (text.includes('Nyman')) throw new Error(`selite toistaa nimen: ${text}`);
   if (!text.includes('Etä')) throw new Error('puuttuva lähikuva ei näy selitteessä');
