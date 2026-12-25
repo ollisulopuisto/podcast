@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- **The window opens sooner.** The app loaded its whole audio library before it showed anything; now that happens when audio is processed. Before the first page can be shown an M1 Max now does 0.75 s of work instead of 2.4 s (processor time, run from source; the installed app has not been measured).
+- **Ikkuna avautuu nopeammin.** Sovellus latasi koko äänikirjastonsa ennen kuin mitään näkyi; nyt se ladataan vasta kun ääntä käsitellään. Ennen ensimmäistä sivua M1 Max tekee nyt töitä 0,75 s, ennen 2,4 s (suoritinaikaa, lähdekoodista ajettuna; asennettua sovellusta ei ole mitattu).
+- **Settings respond faster on long programmes.** After every change of a setting the whole cut is worked out again; on a 60-minute programme with two speakers and three cameras that took 158 ms and takes 75 ms. The cut is the same.
+- **Säätimet vastaavat nopeammin pitkissä ohjelmissa.** Jokaisen asetuksen muutoksen jälkeen koko leikkaus lasketaan uudestaan; 60 minuutin ohjelmassa kahdella puhujalla ja kolmella kameralla se vei 158 ms ja vie nyt 75 ms. Leikkaus on sama.
+
 ### Security
 - Windows: the bundled ffmpeg is now a fixed version (6.1.1, the same as on the Mac) with a checksum. Before, the build took whatever the download site had that day.
 - Windows: mukana tuleva ffmpeg on nyt naulattu versio (6.1.1, sama kuin Macissa) tarkistussummalla. Aiemmin käännös otti sen mitä lataussivulla sinä päivänä oli.

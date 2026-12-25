@@ -10,7 +10,6 @@ silmukka jaksojen (ei näytteiden) yli.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from itertools import pairwise
 
 import numpy as np
 
@@ -354,15 +353,21 @@ def _coverage_want(grid: Grid, g: Globals, active, levels) -> np.ndarray:
     candidates[:, best == missing] = False
     changes = np.flatnonzero(np.any(candidates[:, 1:] != candidates[:, :-1], axis=0)) + 1
     bounds = np.concatenate(([0], changes, [grid.n]))
-    want = np.full(grid.n, HOLD, dtype=np.int32)
+    # Silmukka tavallisilla listoilla eikä numpy-kutsulla jaksoa kohden: 60 min
+    # × 2 puhujaa on 17 000 jaksoa, ja ``flatnonzero`` jokaiselle oli 85 %
+    # säätökierroksen laskennasta (158 ms -> 75 ms, M1 Max kuormitettuna).
+    options = candidates[:, bounds[:-1]]
+    tightest = np.where(options.any(axis=0), options.argmax(axis=0), HOLD).tolist()
+    picks = []
     current = -1
-    for lo, hi in pairwise(bounds):
-        options = np.flatnonzero(candidates[:, lo])
-        if not options.size:
+    for allowed, first in zip(options.T.tolist(), tightest, strict=True):
+        if first == HOLD:
+            picks.append(HOLD)
             continue
-        if current not in options:
-            current = int(options[0])
-        want[lo:hi] = current
+        if current < 0 or not allowed[current]:
+            current = first
+        picks.append(current)
+    want = np.repeat(np.array(picks, dtype=np.int32), np.diff(bounds))
     # Ympäristökuva säilyttää rytmikoneen laajan semantiikan: lyhytkin
     # vahvistettu päällekkäispuhe saa siihen leikata ilman vuorosuodatinta.
     context = next((i for i, shot in enumerate(grid.shots)
