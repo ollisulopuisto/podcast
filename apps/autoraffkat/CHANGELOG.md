@@ -11,6 +11,10 @@ and this project adheres to Calendar Versioning (CalVer).
 - Windows: the bundled ffmpeg is now a fixed version (6.1.1, the same as on the Mac) with a checksum. Before, the build took whatever the download site had that day.
 - Windows: mukana tuleva ffmpeg on nyt naulattu versio (6.1.1, sama kuin Macissa) tarkistussummalla. Aiemmin käännös otti sen mitä lataussivulla sinä päivänä oli.
 
+### Removed
+- Code, styles and texts left over from older versions (among them the drag-and-drop track board). Nothing looks or works differently.
+- Vanhoista versioista jäänyttä koodia, tyylejä ja tekstejä (muun muassa raitojen vedä ja pudota ‑taulu). Mikään ei näytä eikä toimi eri tavalla.
+
 ## [2026.12.24.1] - 2026-12-24
 
 ### Security
