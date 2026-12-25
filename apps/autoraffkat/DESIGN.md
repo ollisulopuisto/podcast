@@ -26,7 +26,7 @@ adjusting. Every other structural decision follows from that.
                                           │
                     ┌─────────────────────┴──────────────────────┐
                     │                                            │
-              audio/envelope.py                            the user's roles
+              speechmix/rms.py                             the user's roles
               ffmpeg + RMS 20 ms                           and controls
               disk cache                                        │
               SECONDS                                           │
@@ -46,7 +46,7 @@ adjusting. Every other structural decision follows from that.
                     bar for the browser            new project
 ```
 
-The boundary runs between `envelope.py` and `analysis.py`. Everything below it
+The boundary runs between `speechmix/rms.py` and `analysis.py`. Everything below it
 is re-run every time a slider moves.
 
 Measured on a two-hour input: `decide.py` 11 ms (rule *wide*), 38 ms (rule
@@ -55,7 +55,7 @@ the fixture is 4.5 ms.
 
 ## The envelope
 
-`envelope.py` decodes the audio with ffmpeg to mono at 8 kHz and computes RMS
+`speechmix/rms.py` decodes the audio with ffmpeg to mono at 8 kHz and computes RMS
 in decibels every 20 ms. 8 kHz is plenty for speech energy and quarters the
 decode time compared with 48 kHz; frequency response is irrelevant because the
 decision only looks at level.

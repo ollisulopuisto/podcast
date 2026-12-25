@@ -29,7 +29,7 @@ muu rakenne.
                                           │
                     ┌─────────────────────┴──────────────────────┐
                     │                                            │
-              audio/envelope.py                             käyttäjän roolit
+              speechmix/rms.py                              käyttäjän roolit
               ffmpeg + RMS 20 ms                            ja säätimet
               levyvälimuisti                                     │
               SEKUNTEJA                                          │
@@ -49,7 +49,7 @@ muu rakenne.
                     palkki selaimeen               uusi projekti
 ```
 
-Raja kulkee `envelope.py`:n ja `analysis.py`:n välissä. Kaikki sen alapuolinen
+Raja kulkee `speechmix/rms.py`:n ja `analysis.py`:n välissä. Kaikki sen alapuolinen
 ajetaan uudestaan joka kerta kun liukusäädintä liikautetaan.
 
 Mitattu kahden tunnin syötteellä: `decide.py` 11 ms (sääntö *laaja*), 38 ms
@@ -58,7 +58,7 @@ Palvelimen koko kierros fixturella 4,5 ms.
 
 ## Verhokäyrä
 
-`envelope.py` purkaa äänen ffmpegillä monoksi 8 kHz:iin ja laskee RMS:n 20 ms
+`speechmix/rms.py` purkaa äänen ffmpegillä monoksi 8 kHz:iin ja laskee RMS:n 20 ms
 välein desibeleinä. 8 kHz riittää puheen energialle ja neljännestää purkuajan
 verrattuna 48 kHz:iin; taajuusvaste ei kiinnosta, koska päätös katsoo vain
 tasoa.

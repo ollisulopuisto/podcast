@@ -11,7 +11,7 @@ Finnish. Keep it that way.
 
 ## Two layers, don't mix them
 
-`audio/envelope.py` is slow (ffmpeg, seconds) and cached to disk. Write the
+`speechmix.rms` is slow (ffmpeg, seconds) and cached to disk. Write the
 cache through an open file handle: `np.save` appends `.npy` to a *path* that
 lacks it, so saving to `<key>.npy.tmp` wrote `<key>.npy.tmp.npy` and the
 rename then failed silently into `except OSError`. The cache never worked and
