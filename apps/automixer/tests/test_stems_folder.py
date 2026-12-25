@@ -287,6 +287,22 @@ def _with_mastered(folder, channels=2, name="Pääeditio – klipit MASTERED.wav
     return audio
 
 
+def test_the_exported_folder_is_not_written_to(tmp_path):
+    """The mix used the music and mastered files of the folder as its own working
+    stems, so the ceiling pass wrote the levelled version over them. A bed exported
+    at -28.5 LUFS was -14.0 LUFS after one mix, and the next mix with "keep the music
+    level" lifted the already lifted bed again."""
+    folder = _folder(tmp_path)
+    _with_mastered(folder)
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    first = _mix(folder, tmp_path / "one.wav", keep_music_level=True)
+    after = {p.name: p.read_bytes() for p in folder.iterdir()}
+    assert sorted(after) == sorted(before)
+    assert [name for name in before if after[name] != before[name]] == []
+    second = _mix(folder, tmp_path / "two.wav", keep_music_level=True)
+    np.testing.assert_array_equal(first, second)
+
+
 def test_a_mastered_stem_is_its_own_role_and_must_be_stereo(tmp_path):
     from automixer import stem_folder
 

@@ -247,7 +247,10 @@ on the whole track and runs every time. It is cheap.
 - kuulas's side (the dialog, shifting chapters for a range export) is its own.
 - The true peak of the lossy file is not checked. autoraffkat does
   (`render.encode_audio`): AAC can push peaks over the limit the WAV kept.
-- No title, artist or cover picture is written.
+- `--deliver` writes no title or artist (`speechmix.delivery` can, there is no
+  flag), and no cover picture.
+- The MP3 is 0.44 dB quieter than the WAV: LAME scales constant-bit-rate input
+  by 0.95 (measured with ffmpeg 9.1, LAME 4.1). VBR is not scaled.
 
 ## 4. Later
 
