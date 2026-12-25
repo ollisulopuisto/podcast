@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Yhden komennon käännös: Podcast Magic macOS-sovellukseksi.
 
-    uv run --extra mlx python scripts/build_app.py --dmg
+    uv run python scripts/build_app.py --dmg
 
-Whisper-moottori on valinnainen riippuvuus, ja se otetaan mukaan siitä
-ympäristöstä jossa käännös ajetaan. Ilman ``--extra mlx`` syntyy paketti
-jossa käyttöliittymä toimii mutta litterointi kertoo puuttuvasta moottorista.
+Paketti käännetään omassa ympäristössään, jossa on vain Podcast Magicin omat
+riippuvuudet (``scripts/app_env.py``). Moottorit valitaan täällä eikä siitä
+mitä kehitysympäristöön sattuu olemaan asennettuna.
 """
 
 from __future__ import annotations
@@ -56,6 +56,21 @@ def ensure_icons() -> None:
     shutil.rmtree(iconset, ignore_errors=True)
 
 
+def pyinstaller_command(clean: bool = False, platform: str = sys.platform) -> list[str]:
+    """Macille kaikki moottorit. Muualla ei ole mlx:ää, ja siellä moottori on
+    ``faster-whisper``; sanojen kohdistus toimii kaikkialla."""
+    sys.path.insert(0, str(ROOT_DIR.parents[1] / "scripts"))
+    from app_env import pyinstaller
+
+    engines = (["--all-extras"] if platform == "darwin"
+               else ["--extra", "faster", "--extra", "align"])
+    # Allekirjoitus tulee .spec-tiedoston codesign_identitystä
+    # (APPLE_SIGNING_IDENTITY-ympäristömuuttuja): PyInstaller 6.x hylkää
+    # makespec-valitsimet kuten --codesign-identity kun .spec on annettu.
+    return [*pyinstaller("podcast-magic", *engines), *(["--clean"] if clean else []),
+            "-y", str(ROOT_DIR / "podcast-magic.spec")]
+
+
 def build(clean: bool = False, fetch: bool = True, dmg: bool = False) -> int:
     os.chdir(ROOT_DIR)
     ensure_icons()
@@ -76,13 +91,7 @@ def build(clean: bool = False, fetch: bool = True, dmg: bool = False) -> int:
         print(f"Virhe: {spec} puuttuu.", file=sys.stderr)
         return 1
 
-    cmd = [sys.executable, "-m", "PyInstaller"]
-    if clean:
-        cmd.append("--clean")
-    # Allekirjoitus tulee .spec-tiedoston codesign_identitystä
-    # (APPLE_SIGNING_IDENTITY-ympäristömuuttuja): PyInstaller 6.x hylkää
-    # makespec-valitsimet kuten --codesign-identity kun .spec on annettu.
-    cmd += ["-y", str(spec)]
+    cmd = pyinstaller_command(clean)
     print(f"Käännetään: {' '.join(cmd)}")
     done = subprocess.run(cmd)
     if done.returncode != 0:

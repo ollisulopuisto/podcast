@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Whisperin sana-ajat laskee numba, jonka llvmlite kirjoittaa ja ajaa
+       konekieltä. Hardened runtime lopettaa ohjelman siihen (CODESIGNING,
+       Invalid Page) ilman näitä kahta. Vieraita kirjastoja tämä sovellus ei
+       lataa, joten disable-library-validationia ei ole, toisin kuin
+       autoraffkatissa. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>

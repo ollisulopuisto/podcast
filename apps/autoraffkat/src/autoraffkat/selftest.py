@@ -25,6 +25,13 @@ def main() -> int:
     gauge = meter.IntegratedMeter(rate)
     gauge.add(audio)
     gauge.value()
+    # Huippuverho lasketaan Metalilla, jos mlx on mukana. Paketti jossa oli mlx
+    # ilman sen .metallib-tiedostoa kaatoi koko prosessin (SIGTRAP) eikä nostanut
+    # poikkeusta, ja vasta masteroinnissa.
+    peak = chain.peak_envelope(audio)
+    if peak.shape != (rate,) or not 0.49 < float(peak.max()) < 0.52:
+        print("selftest-jit: wrong peak envelope", file=sys.stderr)
+        return 1
     if squeezed.shape != audio.shape or cleaned.shape != audio.shape:
         print("selftest-jit: unexpected output shape", file=sys.stderr)
         return 1
