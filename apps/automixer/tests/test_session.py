@@ -7,6 +7,8 @@ taso) ja mitä ei (raidan fader, musiikin oma taso — se sovitetaan).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pyloudnorm as pyln
 import soundfile as sf
@@ -223,3 +225,13 @@ def test_a_faded_bed_exports_its_duck_depth_from_the_plateau(tmp_path):
     assert abs(curve[11.0]) < 0.1, curve[11.0]
     assert abs(curve[4.0] - -10.0) < 0.2, curve[4.0]
     assert all(db <= 0.0 for db in curve.values())
+
+
+def test_a_slash_in_a_track_name_is_only_a_name(tmp_path):
+    path = _write_session(tmp_path)
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        'Track Name="olli"', 'Track Name="Olli/vieras"'), encoding="utf-8")
+    work = tmp_path / "work"
+    track = next(t for t in session.load(path, work).tracks if t["type"] == "speech")
+    assert track["name"] == "Olli/vieras"
+    assert Path(track["path"]).parent == work and Path(track["path"]).is_file()

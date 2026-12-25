@@ -30,7 +30,6 @@ const PM = {
     for (const [name, value] of Object.entries(attrs || {})) {
       if (name === 'class') node.className = value;
       else if (name === 'text') node.textContent = value;
-      else if (name === 'html') node.innerHTML = value;
       else if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
       else if (value === true) node.setAttribute(name, '');
       else if (value !== false && value != null) node.setAttribute(name, value);

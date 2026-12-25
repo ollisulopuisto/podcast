@@ -92,6 +92,21 @@ def test_only_timeline_video_is_served(scratch_xml):
     assert client.get(f"/api/player/media/{audio_only}").status_code == 404
 
 
+def test_a_project_cannot_pass_another_file_off_as_a_camera(scratch_xml, tmp_path):
+    # hasVideo tulee XML:stä. Pääte ei riitä (linkki), eikä ffprobe yksin: se
+    # lukee .txt:n ANSI-videona.
+    state, client, _ = _client(scratch_xml)
+    key = client.get("/api/player").json()["segments"][0]["media"]
+    item = state.timeline.media_by_key()[key]
+    secret = tmp_path / "secret.txt"
+    secret.write_text("salaisuus")
+    linked = tmp_path / "camera.mov"
+    linked.symlink_to(secret)
+    for path in (secret, linked):
+        item.path = str(path)
+        assert client.get(f"/api/player/media/{key}").status_code == 404, path.name
+
+
 # --- sivu -------------------------------------------------------------------------
 
 
@@ -153,3 +168,4 @@ console.log('ok');
 """, encoding="utf-8")
     done = subprocess.run(["node", str(script)], capture_output=True, text=True, timeout=30)
     assert done.returncode == 0 and done.stdout.strip() == "ok", done.stderr[-500:]
+

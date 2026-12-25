@@ -10,13 +10,14 @@ kansio kulkee saman ``stems_mix``-putken kautta kuin ``.nhsx``.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pyloudnorm as pyln
 import pytest
 import soundfile as sf
 
-from automixer import cli_mix, stems_mix
+from automixer import cli_mix, stem_folder, stems_mix
 from speechmix import stems
 
 RATE = 48000
@@ -539,3 +540,20 @@ def test_a_mastered_file_in_a_file_list_is_refused_not_dropped(monkeypatch, caps
     with pytest.raises(SystemExit):
         cli_mix.main()
     assert "klipit MASTERED.wav" in capsys.readouterr().out
+
+
+def test_a_slash_in_a_track_name_is_only_a_name(tmp_path):
+    folder = _folder(tmp_path)
+    _edit(folder, lambda data: data["tracks"][0].update(name="Host/Guest"))
+    out = tmp_path / "ulos.wav"
+    _mix(folder, out)
+    assert out.exists()
+
+
+@pytest.mark.parametrize("name", ["Jakso 12/13", "../../muualle", "/muualle", "a\\b"])
+def test_the_default_output_stays_in_the_folder_whatever_the_edit_is_called(tmp_path, name):
+    folder = _folder(tmp_path)
+    _edit(folder, lambda data: data.update(edit=name))
+    target = Path(stem_folder.default_output(folder))
+    assert target.parent == folder
+    assert "\\" not in target.name and target.name.endswith(" automixer.wav")

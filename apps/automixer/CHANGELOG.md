@@ -9,6 +9,7 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ### Fixed
 - **Mixing a kuulas folder no longer changes the folder.** The music and mastered stems in it were overwritten with the levelled version the mix makes for itself, and a 24-bit file became 32-bit. A second mix of the same folder then started from the changed files: with "keep the music level" the music moved by the same amount again, and a mastered clip went through the ceiling twice. The mix now works on its own files. **A folder already mixed with an earlier version holds changed music and mastered stems; export it again from kuulas before the next mix.** Hindenburg sessions were not affected.
+- **A slash in a name no longer stops the mix.** A track called `Host/Guest` failed with a file error, and an edit called `Episode 12/13` was written to another folder or not at all. The slash is now a dash in the file name, and the mix always lies in the kuulas folder.
 
 ## [2026.12.25.1] - 2026-12-25
 

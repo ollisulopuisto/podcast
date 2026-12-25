@@ -70,6 +70,21 @@ def _ensure_foreground() -> bool:
         return False
 
 
+def _applescript_text(text: str) -> str:
+    """Teksti AppleScriptin merkkijonoksi lainausmerkkeineen."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _powershell_text(text: str) -> str:
+    """Teksti yksinkertaisten lainausmerkkien sisään PowerShelliin.
+
+    PowerShell lukee myös kaarevat merkit ‘ ’ ‚ ‛ lainausmerkkeinä, ja Windowsin
+    kansion nimessä sellainen on tavallinen (Olli’s). Kahdennettu merkki on
+    merkki itse.
+    """
+    return re.sub("(['‘’‚‛])", r"\1\1", text)
+
+
 def _osascript(script: str) -> str | None:
     """Ajaa AppleScriptin ja palauttaa tulosteen."""
     try:
@@ -84,9 +99,9 @@ def _osascript(script: str) -> str | None:
 
 
 def _pick_macos(directory: str = "", prompt: str = "") -> str | None:
-    prompt_text = f'"{prompt}"' if prompt else '"Valitse kansio"'
+    prompt_text = _applescript_text(prompt or "Valitse kansio")
     start = (
-        f'default location POSIX file "{directory}"'
+        f"default location POSIX file {_applescript_text(directory)}"
         if directory and os.path.exists(directory)
         else ""
     )
@@ -128,14 +143,14 @@ def _pick_tk(directory: str = "", prompt: str = "") -> str | None:
 
 def _pick_windows(directory: str = "", prompt: str = "") -> str | None:
     escaped_dir = (
-        directory.replace("'", "''") if directory and os.path.exists(directory) else ""
+        _powershell_text(directory) if directory and os.path.exists(directory) else ""
     )
     init_part = f"$f.SelectedPath = '{escaped_dir}';" if escaped_dir else ""
     title = prompt or "Valitse kansio"
     script = (
         "[System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms') | Out-Null;"
         "$f = New-Object System.Windows.Forms.FolderBrowserDialog;"
-        f"$f.Description = '{title}';"
+        f"$f.Description = '{_powershell_text(title)}';"
         f"{init_part}"
         "$top = New-Object System.Windows.Forms.Form;"
         "$top.TopMost = $true;"
@@ -225,9 +240,9 @@ def _pick_file_macos(
     prompt: str = "",
     file_types: list[str] | tuple[str, ...] | None = None,
 ) -> str | None:
-    prompt_text = f'"{prompt}"' if prompt else '"Valitse tiedosto"'
+    prompt_text = _applescript_text(prompt or "Valitse tiedosto")
     start = (
-        f'default location POSIX file "{directory}"'
+        f"default location POSIX file {_applescript_text(directory)}"
         if directory and os.path.exists(directory)
         else ""
     )
@@ -280,7 +295,7 @@ def _pick_file_windows(
     file_types: list[str] | tuple[str, ...] | None = None,
 ) -> str | None:
     escaped_dir = (
-        directory.replace("'", "''") if directory and os.path.exists(directory) else ""
+        _powershell_text(directory) if directory and os.path.exists(directory) else ""
     )
     init_part = f"$f.InitialDirectory = '{escaped_dir}';" if escaped_dir else ""
     title = prompt or "Valitse tiedosto"
@@ -291,7 +306,7 @@ def _pick_file_windows(
     script = (
         "[System.Reflection.Assembly]::LoadWithPartialName('System.Windows.Forms') | Out-Null;"
         "$f = New-Object System.Windows.Forms.OpenFileDialog;"
-        f"$f.Title = '{title}';"
+        f"$f.Title = '{_powershell_text(title)}';"
         f"{init_part}"
         f"{filter_part}"
         "$top = New-Object System.Windows.Forms.Form;"
