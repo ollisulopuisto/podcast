@@ -1,11 +1,15 @@
-"""ffmpeg- ja ffprobe-binäärien paikannus paketista tai järjestelmästä."""
+"""ffmpegin ja ffprobin paikannus: haku on ``speechmix``in, virhe tämän sovelluksen.
+
+Virhettä ei päästetä läpi sellaisenaan. ``speechmix.errors.MissingBinary`` on
+myös ``FileNotFoundError``, ja ``nhsx/render.py`` merkitsee ``OSError``in
+kohdalla leikkeen lukukelvottomaksi ja jatkaa: puuttuva ffmpeg olisi hiljainen
+tyhjä miksaus eikä virhe.
+"""
 
 from __future__ import annotations
 
-import os
-import shutil
-import sys
-from pathlib import Path
+from speechmix import binaries as shared
+from speechmix.errors import MissingBinary as SharedMissingBinary
 
 
 class MissingBinary(RuntimeError):
@@ -13,29 +17,14 @@ class MissingBinary(RuntimeError):
 
 
 def get_binary_path(name: str) -> str:
-    """Etsii suoritettavan binäärin: paketti, sovelluksen vierus, PATH."""
-    bin_name = f"{name}.exe" if os.name == "nt" else name
-
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        meipass = Path(sys._MEIPASS)
-        for candidate in (meipass / "bin" / bin_name, meipass / bin_name):
-            if candidate.is_file():
-                return str(candidate)
-
-    if getattr(sys, "frozen", False):
-        exec_dir = Path(sys.executable).resolve().parent
-        for candidate in (exec_dir / "bin" / bin_name, exec_dir / bin_name):
-            if candidate.is_file():
-                return str(candidate)
-
-    found = shutil.which(bin_name) or shutil.which(name)
-    if found:
-        return found
-
-    raise MissingBinary(
-        f"{name} puuttuu. Asenna: brew install ffmpeg — tai käännä sovellus, "
-        "jolloin binääri tulee mukana."
-    )
+    """Suoritettavan polku: paketti, sovelluksen vierus, PATH."""
+    try:
+        return shared.get_binary_path(name)
+    except SharedMissingBinary as exc:
+        raise MissingBinary(
+            f"{name} puuttuu. Asenna: brew install ffmpeg — tai käännä sovellus, "
+            "jolloin binääri tulee mukana."
+        ) from exc
 
 
 def has_binary(name: str) -> bool:

@@ -46,9 +46,9 @@ class MissingBinary(SpeechmixError, FileNotFoundError):
     """ffmpeg or ffprobe was not found anywhere.
 
     Also a ``FileNotFoundError``, because the hosts' catch sites were written
-    before this package existed and catch that. podcast-magic's own
-    ``MissingBinary`` is a ``RuntimeError`` instead; when that app moves over,
-    reconcile the two rather than routing around them.
+    before this package existed and catch that. podcast-magic re-raises it as
+    its own ``RuntimeError``: its renderer skips a clip on ``OSError``, and a
+    missing ffmpeg must stop the render instead.
     """
 
 
