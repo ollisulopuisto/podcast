@@ -10,6 +10,8 @@ and this project adheres to Calendar Versioning (CalVer).
 ### Security
 - **Text from a project is always shown as text.** Speaker and picture names under the preview bar are drawn as plain text, the page runs only the app's own scripts and connects only to the app itself, other web pages cannot show the app inside themselves, and the preview player opens only video files.
 - **Projektin teksti näytetään aina tekstinä.** Puhujien ja kuvien nimet palkin alla piirretään pelkkänä tekstinä, sivu ajaa vain sovelluksen omat skriptit ja ottaa yhteyden vain sovellukseen itseensä, muut verkkosivut eivät voi näyttää sovellusta sisällään, ja esikatselusoitin avaa vain videotiedostoja.
+- Windows: a folder with a curly apostrophe in its name (Olli’s) is passed to the file dialogs as plain text.
+- Windows: kansio, jonka nimessä on kaareva heittomerkki (Olli’s), annetaan valintaikkunoille pelkkänä tekstinä.
 - Windows: the bundled ffmpeg is now a fixed version (6.1.1, the same as on the Mac) with a checksum. Before, the build took whatever the download site had that day.
 - Windows: mukana tuleva ffmpeg on nyt naulattu versio (6.1.1, sama kuin Macissa) tarkistussummalla. Aiemmin käännös otti sen mitä lataussivulla sinä päivänä oli.
 
