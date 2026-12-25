@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import sys
+import tomllib
 from contextlib import contextmanager
+from pathlib import Path
 from types import ModuleType
 
 from colabtranscribe import orukeet
@@ -107,3 +109,13 @@ def test_orukeet_writes_ctc_timed_words(monkeypatch, tmp_path):
         {"w": "Moi", "s": 0.25, "e": 0.48},
         {"w": "maailma", "s": 0.51, "e": 0.92},
     ]
+
+
+def test_the_install_command_refuses_a_swapped_wheel():
+    """The command people paste carries the checksum the lock file has."""
+    root = Path(__file__).resolve().parents[2]
+    lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
+    wheel = next(p for p in lock["package"] if p["name"] == "orukeet")["wheels"][0]
+    pinned = f"{wheel['url']}#{wheel['hash'].replace(':', '=')}"
+    assert f"'{pinned}'" in orukeet.INSTALL
+    assert f"'{pinned}'" in (root / "colab-transcribe/README.fi.md").read_text(encoding="utf-8")

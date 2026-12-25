@@ -326,10 +326,17 @@ def locate(session: Session, file_info, extra_dir: str = "") -> str:
     suhteellinen, milloin pelkkä nimi. Kaikki kolme kokeillaan, ja vasta
     sitten haetaan nimellä syvemmältä: rekursio on hidas verkkolevyllä eikä
     sitä tehdä ennen kuin halvat vaihtoehdot on käyty läpi.
+
+    Syvemmältä haetaan vain käyttäjän antamasta kansiosta ja istunnon omasta.
+    Äänipoolin kansion päättää istunnon tekijä: ``Path="/"`` ja yksi puuttuva
+    tiedosto kävi läpi koko levyn, mitattuna 123 s tiedostoa kohti.
     """
     raw = file_info.path or file_info.name
     name = os.path.basename(raw) or file_info.name
-    roots = [d for d in (extra_dir, session.audio_dir, str(Path(session.path).parent)) if d]
+    own = str(Path(session.path).parent)
+    roots = [d for d in (extra_dir, session.audio_dir, own) if d]
+    inside = Path(session.audio_dir or own).resolve().is_relative_to(Path(own).resolve())
+    deep = roots if inside else [d for d in (extra_dir, own) if d]
 
     if os.path.isabs(raw) and os.path.isfile(raw):
         return raw
@@ -337,7 +344,7 @@ def locate(session: Session, file_info, extra_dir: str = "") -> str:
         for candidate in (os.path.join(root, raw), os.path.join(root, name)):
             if os.path.isfile(candidate):
                 return candidate
-    for root in roots:
+    for root in deep:
         try:
             for found in Path(root).rglob(glob.escape(name)):
                 if found.is_file() and found.name == name:

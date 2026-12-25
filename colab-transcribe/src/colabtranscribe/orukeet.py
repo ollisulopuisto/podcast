@@ -17,6 +17,8 @@ RECEIPT = Path.home() / ".cache" / "orukeet" / "installation.json"
 WHEEL = (
     "https://github.com/Oruk-AI/orukeet/releases/download/v0.1.1/"
     "orukeet-0.1.1-py3-none-any.whl"
+    # From uv.lock: uv refuses the file if it has been swapped.
+    "#sha256=923a9bf13fa1ce98ff24f8647f7beed22b69388f3ce2b6e7fac71f0f9e7c8f27"
 )
 INSTALL = (
     f"uv pip install '{WHEEL}' torch==2.8.0 torchaudio==2.8.0 && "
