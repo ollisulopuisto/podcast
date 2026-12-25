@@ -2217,8 +2217,11 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
     async def only_own_page(request, call_next):
         """Vain oma sivu ja paikalliset asiakkaat: rajapinta koskee levyyn."""
         if localweb.refused(request.method, request.url.path, request.headers, host):
-            return JSONResponse({"detail": "Forbidden"}, status_code=403)
-        return await call_next(request)
+            return JSONResponse({"detail": "Forbidden"}, status_code=403,
+                                headers=localweb.RESPONSE_HEADERS)
+        response = await call_next(request)
+        response.headers.update(localweb.RESPONSE_HEADERS)
+        return response
 
     @app.post("/api/language")
     def set_language(payload: dict):

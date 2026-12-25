@@ -500,7 +500,7 @@ def mix(
                     live.emit("block", track=t["name"], start_s=b.start, end_s=b.end,
                               deviation_db=b.deviation_db, gain_db=b.gain_db)
                 if fixed:
-                    leveled = os.path.join(workdir, f"{number:02d} {t['name']} [level].wav")
+                    leveled = os.path.join(workdir, f"{number:02d} {hindenburg.file_part(t['name'])} [level].wav")
                     level_blocks(t["path"], leveled, found)
                     t["path"] = leveled
         solos = masks.solo_masks(grid) if (grid is not None and debleed) else {}
@@ -509,7 +509,7 @@ def mix(
         pans = panning.spread(len(speech))
         jobs = []
         for number, t in enumerate(speech):
-            target = os.path.join(workdir, f"{number:02d} {t['name']} [mix].wav")
+            target = os.path.join(workdir, f"{number:02d} {hindenburg.file_part(t['name'])} [mix].wav")
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": t["name"],
                 "track": placed(t["path"], t["name"]),

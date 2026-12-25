@@ -444,7 +444,7 @@ def test_the_bridge_draws_the_menu_and_runs_a_chosen_command_in_its_window(monke
     bridge = gui.DesktopApi()
     scripts = []
     done = threading.Event()
-    bridge.window = SimpleNamespace(
+    bridge._window = SimpleNamespace(
         evaluate_js=lambda script: (scripts.append(script), done.set())
     )
     assert bridge.set_native_menu(SPEC) is True
@@ -465,7 +465,7 @@ def test_the_command_sent_to_the_page_is_limited_to_a_bounded_id_and_arg():
     scripts = []
     done = threading.Event()
     bridge = gui.DesktopApi()
-    bridge.window = SimpleNamespace(
+    bridge._window = SimpleNamespace(
         evaluate_js=lambda script: (scripts.append(script), done.set())
     )
     bridge._run_native_command(
@@ -479,7 +479,7 @@ def test_the_command_sent_to_the_page_is_limited_to_a_bounded_id_and_arg():
 def test_a_command_without_a_string_id_is_not_sent():
     scripts = []
     bridge = gui.DesktopApi()
-    bridge.window = SimpleNamespace(evaluate_js=lambda script: scripts.append(script))
+    bridge._window = SimpleNamespace(evaluate_js=lambda script: scripts.append(script))
     bridge._run_native_command({"arg": "a"})
     bridge._run_native_command({"id": 5})
     bridge._run_native_command("open")
