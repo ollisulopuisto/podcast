@@ -8,6 +8,7 @@ and this project adheres to Calendar Versioning (CalVer).
 ## [Unreleased]
 
 ### Changed
+- **The peak envelope behind the ceiling and the limiter is about 8 times faster on the processor.** Without mlx (the packaged autoraffkat, and any machine that is not an Apple silicon Mac) it was half of all the processor time of a stem mix. One second of stereo takes 2.6 ms instead of 20.1 ms, and a 5-minute mix of three speakers and music went from 150 s to 82 s. The numbers are bit-identical on Apple silicon; elsewhere the last bit may differ. The first mix on a machine compiles the loop once, about 2 s.
 - `import speechmix.grid`, `speechmix.dsp` and `speechmix.stems` no longer import scipy; the helpers in `dsp` import it when they run. `scipy.signal` alone was 1.6 s of the 2.4 s CPU time autoraffkat and podcast-magic spent on imports before their window could open. Results are unchanged.
 
 ### Added

@@ -10,6 +10,8 @@ and this project adheres to Calendar Versioning (CalVer).
 ### Changed
 - **The window opens sooner.** The app loaded its whole audio library before it showed anything; now that happens when audio is processed. Before the first page can be shown an M1 Max now does 0.75 s of work instead of 2.4 s (processor time, run from source; the installed app has not been measured).
 - **Ikkuna avautuu nopeammin.** Sovellus latasi koko äänikirjastonsa ennen kuin mitään näkyi; nyt se ladataan vasta kun ääntä käsitellään. Ennen ensimmäistä sivua M1 Max tekee nyt töitä 0,75 s, ennen 2,4 s (suoritinaikaa, lähdekoodista ajettuna; asennettua sovellusta ei ole mitattu).
+- **Mastering is faster in the packaged app.** The search for peaks between samples, which decides where the ceiling works, takes about an eighth of the processor time it did. The sound is the same, bit for bit on Apple silicon.
+- **Masterointi on nopeampi pakatussa sovelluksessa.** Näytteiden väliin jäävien huippujen haku, josta katto tietää missä toimia, vie noin kahdeksasosan aiemmasta suoritinajasta. Ääni on sama, Apple siliconilla bitilleen.
 - **Settings respond faster on long programmes.** After every change of a setting the whole cut is worked out again; on a 60-minute programme with two speakers and three cameras that took 158 ms and takes 75 ms. The cut is the same.
 - **Säätimet vastaavat nopeammin pitkissä ohjelmissa.** Jokaisen asetuksen muutoksen jälkeen koko leikkaus lasketaan uudestaan; 60 minuutin ohjelmassa kahdella puhujalla ja kolmella kameralla se vei 158 ms ja vie nyt 75 ms. Leikkaus on sama.
 
