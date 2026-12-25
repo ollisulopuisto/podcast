@@ -53,3 +53,16 @@ def test_a_link_may_open_the_front_page():
 def test_scripts_and_typed_addresses_pass(site):
     headers = {"host": HERE, **({"sec-fetch-site": site} if site else {})}
     assert not localweb.refused("GET", "/api/state", headers, "127.0.0.1")
+
+
+def test_the_page_may_run_and_reach_only_its_own_server():
+    policy = dict(
+        part.strip().split(" ", 1)
+        for part in localweb.RESPONSE_HEADERS["Content-Security-Policy"].split(";"))
+    assert policy["default-src"] == "'self'"
+    assert policy["connect-src"] == "'self'"
+    assert policy["frame-ancestors"] == "'none'"
+    # pywebview ajaa omat kutsunsa evalilla, joten se jää; upotettu skripti ja
+    # onerror-käsittelijä eivät aja.
+    assert policy["script-src"].split() == ["'self'", "'unsafe-eval'"]
+    assert localweb.RESPONSE_HEADERS["X-Content-Type-Options"] == "nosniff"

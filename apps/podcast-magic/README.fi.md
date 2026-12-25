@@ -398,10 +398,8 @@ rekisteröi paneelin. `modules.py` luettelee ne; kuori ja palvelin eivät
 muutu. Istuntovalitsin ja työjono ovat kuoressa, joten uusi moduuli perii
 molemmat.
 
-Aiottu kolmas on [automixerin](https://github.com/ollisulopuisto/automixer)
-puheenkäsittelyketju. `nhsx/pipeline.py` tarjoaa istunnon jo siinä muodossa
-jota ketju odottaa — raita, jolla on puhuja ja lista jaksoja
-ohjelma-aikajanalla — joten jäljellä on ketju itse, ei putkitus.
+*Koko ketju* -välilehden miksausvaihe on [automixer](../automixer) komentona:
+istunto sisään, WAV ulos. Sen puheenkäsittelyketjua ei ole kopioitu tänne.
 
 ## Rakenne
 

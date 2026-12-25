@@ -5,6 +5,7 @@ auki oleva vieras sivu voisi yrittää sitä (DNS-uudelleensidonta, vieraan
 originin POST).
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -68,3 +69,18 @@ def test_the_command_line_and_the_window_pass_their_own_address():
     assert "create_app(state, host=args.host)" in (SRC / "__main__.py").read_text()
     assert "create_app(state, host=self.host)" in (SRC / "gui.py").read_text() or \
         "host=host" in (SRC / "gui.py").read_text()
+
+
+@pytest.mark.parametrize("path", ["/", "/trailer", "/static/app.js", "/api/state", "/none"])
+def test_every_answer_carries_the_content_policy(path):
+    answer = client().get(path)
+    for name, value in localweb.RESPONSE_HEADERS.items():
+        assert answer.headers[name] == value
+
+
+def test_the_pages_have_no_inline_script():
+    # Sisältökäytäntö estää ne, ja sivu jäisi hiljaa tyhjäksi.
+    for page in (SRC / "server" / "static").glob("*.html"):
+        html = page.read_text(encoding="utf-8")
+        assert not re.search(r"<script(?![^>]*\bsrc=)", html), page.name
+        assert not re.search(r"<[^>]+\son[a-z]+\s*=", html), page.name

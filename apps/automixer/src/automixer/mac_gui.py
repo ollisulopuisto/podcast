@@ -19,7 +19,6 @@ from automixer.desktop_controller import (
 )
 
 APP_NAME = 'Automixer'
-BUNDLE_ID = 'com.sulopuis.automixer'
 
 
 def main():

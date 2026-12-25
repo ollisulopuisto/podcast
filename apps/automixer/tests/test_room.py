@@ -184,9 +184,9 @@ def test_the_leak_of_the_other_microphone_is_subtracted():
 def test_a_refused_filter_says_why_instead_of_going_quiet():
     """Asetus päällä ja tuloksessa ei mitään on tämän projektin toistuva vika."""
     heard = room.listen(_two_speakers(), RATE)
-    a = heard.samples_of("A")
+    a = heard.samples["A"]
 
-    cleaned, notes = heard.debleed("A", a, {"B": heard.samples_of("B")})
+    cleaned, notes = heard.debleed("A", a, {"B": heard.samples["B"]})
 
     # Kahdeksassa sekunnissa ei ole tarpeeksi yksinpuhetta estimointiin.
     assert notes, "hylkäyksen syyn on tultava ulos"

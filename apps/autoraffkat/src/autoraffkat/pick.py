@@ -202,6 +202,16 @@ def _applescript_location(directory: str) -> str:
     return f'default location POSIX file "{safe}"'
 
 
+def _powershell_text(text: str) -> str:
+    """Teksti yksinkertaisten lainausmerkkien sisään PowerShelliin.
+
+    PowerShell lukee myös kaarevat merkit ‘ ’ ‚ ‛ lainausmerkkeinä, ja Windowsin
+    kansion nimessä sellainen on tavallinen (Olli’s). Kahdennettu merkki on
+    merkki itse.
+    """
+    return re.sub("(['‘’‚‛])", r"\1\1", text)
+
+
 def _osascript(script: str) -> str | None:
     """Ajaa AppleScriptin. Palauttaa tulosteen tai ``None`` jos ei onnistu."""
     try:
@@ -324,7 +334,7 @@ def native_file(directory: str = "", title: str = "Valitse tiedosto", force: boo
 
 def _pick_windows_many(directory: str = "", multiple: bool = True) -> list[str]:
     """Windowsin monivalinta PowerShellillä."""
-    escaped = directory.replace("'", "''") if directory and os.path.exists(directory) else ""
+    escaped = _powershell_text(directory) if directory and os.path.exists(directory) else ""
     script = (
         "Add-Type -AssemblyName System.Windows.Forms;"
         "$f=New-Object System.Windows.Forms.OpenFileDialog;"
@@ -412,7 +422,7 @@ def _pick_macos(mode: str, directory: str = "") -> str | None:
 
 def _pick_windows(mode: str, directory: str = "") -> str | None:
     """Windowsin valintaikkuna PowerShellin (tai tkinterin) kautta."""
-    escaped_dir = directory.replace("'", "''") if directory and os.path.exists(directory) else ""
+    escaped_dir = _powershell_text(directory) if directory and os.path.exists(directory) else ""
     if mode == "file":
         init_part = f"$f.InitialDirectory = '{escaped_dir}';" if escaped_dir else ""
         script = (

@@ -97,4 +97,33 @@ assert.ok(!rows.includes('<img'),
           'vihamielinen nimi selviytyisi selaimessa img-solmuksi');
 assert.ok(rows.includes('&lt;img'),
           'nimi piirtyy pakotettuna tekstinä');
-console.log('renderCuts: hostile speaker label stays inert text');
+
+/* Selite palkin alla: puhuja ilman lähikuvaa, kuvan nimi ja ryhmän nimi
+   tulevat samoista asetuksista kuin leikkauslistan nimet. */
+function legendParts(preview) {
+  vm.runInContext(`latest.preview = ${JSON.stringify(preview)}; renderLegend();`, context);
+  const markup = [];
+  const text = [];
+  (function walk(node) {
+    if (node.nodeType === 3 || typeof node === 'string') {
+      text.push(typeof node === 'string' ? node : node.textContent);
+      return;
+    }
+    markup.push(node.innerHTML);
+    if (node.textContent) text.push(node.textContent);
+    (node.children || []).forEach(walk);
+  })(registry.get('legend'));
+  registry.get('legend').children = [];
+  return { markup: markup.join(''), text: text.join('') };
+}
+const base = { speakers: [], shots: [], groups: [], silence: [] };
+[
+  { ...base, speakers: [{ index: 0, name: HOSTILE, has_close: false }] },
+  { ...base, shots: [{ key: 'a', index: 0, label: HOSTILE, covers: [] }] },
+  { ...base, groups: [{ index: 0, label: HOSTILE }] },
+].forEach((preview, i) => {
+  const legend = legendParts(preview);
+  assert.ok(!legend.markup.includes('<img'), `selite ${i}: nimi rakentaisi solmun`);
+  assert.ok(legend.text.includes(HOSTILE), `selite ${i}: nimi puuttuu ruudulta`);
+});
+console.log('renderCuts and renderLegend: hostile names stay inert text');

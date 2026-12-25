@@ -1,45 +1,23 @@
-"""Binäärien (ffmpeg, ffprobe) polun haku.
+"""Binäärien (ffprobe) polun haku.
 
-Colab-muistikirja ja paketointi vaativat erillistä logiikkaa, joten tämä
-on irroitettu omaksi moduulikseen.
+Sääntö on ``speechmix.binaries``issa: paketti, sovelluksen vierus, PATH.
+Tässä on vain se mitä muistikirja tarvitsee lisäksi, ympäristömuuttuja.
 """
 
 from __future__ import annotations
 
 import os
-import shutil
-import sys
-from pathlib import Path
 
-
-class MissingBinary(RuntimeError):
-    """Pyydetty binääriä ei löydy."""
+from speechmix import binaries
+from speechmix.errors import MissingBinary as MissingBinary
 
 
 def get_binary_path(name: str) -> str:
-    """Hakee binäärin polun. Nostaa MissingBinary jos ei löydy.
+    """``FFPROBE_PATH``in tapainen muuttuja, muuten yhteinen haku.
 
-    Hakujärjestys:
-    1. Ympäristömuuttuja (esim. FFPROBE_PATH)
-    2. PATH (shutil.which)
-    3. Paketin mukana tuleva binääri (paketoinnissa)
+    Nostaa ``MissingBinary``n jos binääriä ei ole missään.
     """
-    env_var = f"{name.upper()}_PATH"
-    if env_var in os.environ:
-        path = os.environ[env_var]
-        if os.path.isfile(path) and os.access(path, os.X_OK):
-            return path
-
-    # PATH-haku
-    found = shutil.which(name)
-    if found:
-        return found
-
-    # Paketin mukana tuleva binääri (pyinstaller jne.)
-    if getattr(sys, "frozen", False):
-        base = Path(sys._MEIPASS) if hasattr(sys, "_MEIPASS") else Path(sys.executable).parent
-        candidate = base / name
-        if candidate.is_file():
-            return str(candidate)
-
-    raise MissingBinary(f"Binääriä '{name}' ei löydy (ei PATHissa, ei paketissa)")
+    path = os.environ.get(f"{name.upper()}_PATH", "")
+    if path and os.path.isfile(path) and os.access(path, os.X_OK):
+        return path
+    return binaries.get_binary_path(name)

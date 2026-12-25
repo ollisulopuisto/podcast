@@ -125,3 +125,11 @@ def test_the_trailer_frames_say_their_name_on_the_picture():
 def test_piece_actions_wait_for_the_piece_in_hand():
     assert re.search(r"\.tr-piece:not\(\.selected\):not\(:hover\):not\(:focus-within\) \.small "
                      r"\{ visibility: hidden; \}", CSS)
+
+
+def test_a_track_card_keeps_the_arrow_cursor():
+    """Kortti ei ole raahattava eikä tekstikenttä: ilman sääntöä nimen päällä
+    olisi tekstiosoitin, ja vanhan raitataulun tarttumakäsi lupaisi siirtoa."""
+    card = re.search(r"\n\.card \{([^}]*)\}", CSS).group(1)
+    assert "cursor: default" in card
+    assert not re.search(r"\.card(:active)?[^{}]*\{[^}]*cursor: grab", CSS)
