@@ -61,9 +61,9 @@ confuse you:
 where you are.
 
 **Pick your engine with the extra.** `--extra mlx` on Apple Silicon,
-`--extra faster` on an Intel Mac. Both together is fine —
-`--extra mlx --extra faster` is what CI installs — and then the engine picker
-in the window has something to pick between.
+`--extra faster` on an Intel Mac. Both together is fine, and
+then the engine picker in the window has something to pick between. CI and the
+Mac package take `--all-extras`.
 
 ## Use
 

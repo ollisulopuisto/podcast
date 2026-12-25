@@ -61,9 +61,9 @@ ihmetellä jälkikäteen:
 välittää siitä missä seisot.
 
 **Moottori valitaan lisällä.** `--extra mlx` Apple Siliconilla, `--extra
-faster` Intel-Macilla. Molemmat yhtä aikaa käy myös — `--extra mlx --extra
-faster` on se mitä CI asentaa — ja silloin ikkunan moottorivalitsimessa on
-mistä valita.
+faster` Intel-Macilla. Molemmat yhtä aikaa käy myös, ja silloin ikkunan
+moottorivalitsimessa on mistä valita. CI ja Mac-paketti asentavat
+`--all-extras`.
 
 ## Käyttö
 

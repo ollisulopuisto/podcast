@@ -36,6 +36,20 @@ OPTIONAL = {
 }
 
 
+#: Imports named otherwise than their distribution, for the ones a Linux runner
+#: does not install. Everything else missing there is looked up by its own name.
+#: On a Mac, where they are installed, the table itself is checked.
+MAC_ONLY = {
+    "AVFoundation": "pyobjc-framework-avfoundation",
+    "AppKit": "pyobjc-framework-cocoa",
+    "CoreMedia": "pyobjc-framework-coremedia",
+    "Foundation": "pyobjc-framework-cocoa",
+    "PyObjCTools": "pyobjc-core",
+    "Quartz": "pyobjc-framework-quartz",
+    "objc": "pyobjc-core",
+}
+
+
 def _canonical(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
@@ -102,10 +116,19 @@ def test_a_member_declares_what_it_imports(member):
             continue
         if (folder / module).exists() or (folder / f"{module}.py").exists():
             continue
-        providers = {_canonical(dist) for dist in owners.get(module, ())}
+        named = owners.get(module) or [MAC_ONLY.get(module, module)]
+        providers = {_canonical(dist) for dist in named}
         if not providers & installed:
-            undeclared[module] = (where, sorted(providers) or "not installed")
+            undeclared[module] = (where, sorted(providers))
     assert not undeclared, undeclared
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="these exist only on a Mac")
+def test_the_mac_only_names_are_right():
+    owners = packages_distributions()
+    wrong = {module: owners.get(module) for module, dist in MAC_ONLY.items()
+             if dist not in {_canonical(owner) for owner in owners.get(module, ())}}
+    assert not wrong, wrong
 
 
 def _build_script(app: str):

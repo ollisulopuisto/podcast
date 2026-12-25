@@ -91,10 +91,10 @@ jobs:
       # litterointi kertoo puuttuvasta moottorista.
       - name: Install (macOS)
         if: matrix.platform == 'macos'
-        run: uv sync --all-packages --all-extras --directory ../..
+        run: uv sync --locked --all-packages --all-extras --directory ../..
       - name: Install (Windows, Linux)
         if: matrix.platform != 'macos'
-        run: uv sync --all-packages --extra faster --extra align --directory ../..
+        run: uv sync --locked --all-packages --extra faster --extra align --directory ../..
 
       # Testit ennen pakkausta. Rikkinäinen binääri on pahempi kuin hidas
       # käännös: sen ehtii ladata ennen kuin kukaan huomaa.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import sys
 from pathlib import Path
 
@@ -44,7 +45,8 @@ def test_the_packaged_app_answers_as_orukeets_worker(monkeypatch):
     assert ran == ["worker"]
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="orukeet is Apple silicon only")
 def test_orukeet_still_starts_its_worker_that_way():
-    process = pytest.importorskip("orukeet.process")
+    process = importlib.import_module("orukeet.process")
     source = Path(process.__file__).read_text(encoding="utf-8")
     assert "[python or sys.executable, '-u', '-m', 'orukeet.worker']" in source
