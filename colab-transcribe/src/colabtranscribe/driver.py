@@ -764,8 +764,10 @@ def _execute_single(
         is_colab_exec = True
         session = command[3]
         remote_code = command[4]
-        code = remote_code if remote_code.startswith("!") else f"!{remote_code}"
-        stdin_data = f"{code}\nassert _exit_code == 0\n"
+        # Komento arvona eikä ``!``-rivillä: IPython laskee rivin ``{…}``:t
+        # Pythonina ennen komentotulkkia, ja rivillä on tiedostojen nimiä.
+        remote = remote_code.removeprefix("!")
+        stdin_data = f"_command = {remote!r}\n!{{_command}}\nassert _exit_code == 0\n"
         cmd_timeout = timeout if timeout is not None else COMMAND_TIMEOUT
         cmd_to_run = ["colab", "exec", "-s", session, "--timeout", str(cmd_timeout)]
 

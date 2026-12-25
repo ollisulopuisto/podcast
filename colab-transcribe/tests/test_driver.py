@@ -553,6 +553,37 @@ def test_run_reports_actionable_hint_on_persistent_connection_lost(monkeypatch):
     assert any("uv run colab-transcribe" in line for line in logs)
 
 
+@pytest.mark.parametrize("command", [
+    "ln -f a '/content/input/jakso {1+1}.wav'",
+    "!ls '/content/input/{x} $HOME.wav'",
+])
+def test_a_remote_command_reaches_the_shell_as_it_is(monkeypatch, command):
+    """IPython laskisi ``!``-rivin aaltosulut: «{1+1}» saapui Colabiin nimellä «2»."""
+    import ast
+    import io
+
+    sent = []
+
+    class Stdin(io.StringIO):
+        def write(self, text):
+            sent.append(text)
+            return len(text)
+
+    class FakeProcess:
+        def __init__(self, cmd, **kwargs):
+            self.stdin = Stdin()
+            self.stdout = []
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    assert driver.run([["colab", "exec", "-s", "sess", command]], lambda _: None) == 0
+    value, run, check = "".join(sent).splitlines()
+    assert (run, check) == ("!{_command}", "assert _exit_code == 0")
+    assert ast.literal_eval(value.removeprefix("_command = ")) == command.removeprefix("!")
+
+
 def test_run_auto_opens_auth_url(monkeypatch):
     import io
     import webbrowser
