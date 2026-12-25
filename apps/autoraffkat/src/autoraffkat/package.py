@@ -595,8 +595,3 @@ def speech_spans(grid) -> list[tuple[float, float]]:
         for lo, hi, is_talking in runs(talking.astype(np.int8))
         if is_talking
     ]
-
-
-def parse_settings(text: str) -> PackageSettings:
-    """Asetusten lukeminen projektin JSON:sta."""
-    return PackageSettings.from_json(json.loads(text))

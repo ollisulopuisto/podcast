@@ -5,6 +5,14 @@ All notable changes to the nhsx package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to Calendar Versioning (CalVer).
 
+## [Unreleased]
+
+### Removed
+- `nhsx.mix.region_children`: nothing called it.
+
+### Fixed
+- In a packaged app, `tracks()` finds the ffprobe the app brings along (in `bin/`). It looked in the wrong folder, so the bit depth and the channel count came out as 0 without a word. `FFPROBE_PATH` still wins; after it the bundled ffprobe now comes before the one on `PATH`, as in the other apps.
+
 ## [2026.10.9.2] - 2026-10-09
 
 ### Added

@@ -72,11 +72,10 @@ __all__ = [
     "window",
 ]
 
-#: Asennus. Ei ole ``--extra``: torch on jo ``fcp-subs-whisper``in riippuvuus eri
-#: versiolla (>=2.5.1, lukossa 2.13), ja kohdistin tarvitsee torchaudion 2.8:n,
-#: koska ``forced_align`` poistuu 2.9:stä. Lisäriippuvuus pakottaisi toisen
-#: sovelluksen torchin toiseen versioon hiljaa. ``--with`` ei kosketa lukkoa.
-INSTALL = "uv run --package podcast-magic --with torch==2.8.0 --with torchaudio==2.8.0 podcast-magic"
+#: Asennus. Pakattu sovellus sisältää tämän jo. Alkuun ``--extra`` olisi vaihtanut
+#: ``fcp-subs-whisper``in torchin, koska ``forced_align``in piti poistua
+#: torchaudiosta; lukossa oleva 2.11 sisältää sen, eikä lisä muuta lukkoa.
+INSTALL = "uv run --package podcast-magic --extra align podcast-magic"
 
 
 def _installed(name: str) -> bool:

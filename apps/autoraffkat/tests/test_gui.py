@@ -135,3 +135,15 @@ def test_desktop_media_picker_allows_multiple_files():
     _, options = window.create_file_dialog.call_args
     assert options["allow_multiple"] is True
     assert options["file_types"]
+
+
+def test_the_page_sees_only_the_calls_meant_for_it():
+    """pywebview antaa sivulle jokaisen jäsenen, jonka nimi ei ala alaviivalla."""
+    from types import SimpleNamespace
+
+    from autoraffkat.gui import DesktopApi
+
+    api = DesktopApi(SimpleNamespace(load_url=lambda _url: None))
+    seen = {name for name in dir(api) if not name.startswith("_")}
+    assert seen == {"open_file_dialog", "open_media_dialog", "set_native_menu",
+                    "system_accent"}

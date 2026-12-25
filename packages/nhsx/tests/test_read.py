@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -389,3 +391,52 @@ def test_invalid_optional_markers_do_not_discard_valid_audio_or_xml(tmp_path):
         ('3', 3723.125), ('9', 1e308), ('11', 0)]
     # Optional malformed metadata stays available for a lossless round trip.
     assert len(descendants(session.tree.getroot(), 'Marker')) == 9
+
+
+def test_the_bundled_ffprobe_is_found_where_the_apps_put_it(tmp_path, monkeypatch):
+    """Sovellukset niputtavat binäärit hakemistoon ``bin/``. Tämän paketin oma
+    haku katsoi vain paketin juuresta, joten paketoidussa sovelluksessa probe
+    oli (0, 0) sanomatta mitään."""
+    from nhsx import binaries
+
+    bundled = tmp_path / "bin" / "ffprobe"
+    bundled.parent.mkdir()
+    bundled.write_bytes(b"")
+    monkeypatch.delenv("FFPROBE_PATH", raising=False)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    assert binaries.get_binary_path("ffprobe") == str(bundled)
+
+
+def test_a_missing_binary_is_said_with_this_packages_error(monkeypatch):
+    from nhsx import binaries
+
+    monkeypatch.delenv("FFPROBE_PATH", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    with pytest.raises(binaries.MissingBinary, match="ffprobe"):
+        binaries.get_binary_path("ffprobe")
+
+
+def _one_region_session(folder, start="100.0", offset="5.0"):
+    """Istunto jossa on yksi alue; äänitiedosto luodaan kutsujan puolella."""
+    path = folder / "seam.nhsx"
+    path.write_text(
+        '<Session><AudioPool Path=""><File Id="1" Name="a.wav"/></AudioPool>'
+        f'<Tracks><Track Name="A"><Region Ref="1" Start="{start}" Length="20.0"'
+        f' Offset="{offset}"/></Track></Tracks></Session>',
+        encoding="utf-8",
+    )
+    return read(path)
+
+
+def test_programme_time_converts_to_file_time(tmp_path):
+    """Yksi kaava on kaikki mitä ketju tarvitsee aikajanasta tietää."""
+    (tmp_path / "a.wav").write_bytes(b"")
+    (track,) = tracks(_one_region_session(tmp_path), with_probe=False)
+    assert track.spans[0].file_time(110.0) == 15.0
+
+
+def test_a_track_with_no_audio_on_disk_is_left_out(tmp_path):
+    """Ketju käsittelee tiedostoja. Tiedosto jota ei ole ei ole raita."""
+    assert tracks(_one_region_session(tmp_path), with_probe=False) == []

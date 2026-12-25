@@ -8,7 +8,20 @@ and this project adheres to Calendar Versioning (CalVer).
 ## [Unreleased]
 
 ### Changed
+- The Mac disk image uses a tighter format, so the download is smaller. It opens on macOS 10.15 or later.
 - **Mixing without the GPU needs half the processor time.** On an M1 Max with the GPU off, 5 minutes of three speakers and music took 114 s of processor time and takes 56 s; on the clock 100 s became 69 s (medians of three runs on a busy machine). The mix is bit-identical. With mlx installed the GPU does this work, and nothing changes.
+
+### Fixed
+- **Mixing a kuulas folder no longer changes the folder.** The music and mastered stems in it were overwritten with the levelled version the mix makes for itself, and a 24-bit file became 32-bit. A second mix of the same folder then started from the changed files: with "keep the music level" the music moved by the same amount again, and a mastered clip went through the ceiling twice. The mix now works on its own files. **A folder already mixed with an earlier version holds changed music and mastered stems; export it again from kuulas before the next mix.** Hindenburg sessions were not affected.
+- **A slash in a name no longer stops the mix.** A track called `Host/Guest` failed with a file error, and an edit called `Episode 12/13` was written to another folder or not at all. The slash is now a dash in the file name, and the mix always lies in the kuulas folder.
+
+### Removed
+- Code that no mix used any more, such as the limiter from before the shared mastering. Mixes do not change.
+
+## [2026.12.25.1] - 2026-12-25
+
+### Fixed
+- **`--deliver`: a silent channel is caught, and noisy audio is not refused.** The level check looks at each channel on its own. Before, a file whose quieter channel had gone silent could pass, and applause or rain at a low bit rate could be refused although the file was right.
 
 ## [2026.12.24.1] - 2026-12-24
 

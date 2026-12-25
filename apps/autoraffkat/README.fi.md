@@ -200,8 +200,8 @@ uv run python scripts/build_app.py          # dist/autoraffkat.app
 uv run python scripts/build_app.py --dmg    # …ja dist/autoraffkat.dmg
 ```
 
-`v*`-tagin puskeminen ajaa samat kaksi komentoa CI:llä ja julkaisee
-levykuvan Releasesiin; katso `.github/workflows/build.yml`.
+`autoraffkat-v*`-tagin puskeminen ajaa samat kaksi komentoa CI:llä ja julkaisee
+levykuvan Releasesiin; katso `.github/workflows/build-autoraffkat.yml`.
 
 Käännös niputtaa mukaan staattiset ffmpeg- ja ffprobe-binäärit ja hakee ne
 `bin/`-hakemistoon ensimmäisellä kerralla

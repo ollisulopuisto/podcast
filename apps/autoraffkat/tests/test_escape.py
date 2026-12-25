@@ -7,7 +7,7 @@ import pytest
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node missing")
-def test_cut_list_escapes_speaker_labels():
+def test_names_from_a_project_stay_text_in_the_cut_list_and_legend():
     here = Path(__file__).parent
     app = here.parent / "src/autoraffkat/server/static/app.js"
     done = subprocess.run(

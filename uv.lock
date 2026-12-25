@@ -267,7 +267,7 @@ wheels = [
 
 [[package]]
 name = "automixer"
-version = "2026.12.24.1"
+version = "2026.12.25.1"
 source = { editable = "apps/automixer" }
 dependencies = [
     { name = "mlx", marker = "sys_platform == 'darwin'" },
@@ -311,6 +311,7 @@ source = { editable = "apps/autoraffkat" }
 dependencies = [
     { name = "fastapi" },
     { name = "fcpxml" },
+    { name = "nhsx" },
     { name = "numpy" },
     { name = "pedalboard" },
     { name = "pyloudnorm" },
@@ -331,6 +332,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.161.1" },
     { name = "fcpxml", editable = "packages/fcpxml" },
+    { name = "nhsx", editable = "packages/nhsx" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "pedalboard", specifier = ">=0.9.26" },
     { name = "pyloudnorm", specifier = ">=0.2.0" },
@@ -3222,12 +3224,17 @@ dependencies = [
     { name = "numpy" },
     { name = "pywebview" },
     { name = "silencelearn" },
+    { name = "soundfile" },
     { name = "speechmix" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "wordalign" },
 ]
 
 [package.optional-dependencies]
+align = [
+    { name = "torch" },
+    { name = "torchaudio" },
+]
 faster = [
     { name = "faster-whisper" },
 ]
@@ -3259,11 +3266,14 @@ requires-dist = [
     { name = "orukeet", marker = "extra == 'orukeet'", url = "https://github.com/Oruk-AI/orukeet/releases/download/v0.1.1/orukeet-0.1.1-py3-none-any.whl" },
     { name = "pywebview", specifier = ">=6.0" },
     { name = "silencelearn", editable = "packages/silencelearn" },
+    { name = "soundfile", specifier = ">=0.13.1" },
     { name = "speechmix", editable = "packages/speechmix" },
+    { name = "torch", marker = "extra == 'align'", specifier = ">=2.5.1" },
+    { name = "torchaudio", marker = "extra == 'align'", specifier = ">=2.8.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54.0" },
     { name = "wordalign", editable = "packages/wordalign" },
 ]
-provides-extras = ["mlx", "faster", "orukeet", "ultra"]
+provides-extras = ["mlx", "faster", "orukeet", "align", "ultra"]
 
 [package.metadata.requires-dev]
 dev = [

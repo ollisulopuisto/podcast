@@ -128,11 +128,6 @@ class Runner:
         # näyttää vain niitä Finderissa, joten vain ne kelpaavat näytettäviksi.
         self._written: set[str] = set()
 
-    @property
-    def busy(self) -> bool:
-        with self._lock:
-            return self._current is not None and self._current.running
-
     def current(self) -> Job | None:
         with self._lock:
             return self._current

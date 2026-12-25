@@ -15,6 +15,10 @@ from fcp_subs_whisper import __version__
 # function that uses them: together they took 9.6 s of processor time before the
 # first line of output, also for ``--help`` and for a run that needs one of them.
 
+# pyannote.audio 4 lähettää oletuksena jokaisen äänitteen keston ja puhujamäärän
+# osoitteeseen otel.pyannote.ai. Muuttuja luetaan jo sen tuonnissa.
+os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "false")
+
 # Wyoming imports
 try:
     from wyoming.audio import AudioChunk, AudioStart, AudioStop
@@ -91,7 +95,7 @@ def diarize(input_path, hf_token):
     print("Loading diarization pipeline from Hugging Face...")
     pipeline = Pipeline.from_pretrained(
         "pyannote/speaker-diarization-3.1",
-        use_auth_token=hf_token
+        token=hf_token,
     )
 
     # Move to GPU if available
@@ -105,7 +109,7 @@ def diarize(input_path, hf_token):
     pipeline.to(device)
 
     print("Diarizing audio (this may take a while)...")
-    diarization = pipeline(input_path)
+    diarization = pipeline(input_path).speaker_diarization
 
     speaker_segments = []
     for turn, _, speaker in diarization.itertracks(yield_label=True):

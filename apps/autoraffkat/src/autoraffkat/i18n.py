@@ -137,10 +137,6 @@ CATALOG: dict[str, dict[str, str]] = {
         "fi": "Lähikuvalle «{name}» ei ole puhujaa.",
         "en": "Close-up “{name}” has no speaker.",
     },
-    "roles.no_wide": {
-        "fi": "Valitse yksi media laajaksi kuvaksi.",
-        "en": "Choose one track as the wide shot.",
-    },
     "roles.no_mic": {
         "fi": "Valitse ainakin yksi mikki ja anna sille puhuja.",
         "en": "Choose at least one microphone and name its speaker.",
@@ -361,16 +357,6 @@ CATALOG: dict[str, dict[str, str]] = {
         "en": "Audio processing ended unexpectedly (code {code}). "
         "See the terminal log.",
     },
-    "audio.duck_waiting": {
-        "fi": "vaimennus odottaa verhokäyriä…",
-        "en": "ducking is waiting for the envelopes…",
-    },
-    "audio.duck_no_analysis": {
-        "fi": "Vaimennus jäi pois: verhokäyriä ei ollut valmiina. "
-        "Aja käsittely uudestaan kun analyysi on valmis.",
-        "en": "Ducking was skipped: the envelopes were not ready. "
-        "Process again once the analysis has finished.",
-    },
     "audio.duck_none": {
         "fi": "Vaimennus jäi pois: yhdellekään mikille ei syntynyt maskia "
         "({speakers}).",
@@ -539,10 +525,6 @@ CATALOG: dict[str, dict[str, str]] = {
     "audio.envelope_failed": {
         "fi": "Verhokäyrien laskenta epäonnistui: {error}",
         "en": "Computing the envelopes failed: {error}",
-    },
-    "audio.duck_failed": {
-        "fi": "Vaimennusta ei voi ohjata: {error}",
-        "en": "Cannot drive the ducking: {error}",
     },
     "audio.plugin_missing": {
         "fi": "Liitännäistä ei löydy: {path}",

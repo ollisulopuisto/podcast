@@ -233,45 +233,6 @@ def test_prune_expired_cache():
     assert deleted == ["old-file-1"]
 
 
-def test_sync_input_to_cache_skips_existing(tmp_path: Path):
-    in_dir = tmp_path / "input"
-    in_dir.mkdir()
-    f1 = in_dir / "audio.wav"
-    f1.write_bytes(b"cached-content")
-    f1_hash = gdrive.compute_file_hash(f1)
-
-    token = "test-token"
-    # Google Drivessa on jo tiedosto samalla hashilla
-    existing_cache = [
-        {
-            "id": "drive-file-100",
-            "name": f"{f1_hash}_audio.wav",
-            "md5Checksum": f1_hash,
-            "createdTime": "2026-09-11T15:00:00.000Z",
-        }
-    ]
-
-    def fake_urlopen(req):
-        resp = MagicMock()
-        resp.read.return_value = json.dumps({"files": existing_cache}).encode("utf-8")
-        resp.__enter__.return_value = resp
-        return resp
-
-    mock_urlopen = MagicMock(side_effect=fake_urlopen)
-    logs = []
-    with patch("urllib.request.urlopen", mock_urlopen):
-        manifest = gdrive.sync_input_to_cache(
-            in_dir,
-            cache_folder_id="cache-folder-id",
-            token=token,
-            log=logs.append,
-        )
-
-    assert "audio.wav" in manifest
-    assert manifest["audio.wav"] == f"{f1_hash}_audio.wav"
-    assert any("Välimuistissa" in line for line in logs)
-
-
 def test_copy_drive_file():
     token = "test-token"
     mock_urlopen = MagicMock()

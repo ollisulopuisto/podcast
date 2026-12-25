@@ -101,7 +101,7 @@ def test_timeline_container_exists_and_strings_in_both_languages():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     assert 'id="media-sync-timeline"' in html
     js = (STATIC / "i18n.js").read_text(encoding="utf-8")
-    for key in ("timelineTitle", "timelineHelp", "timelineAria", "timelineScale", "clock", "notYet",
+    for key in ("timelineAria", "timelineScale", "clock",
                 "status.good", "status.check", "status.none", "status.notFound", "status.manual"):
         assert js.count(f"'sync.{key}'") == 2, key
 

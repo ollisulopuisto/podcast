@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .read import Session, children, localname, locate, time_to_seconds
+from .read import Session, localname, locate, time_to_seconds
 
 # Alueen attribuutit jotka osataan lukea. Käsin kirjoitettu lista, ei
 # johdettu koodista: johdettuna se seuraisi koodia eikä valvoisi sitä.
@@ -491,8 +491,3 @@ def plan(session: Session, extra_dir: str = "") -> Mix:
 
     mixdown.clips.sort(key=lambda c: (c.start, c.speaker))
     return mixdown
-
-
-def region_children(track_elem) -> list:
-    """Raidan alueet elementteinä. ``prospect`` ja testit käyttävät tätä."""
-    return children(track_elem, "Region")

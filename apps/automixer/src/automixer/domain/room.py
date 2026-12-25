@@ -94,9 +94,6 @@ class Room:
     samples: dict[str, np.ndarray] = field(default_factory=dict)
     program_start: float = 0.0
 
-    def samples_of(self, name: str) -> np.ndarray:
-        return self.samples[name]
-
     def duck_envelopes(self, settings: DuckSettings) -> dict[str, list]:
         """Vaimennus käyränä: ``{puhuja: [(aika, dB), …]}``.
 

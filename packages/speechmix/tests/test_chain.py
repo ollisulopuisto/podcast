@@ -1280,8 +1280,12 @@ def test_compressors_and_deesser_run_as_fused_loops(monkeypatch):
     """Monikaista vei 87 minuutin raidalla 20 s, vaikka sen suotimet ovat
     1–3 s: aika meni numpyn kokonaisen taulukon kierroksiin (abs, log,
     exp, väliaikaiset). Seuraaja, vahvistuslaskin ja dB-muunnokset ovat
-    nyt yksi käännetty silmukka (numba); ``_Follower``ia ei tarvita."""
-    monkeypatch.setattr(chain, "_Follower", None)
+    nyt yksi käännetty silmukka (numba); erillistä ``_one_pole``-kierrosta
+    ei tarvita."""
+    def separate_round(*_args, **_kwargs):
+        raise AssertionError("seuraaja omana kierroksenaan")
+
+    monkeypatch.setattr(chain, "_one_pole", separate_round)
     audio = np.atleast_2d(speech_like(seconds=5.0, level=0.3))
     chain.multiband(audio, RATE, -25.0, 3.0)
     chain.compress(audio, RATE, -25.0, 3.0, chain.MAX_GR_DB, 5.0, 100.0)

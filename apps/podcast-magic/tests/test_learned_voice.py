@@ -6,6 +6,8 @@ toisen oma puhe toisella mikillä olisi, joten yhteinen desibeliraja erehtyy.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from test_calibrate import RATE, word
@@ -60,7 +62,7 @@ def session(tmp_path, monkeypatch):
 <Session Name="s"><AudioPool Path="">{files}</AudioPool><Tracks>{tracks}</Tracks></Session>""",
                     encoding="utf-8")
     monkeypatch.setattr("podcastmagic.silence.detect.audio_io.decode_pcm",
-                        lambda p: arrays[str(p).rsplit("/", 1)[-1]])
+                        lambda p: arrays[Path(p).name])
     return path, turns
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -228,3 +230,22 @@ def test_the_name_given_with_host_works(tmp_path):
     app = create_app(start_dir=str(tmp_path), host="render-mac")
     with TestClient(app, base_url="http://render-mac:8741") as own:
         assert own.get("/api/state").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/", "/static/app.js", "/api/state", "/none"])
+def test_every_answer_carries_the_content_policy(client, path):
+    from speechmix import localweb
+
+    answer = client.get(path)
+    for name, value in localweb.RESPONSE_HEADERS.items():
+        assert answer.headers[name] == value
+
+
+def test_the_page_has_no_inline_script(client):
+    # Sisältökäytäntö estää sen, ja sivu jäisi hiljaa käynnistymättä.
+    html = client.get("/").text
+    assert not re.search(r"<script(?![^>]*\bsrc=)", html)
+    assert not re.search(r"<[^>]+\son[a-z]+\s*=", html)
+    assert client.get("/static/start.js").text.strip().endswith("PM.start();")
+    # Käynnistys vasta kun moduulit ovat rekisteröityneet.
+    assert html.rindex("/static/mod_") < html.index("/static/start.js")

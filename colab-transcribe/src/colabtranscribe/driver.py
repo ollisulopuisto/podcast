@@ -581,22 +581,6 @@ def parse_generated_transcripts(output: str) -> list[str]:
     ]
 
 
-def get_transcript_files(output_dir: Path | str) -> list[Path]:
-    """Palauttaa kaikki tulostehakemiston transcripts-kansion litteroinnit (.json, .txt jne.)."""
-    t_dir = Path(output_dir) / "transcripts"
-    if not t_dir.is_dir():
-        t_dir = Path(output_dir)
-        if not t_dir.is_dir():
-            return []
-    return sorted(
-        p
-        for p in t_dir.iterdir()
-        if p.is_file()
-        and p.suffix.lower() in (".json", ".txt", ".srt", ".vtt", ".tsv")
-        and not p.name.startswith(".")
-    )
-
-
 def describe_command(command: list[str]) -> str:
     """Muuntaa ajettavan komennon selkeäksi suomenkieliseksi kuvaukseksi."""
     if not command:
@@ -730,6 +714,8 @@ def upload_info(command: list[str]) -> tuple[str | None, int | None, str | None]
     return Path(local).name, size, via
 
 
+GOOGLE_SIGN_IN = "https://accounts.google.com/o/oauth2/"
+
 #: Sekuntia ``heartbeat``-tapahtumien välillä pitkän ``colab exec``-komennon aikana.
 HEARTBEAT_S = 30.0
 
@@ -762,8 +748,10 @@ def _execute_single(
         is_colab_exec = True
         session = command[3]
         remote_code = command[4]
-        code = remote_code if remote_code.startswith("!") else f"!{remote_code}"
-        stdin_data = f"{code}\nassert _exit_code == 0\n"
+        # Komento arvona eikä ``!``-rivillä: IPython laskee rivin ``{…}``:t
+        # Pythonina ennen komentotulkkia, ja rivillä on tiedostojen nimiä.
+        remote = remote_code.removeprefix("!")
+        stdin_data = f"_command = {remote!r}\n!{{_command}}\nassert _exit_code == 0\n"
         cmd_timeout = timeout if timeout is not None else COMMAND_TIMEOUT
         cmd_to_run = ["colab", "exec", "-s", session, "--timeout", str(cmd_timeout)]
 
@@ -854,9 +842,11 @@ def _execute_single(
                 # yhteyskatkolla (käyttäjäraportti 2026-11-18).
                 if "Timeout waiting for reply" in stripped:
                     has_reply_timeout = True
-                if "accounts.google.com/o/oauth2" in stripped:
+                # Linkin tulostaa ``drivemount``. ``exec``in tulosteessa on istunnon
+                # omia nimiä, eikä nimi saa avata verkkosivua.
+                if not is_colab_exec and GOOGLE_SIGN_IN in stripped:
                     for token in stripped.split():
-                        if "accounts.google.com/o/oauth2" in token:
+                        if token.startswith(GOOGLE_SIGN_IN):
                             if opened_auth_urls is None or token not in opened_auth_urls:
                                 if opened_auth_urls is not None:
                                     opened_auth_urls.add(token)

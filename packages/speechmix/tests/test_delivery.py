@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 
 import numpy as np
 import pytest
@@ -146,7 +147,7 @@ def _replace_with(tmp_path, monkeypatch, **other):
 @pytest.mark.parametrize(
     ("name", "other"),
     [("length", {"seconds": SECONDS - 1}), ("rate", {"rate": 44100}),
-     ("audible", {"level": 0.0}), ("audible", {"level": 0.1})],
+     ("audible", {"level": 0.0}), ("audible", {"level": 0.05})],
 )
 def test_the_wrong_sound_is_not_delivered(wav, tmp_path, monkeypatch, name, other):
     _replace_with(tmp_path, monkeypatch, **other)
@@ -170,8 +171,8 @@ def test_lost_chapters_are_not_delivered(wav, tmp_path, monkeypatch):
 def test_a_chapter_at_the_wrong_time_is_not_delivered(wav, tmp_path, monkeypatch):
     real = delivery._metadata
 
-    def late(chapters, kind, seconds):
-        return real(tuple(Chapter(c.start + 0.1, c.title) for c in chapters), kind, seconds)
+    def late(chapters, seconds):
+        return real(tuple(Chapter(c.start + 0.1, c.title) for c in chapters), seconds)
 
     monkeypatch.setattr(delivery, "_metadata", late)
     _failed(deliver(wav, wav.with_suffix(".mp3"), CHAPTERS), "chapters", tmp_path, wav)
@@ -223,6 +224,130 @@ def test_the_source_is_never_its_own_target(tmp_path):
 def test_a_chapter_after_the_end_fails_the_delivery(wav):
     result = deliver(wav, wav.with_suffix(".mp3"), [Chapter(0, "A"), Chapter(SECONDS + 5, "B")])
     assert not result.ok and "B" in result.error
+
+
+# ---- tags ----------------------------------------------------------------------
+
+TAGS = {"title": "Jakso 12: ääni = raha; #1", "artist": "日本", "album": "Ohjelma",
+        "album_artist": "Tekijät", "comment": "Kaksi\nriviä", "genre": "Podcast"}
+
+
+@pytest.mark.parametrize("kind", delivery.FORMATS)
+@pytest.mark.parametrize("chapters", [(), CHAPTERS])
+def test_the_tags_are_in_the_file_with_and_without_chapters(wav, kind, chapters):
+    target = wav.with_suffix(f".{kind}")
+    result = deliver(wav, target, chapters, tags=TAGS)
+    assert result.ok, result
+    assert _checks(result)["tags"] is True
+    assert _tags(target).items() >= TAGS.items()
+    assert [title for _, title in _probe(target)] == [c.title for c in chapters]
+
+
+def _tags(path):
+    found = subprocess.run(
+        [get_binary_path("ffprobe"), "-v", "error", "-show_entries", "format_tags",
+         "-of", "json", str(path)], capture_output=True, check=True)
+    return {k.lower(): v for k, v in json.loads(found.stdout)["format"].get("tags", {}).items()}
+
+
+@pytest.mark.parametrize("kind", delivery.FORMATS)
+def test_chapters_do_not_drop_what_the_mix_already_said(wav, kind):
+    named = wav.with_name("named.wav")
+    subprocess.run([get_binary_path("ffmpeg"), "-v", "error", "-i", str(wav), "-metadata",
+                    "title=From the mix", "-c", "copy", str(named)], check=True)
+    target = wav.with_suffix(f".{kind}")
+    assert deliver(named, target, CHAPTERS, tags={"album": "Ohjelma"}).ok
+    assert _tags(target)["title"] == "From the mix"
+
+
+def test_lost_tags_are_not_delivered(wav, tmp_path, monkeypatch):
+    _replace_with(tmp_path, monkeypatch)
+    _failed(deliver(wav, wav.with_suffix(".mp3"), tags={"title": "A"}), "tags", tmp_path, wav)
+
+
+def test_a_tag_not_every_format_keeps_is_refused(wav):
+    with pytest.raises(ValueError, match="mood"):
+        deliver(wav, wav.with_suffix(".mp3"), tags={"mood": "x"})
+
+
+def test_without_tags_there_is_no_tag_check(wav):
+    assert "tags" not in _checks(deliver(wav, wav.with_suffix(".mp3")))
+
+
+def test_an_empty_tag_is_left_out(wav):
+    target = wav.with_suffix(".mp3")
+    result = deliver(wav, target, tags={"title": " ", "album": ""})
+    assert result.ok and "tags" not in _checks(result)
+
+
+# ---- cancelling ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("after", [0, 1, 3, 6])
+def test_a_cancel_stops_the_work_and_leaves_nothing(tmp_path, after):
+    source = _wav(tmp_path / "pitka.wav", seconds=120.0)
+    target = source.with_suffix(".mp3")
+    target.write_bytes(b"earlier")
+    asked = iter([False] * after)
+    with pytest.raises(delivery.Stopped):
+        deliver(source, target, should_stop=lambda: next(asked, True))
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["pitka.mp3", "pitka.wav"]
+    assert target.read_bytes() == b"earlier"
+
+
+def test_a_cancel_kills_an_encoder_that_hangs(wav, tmp_path, monkeypatch):
+    slow = tmp_path / "bin" / "ffmpeg"
+    slow.parent.mkdir()
+    slow.write_text("#!/bin/sh\nexec sleep 60\n")
+    slow.chmod(0o755)
+    real = delivery.get_binary_path
+    begun = time.monotonic()
+    monkeypatch.setattr(delivery, "get_binary_path",
+                        lambda name: str(slow) if name == "ffmpeg" else real(name))
+    monkeypatch.setattr(delivery, "_listen",
+                        lambda *_a: delivery._Sound(RATE, 2, RATE, (-20.0, -20.0), ""))
+    with pytest.raises(delivery.Stopped):
+        deliver(wav, wav.with_suffix(".mp3"),
+                should_stop=lambda: time.monotonic() - begun > 0.5)
+    assert time.monotonic() - begun < 10
+
+
+def test_a_caller_that_never_cancels_gets_its_file(wav):
+    assert deliver(wav, wav.with_suffix(".mp3"), should_stop=lambda: False).ok
+
+
+# ---- the level check -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("kind", "kbps"), [("mp3", 32), ("mp3", 64), ("mp3", 96), ("m4a", 64)])
+def test_noise_like_sound_is_not_refused_for_its_lost_treble(tmp_path, kind, kbps):
+    """Applause, rain, white noise: a low bit rate takes the treble, and the file is right."""
+    noise = np.random.default_rng(3).normal(0, 0.1, (RATE * 6, 2))
+    source = tmp_path / "noise.wav"
+    sf.write(source, noise, RATE, subtype="PCM_24")
+    result = deliver(source, tmp_path / f"noise.{kind}", kbps=kbps)
+    assert result.ok, result
+
+
+@pytest.mark.parametrize("channel", [0, 1])
+def test_one_silent_channel_is_not_delivered(wav, tmp_path, monkeypatch, channel):
+    def lose(partial):
+        audio, rate = sf.read(wav)
+        audio[:, channel] = 0
+        other = partial.with_name("other.wav")
+        sf.write(other, audio, rate, subtype="PCM_24")
+        subprocess.run([get_binary_path("ffmpeg"), "-v", "error", "-y", "-i", str(other),
+                        str(partial)], check=True)
+
+    _encoder_that(lose, monkeypatch)
+    _failed(deliver(wav, wav.with_suffix(".mp3")), "audible", tmp_path, wav)
+
+
+def test_a_mix_with_one_channel_empty_on_purpose_is_delivered(tmp_path):
+    audio, _ = sf.read(_wav(tmp_path / "a.wav"))
+    audio[:, 1] = 0
+    sf.write(tmp_path / "left.wav", audio, RATE, subtype="PCM_24")
+    assert deliver(tmp_path / "left.wav", tmp_path / "left.mp3").ok
 
 
 # ---- the chapters file ---------------------------------------------------------
