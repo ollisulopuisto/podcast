@@ -993,30 +993,87 @@ def test_true_peak_gain_memory_does_not_grow_with_the_episode(monkeypatch):
     assert peak < 1.0 * audio.nbytes, peak / audio.nbytes
 
 
-def _resample_threads(monkeypatch):
-    """Säikeet jotka kutsuvat ``resample_poly``ta: yksi per palan laskenta."""
-    import threading
-
+def _envelope_reference(audio):
+    """Huippuverho scipyn ``resample_poly``lla, kuten se laskettiin ennen."""
     from scipy import signal as _sig
 
+    up = chain.LIMITER_OVERSAMPLE
+    dense = np.abs(_sig.resample_poly(audio, up, 1, axis=-1)).max(axis=0)
+    return dense.reshape(-1, up).max(axis=1)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("shape", [(1, 1), (2, 5), (1, 21), (2, 1027),
+                                   (2, chain._TRUE_PEAK_CHUNK + 11), (3, 96_001)])
+def test_the_envelope_kernel_equals_resample_poly(monkeypatch, shape, dtype):
+    """Ketjun ja masteroinnin katto lasketaan tästä verhosta, joten silmukan on
+    annettava scipyn luvut. ARMilla scipykin sulauttaa kertolaskun ja
+    yhteenlaskun, ja tulos on bitilleen sama; muualla viimeinen bitti saa elää.
+    """
+    import platform
+
+    monkeypatch.setenv("SPEECHMIX_NO_GPU", "1")
+    audio = np.random.default_rng(12).normal(0, 0.3, shape).astype(dtype)
+    if shape[1] > 1000:
+        audio[0, 400:460] = 0.0
+        audio[-1, 700] = 1.0
+    want = _envelope_reference(audio)
+    pieces = [chain._envelope_piece(audio, start, shape[1])[2]
+              for start in range(0, shape[1], chain._TRUE_PEAK_CHUNK)]
+    got = np.concatenate(pieces)
+    assert got.dtype == want.dtype == dtype
+    if platform.machine().lower() in ("arm64", "aarch64"):
+        np.testing.assert_array_equal(got, want)
+    else:
+        np.testing.assert_allclose(got, want, rtol=8 * np.finfo(dtype).eps, atol=0)
+
+
+def test_the_envelope_does_not_go_through_resample_poly(monkeypatch):
+    """Sama verho oli scipyllä puolet stemimiksauksen suoritinajasta."""
+    from scipy import signal as _sig
+
+    monkeypatch.setenv("SPEECHMIX_NO_GPU", "1")
+    audio = np.random.default_rng(13).normal(0, 0.3, (2, 5000))
+    want = _envelope_reference(audio)
+
+    def slow(*args, **kwargs):
+        raise AssertionError("resample_poly")
+
+    monkeypatch.setattr(_sig, "resample_poly", slow)
+    np.testing.assert_allclose(chain.peak_envelope(audio), want, rtol=1e-12)
+
+
+def test_a_nan_in_the_audio_stays_visible_in_the_envelope(monkeypatch):
+    """``np.max`` nosti NaN:n verhoon; silmukan vertailu ei saa piilottaa sitä."""
+    monkeypatch.setenv("SPEECHMIX_NO_GPU", "1")
+    audio = np.random.default_rng(14).normal(0, 0.3, (2, 3000))
+    audio[0, 1500] = np.nan
+    peak = chain.peak_envelope(audio)
+    assert np.isnan(peak[1500])
+    assert np.isfinite(peak[:1480]).all() and np.isfinite(peak[1520:]).all()
+
+
+def _envelope_threads(monkeypatch):
+    """Säikeet jotka laskevat verhon paloja."""
+    import threading
+
     seen = set()
-    real = _sig.resample_poly
+    real = chain._envelope_piece
 
     def recording(*args, **kwargs):
         seen.add(threading.get_ident())
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(_sig, "resample_poly", recording)
+    monkeypatch.setattr(chain, "_envelope_piece", recording)
     return seen
 
 
 def test_the_envelope_uses_several_threads_when_it_may(monkeypatch):
-    """Palat ovat toisistaan riippumattomia ja scipyn suodatin päästää GIL:n
-    irti: mastering-vaiheessa muut ytimet ovat vapaina. Mitattu 4 ytimellä
-    32 palaa × 4 s stereoa: 1,67 s -> 0,42 s neljällä säikeellä (3,9×)."""
+    """Palat ovat toisistaan riippumattomia ja silmukka päästää GIL:n irti:
+    mastering-vaiheessa muut ytimet ovat vapaina."""
     monkeypatch.setenv("SPEECHMIX_NO_GPU", "1")
     monkeypatch.setenv("SPEECHMIX_ENVELOPE_THREADS", "4")
-    seen = _resample_threads(monkeypatch)
+    seen = _envelope_threads(monkeypatch)
     audio = np.random.default_rng(8).normal(0, 0.3, (2, chain._TRUE_PEAK_CHUNK * 24 + 99))
     chain.peak_envelope(audio)
     assert len(seen) > 1
@@ -1028,7 +1085,7 @@ def test_one_thread_runs_the_envelope_in_the_caller(monkeypatch):
 
     monkeypatch.setenv("SPEECHMIX_NO_GPU", "1")
     monkeypatch.setenv("SPEECHMIX_ENVELOPE_THREADS", "1")
-    seen = _resample_threads(monkeypatch)
+    seen = _envelope_threads(monkeypatch)
     audio = np.random.default_rng(8).normal(0, 0.3, (2, chain._TRUE_PEAK_CHUNK * 24 + 99))
     chain.peak_envelope(audio)
     assert seen == {threading.get_ident()}
@@ -1051,8 +1108,6 @@ def test_threads_give_the_same_envelope_bit_for_bit(monkeypatch, shape):
 
 
 def test_a_failing_piece_raises_in_the_caller_and_a_closed_envelope_does_not_hang(monkeypatch):
-    from scipy import signal as _sig
-
     monkeypatch.setenv("SPEECHMIX_NO_GPU", "1")
     monkeypatch.setenv("SPEECHMIX_ENVELOPE_THREADS", "4")
     audio = np.random.default_rng(10).normal(0, 0.3, (2, chain._TRUE_PEAK_CHUNK * 12))
@@ -1063,7 +1118,7 @@ def test_a_failing_piece_raises_in_the_caller_and_a_closed_envelope_does_not_han
     def broken(*args, **kwargs):
         raise RuntimeError("palan virhe")
 
-    monkeypatch.setattr(_sig, "resample_poly", broken)
+    monkeypatch.setattr(chain, "_envelope_piece", broken)
     with pytest.raises(RuntimeError, match="palan virhe"):
         chain.peak_envelope(audio)
 

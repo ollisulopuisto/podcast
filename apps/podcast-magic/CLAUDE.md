@@ -174,8 +174,10 @@ ei aukea häviää joka vertailun ja vaikenee kokonaan — sama vika jota vastaa
 taulukkonsa tason rinnalla. Tämä ei ole teoreettinen: se syntyi ja jäi kiinni
 vasta testiin, ei lukemalla.
 
-Muisti ei muutu: raidat mitataan yksi kerrallaan ja ikkunat ovat sekunnin
-murto-osia, joten levyltä on auki edelleen enintään kaksi tiedostoa.
+Mittaus on raitajärjestyksessä: ensin puretaan kaikki tarvittavat tiedostot
+(muutama rinnakkain, `AudioCache.load`), sitten mitataan raita kerrallaan.
+Ajon kolme kierrosta — kynnyksen oppiminen, vertailu ja sanat — käyttävät
+samoja purkuja.
 
 Sama päätös samasta mittauksesta on `speechmix.masks.duck_masks`. Se antaa
 liu'utettavan vahvistuskäyrän ruudukolla; tämä antaa sanakohtaisen kyllä/ei,
@@ -196,9 +198,9 @@ ei puhu, ja ohjelma käyttää niiden tasoa raidan kynnyksenä pohja + herkkyys
 -säännön sijaan (`Settings.learn`, esivalinta `learned`). Neljä asiaa, jotka
 on helppo tehdä väärin:
 
-* **Kaikki tiedostot muistiin laskennan ajaksi.** `AudioCache` pitää kaksi
-  tiedostoa, ja kynnys vertaa jokaisen ikkunan kohdalla myös muita raitoja:
-  neljällä raidalla kierto ei osunut kertaakaan ja jokainen haku purki
+* **Kaikki tiedostot muistiin laskennan ajaksi.** `AudioCache`lla on
+  katto, ja kynnys vertaa jokaisen ikkunan kohdalla myös muita raitoja: jos
+  raidat eivät mahdu, kierto ei osu kertaakaan ja jokainen haku purkaa
   tunnin äänen uudestaan. `AudioCache.unbounded()` ja
   `test_every_file_is_decoded_once_however_many_tracks_there_are`.
 
@@ -282,7 +284,12 @@ toisin päin: hännän lisääminen ensin sulkisi tauot pituuteen
   valmistuisi molemmat myöhemmin kuin peräkkäin ajettuina.
 * **Tason mittauksen välimuisti pitää int16:ta.** Tunnin jakso on 16 kHz:llä
   115 MB int16:na ja 230 MB float32:na, ja niitä on istunnossa useita.
-  Katto on kaksi tiedostoa: ajo etenee raita kerrallaan.
+  Katto on gigatavu (`AudioCache.LIMIT_BYTES`), johon mahtuu viisi 75
+  minuutin raitaa. Ennen se oli kaksi tiedostoa, ja koska ajo käy raidat läpi
+  kahdesti tai kolmesti, kolmen raidan istunto purettiin joka kierroksella
+  uudestaan: 60 minuutin raidoilla 6–8 purkua, nyt 3. Ajon muistihuippu laski
+  silti 1,5 GB:stä 1,0 GB:hen, koska `noise_floor_of` laskee kertymän samaan
+  taulukkoon.
 * **Mallien painoja ei paketoida.** `large-v3-turbo` on gigatavun luokkaa;
   se ladataan ensimmäisellä ajolla ja jää käyttäjän välimuistiin.
 
@@ -470,8 +477,8 @@ tapa saada tasot on isännän oma.
 
 **Miksi `speech_grid` ei ole suora korvaaja.** Se ottaa kaikki raidat yhtä
 aikaa liukulukutaulukkoina. Tämän sovelluksen istunto on viisi raitaa kertaa
-75 minuuttia: 16 kHz:n int16:na 575 MB, liukulukuina yli kaksi kertaa se, ja
-katto on kaksi tiedostoa kerrallaan. `noise_floor_of` mittaa käyrän raita
+75 minuuttia: 16 kHz:n int16:na 575 MB, liukulukuina yli kaksi kertaa se.
+`noise_floor_of` mittaa käyrän raita
 kerrallaan ja pitää vain käyrän, joka on megatavun luokkaa.
 
 **Mitä kiinteän kynnyksen tilalle tuli.** `Settings.sensitivity` on
