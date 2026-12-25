@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- **A much smaller download:** 102 MB instead of 395 MB on the Mac, and less on Windows too. The app had shipped PyTorch, pandas and other large libraries it never uses. The disk image also uses a tighter format (macOS 10.15 or later); copying the app out of it takes some seconds longer.
+- **Paljon pienempi lataus:** Macissa 102 Mt, ennen 395 Mt, ja Windowsissakin vähemmän. Mukana oli PyTorch, pandas ja muita isoja kirjastoja, joita sovellus ei käytä. Levykuva on myös pakattu tiiviimmin (macOS 10.15 tai uudempi); sovelluksen kopiointi siitä kestää joitakin sekunteja pidempään.
+
 ### Security
 - Windows: the bundled ffmpeg is now a fixed version (6.1.1, the same as on the Mac) with a checksum. Before, the build took whatever the download site had that day.
 - Windows: mukana tuleva ffmpeg on nyt naulattu versio (6.1.1, sama kuin Macissa) tarkistussummalla. Aiemmin käännös otti sen mitä lataussivulla sinä päivänä oli.

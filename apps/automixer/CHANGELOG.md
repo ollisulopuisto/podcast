@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- The Mac disk image uses a tighter format, so the download is smaller. It opens on macOS 10.15 or later.
+
 ## [2026.12.24.1] - 2026-12-24
 
 ### Added

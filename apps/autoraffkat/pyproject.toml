@@ -18,6 +18,7 @@ classifiers = [
 dependencies = [
     "speechmix",
     "fcpxml",
+    "nhsx",
     "numpy>=2.5.4",
     "fastapi>=0.161.1",
     "uvicorn[standard]>=0.54.0",
@@ -58,3 +59,4 @@ dev = [
 [tool.uv.sources]
 speechmix = { workspace = true }
 fcpxml = { workspace = true }
+nhsx = { workspace = true }

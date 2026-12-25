@@ -169,16 +169,15 @@ Mitä se ei ole: sanojen *loppuja* ei ole mitattu, joten sana pitää pidemmän
 kahdesta lopusta. Ajautumista pitkässä äänityksessä, muita puhujia eikä Colabin
 GPU-reittiä ole mitattu.
 
-Se tarvitsee torchin, joka ei ole lukossa (`fcp-subs-whisper` kiinnittää
-siitä jo toisen version). Aja sovellus näin; ensimmäisellä ajolla ladataan
-noin 1,2 Gt painoja:
+Pakatussa sovelluksessa on tarvittava valmiina. Lähdekoodista ajettaessa se on
+lisä; kummassakin ensimmäinen ajo lataa noin 1,2 Gt painoja:
 
 ```
-uv run --package podcast-magic --with torch==2.8.0 --with torchaudio==2.8.0 podcast-magic
+uv run --package podcast-magic --extra align podcast-magic
 ```
 
-Versio 2.8.0 on tahallinen: torchaudio poistaa `forced_align`in 2.9:ssä.
-Asetus on harmaa litterointivälilehdellä tämän komennon kanssa, kun torch
+Yllä olevat luvut mitattiin torchaudio 2.8:lla. Lukossa on 2.11, eikä
+mittausta ole toistettu sillä. Asetus on harmaa litterointivälilehdellä tämän komennon kanssa, kun torch
 puuttuu, ja ajo, jossa se on päällä, pysähtyy ennen litterointia eikä jätä asiaa
 hiljaa tekemättä. `scripts/ab/ctc_align.py` mittaa kohdistimen omia käsin
 merkittyjä alkujasi vasten samalla koodilla.
@@ -379,12 +378,18 @@ mittaukseksi.
 ## Sovelluksen kääntäminen
 
 ```
-uv run --extra mlx python scripts/build_app.py --dmg
+uv run python scripts/build_app.py --dmg
 ```
 
-PyInstaller pakkaa koodin, staattisen `ffmpeg`in ja sen Whisper-moottorin
-joka on asennettu käännösympäristöön — mukaan lukien MLX:n Metal-varjostimet,
-joita ilman sovellus ei litteroi. Tulos on `dist/Podcast Magic.app`.
+PyInstaller pakkaa koodin, staattisen `ffmpeg`in ja moottorit: Macilla kaikki,
+muualla faster-whisperin ja sanojen kohdistimen. Se ajetaan omassa
+ympäristössään, jossa on vain tämän sovelluksen riippuvuudet: mitä sovellus
+esittelee, sen se sisältää. Tulos on `dist/Podcast Magic.app`. Näin tarkistat
+moottorit mallia lataamatta:
+
+```
+"dist/Podcast Magic.app/Contents/MacOS/podcast-magic" --selftest-engines
+```
 
 ## Uusi moduuli
 

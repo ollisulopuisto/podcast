@@ -94,10 +94,7 @@ jobs:
         run: uv sync --all-packages --all-extras --directory ../..
       - name: Install (Windows, Linux)
         if: matrix.platform != 'macos'
-        run: uv sync --all-packages --directory ../..
-      - name: Engine for Windows and Linux
-        if: matrix.platform != 'macos'
-        run: uv pip install faster-whisper
+        run: uv sync --all-packages --extra faster --extra align --directory ../..
 
       # Testit ennen pakkausta. Rikkinäinen binääri on pahempi kuin hidas
       # käännös: sen ehtii ladata ennen kuin kukaan huomaa.
@@ -193,6 +190,34 @@ jobs:
           echo "allekirjoitus kelpaa"
           python3 "$GITHUB_WORKSPACE/scripts/ci/test_verify_entitlements.py"
           python3 "$GITHUB_WORKSPACE/scripts/ci/verify_entitlements.py" "dist/Podcast Magic.app"
+
+      # GitHubin ajurilla puuttuva oikeus ei kaada savutestiä alla, vaan vasta
+      # käyttäjän kone: siksi se katsotaan allekirjoituksesta.
+      - name: Signed app carries the JIT entitlements
+        if: matrix.platform == 'macos'
+        run: |
+          set -euo pipefail
+          ents=$(codesign -d --entitlements :- "dist/Podcast Magic.app" 2>/dev/null)
+          for k in allow-jit allow-unsigned-executable-memory; do
+            printf '%s' "$ents" | grep -q "com.apple.security.cs.$k" || { echo "::error::entitlement $k missing from signed app"; exit 1; }
+          done
+
+      # Moottorit pakatussa sovelluksessa, mallia lataamatta. Paketti käännetään
+      # vain omista riippuvuuksistaan (scripts/app_env.py), joten puuttuva
+      # esittely näkyy täällä eikä vasta ensimmäisessä litteroinnissa.
+      - name: Smoke test the packaged engines (macOS)
+        if: matrix.platform == 'macos'
+        run: '"dist/Podcast Magic.app/Contents/MacOS/podcast-magic" --selftest-engines'
+      - name: Smoke test the packaged engines (Linux)
+        if: matrix.platform == 'linux'
+        run: dist/podcast-magic/podcast-magic --selftest-engines
+      # console=False: tulostetta ei ole, vain paluuarvo.
+      - name: Smoke test the packaged engines (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/podcast-magic/podcast-magic.exe -ArgumentList '--selftest-engines' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "an engine is missing from the package (exit $($p.ExitCode))" }
 
       # Alusta ja arkkitehtuuri nimeen: Releaseen tulee kolme pakettia, ja
       # väli nimessä ei kestä latauslinkkiä.
