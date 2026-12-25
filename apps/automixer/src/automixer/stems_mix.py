@@ -229,6 +229,28 @@ def own_voice(lanes) -> dict:
     return {lane.name: keep[i] for i, lane in enumerate(lanes)}
 
 
+def own_copy(path: str, workdir: str, number: int) -> str:
+    """Polku jonka päälle masterointi saa kirjoittaa: ``path`` jos se on jo
+    työhakemistossa, muuten linkki siihen työhakemistossa.
+
+    Ohjelman vaiheet kirjoittavat stemin ``target``-polun uudestaan. Hindenburgin
+    istunnon stemit ovat työhakemistossa valmiiksi, mutta kuulaksen kansion
+    musiikki ja MASTERED ovat käyttäjän omia tiedostoja, ja ne kirjoitettiin yli.
+    Linkki riittää kopion sijaan (90 min stereoa on 1,5 GB): jokainen vaihe
+    kirjoittaa viereen ja vaihtaa ``os.replace``lla, joka vaihtaa linkin eikä
+    tiedostoa sen takana.
+    """
+    if os.path.dirname(os.path.abspath(path)) == os.path.abspath(workdir):
+        return path
+    # Vakionimi eikä raidan nimi: nimessä saa olla kauttaviiva.
+    target = os.path.join(workdir, f"own {number:02d}{os.path.splitext(path)[1]}")
+    try:
+        os.symlink(os.path.abspath(path), target)
+    except OSError:  # Windows ilman oikeutta linkkeihin, tai levy ilman niitä
+        shutil.copyfile(path, target)
+    return target
+
+
 def level_blocks(source: str, target: str, found: list) -> None:
     """Kirjoittaa ``source``n ``target``iin lohkojen vahvistuksella, paloittain."""
     from pedalboard.io import AudioFile
@@ -661,18 +683,18 @@ def mix(
             )
 
         ducked_by = {t["name"]: t.get("ducked") for t in music}
-        for t in music:
+        for number, t in enumerate(music):
             # Musiikki on jo tasollaan ja häivytetty (``session.load``); se
             # kulkee katon ja masteroinnin läpi summan osana.
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": "",
                 "track": placed(t["path"], t["name"]),
-                "source": t["path"], "target": t["path"],
+                "source": t["path"], "target": own_copy(t["path"], workdir, number),
                 "speech": False, "programme": True, "stereo": True,
                 "bit_depth": 32,
             })
 
-        for t in mastered:
+        for number, t in enumerate(mastered, start=len(music)):
             # Valmis ääni: kulkee summaan sellaisenaan omalla tasollaan. Ei
             # puheketjua, ei sovitusta puheeseen, ei vaimennusta eikä
             # keskikaistan leikkausta (``ducked``/``carve_db`` jätetään pois).
@@ -682,7 +704,7 @@ def mix(
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": "",
                 "track": placed(t["path"], t["name"]),
-                "source": t["path"], "target": t["path"],
+                "source": t["path"], "target": own_copy(t["path"], workdir, number),
                 "speech": False, "programme": True, "stereo": True,
                 "finished": True, "bit_depth": 32,
             })
