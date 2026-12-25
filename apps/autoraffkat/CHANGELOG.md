@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- **A much smaller download:** 102 MB instead of 395 MB on the Mac, and less on Windows too. The app had shipped PyTorch, pandas and other large libraries it never uses. The disk image also uses a tighter format (macOS 10.15 or later); copying the app out of it takes some seconds longer.
+- **Paljon pienempi lataus:** Macissa 102 Mt, ennen 395 Mt, ja Windowsissakin vähemmän. Mukana oli PyTorch, pandas ja muita isoja kirjastoja, joita sovellus ei käytä. Levykuva on myös pakattu tiiviimmin (macOS 10.15 tai uudempi); sovelluksen kopiointi siitä kestää joitakin sekunteja pidempään.
+
 ### Security
 - **Text from a project is always shown as text.** Speaker and picture names under the preview bar are drawn as plain text, the page runs only the app's own scripts and connects only to the app itself, other web pages cannot show the app inside themselves, and the preview player opens only video files.
 - **Projektin teksti näytetään aina tekstinä.** Puhujien ja kuvien nimet palkin alla piirretään pelkkänä tekstinä, sivu ajaa vain sovelluksen omat skriptit ja ottaa yhteyden vain sovellukseen itseensä, muut verkkosivut eivät voi näyttää sovellusta sisällään, ja esikatselusoitin avaa vain videotiedostoja.

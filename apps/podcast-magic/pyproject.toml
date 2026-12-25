@@ -27,6 +27,7 @@ dependencies = [
     "wordalign",
     "numpy>=2.5.4",
     "lxml>=6.1.3",
+    "soundfile>=0.13.1",
     "fastapi>=0.161.1",
     "uvicorn[standard]>=0.54.0",
     "pywebview>=6.0",  # FileDialog; OPEN_DIALOG on vanhentunut
@@ -52,6 +53,9 @@ faster = ["faster-whisper>=1.1.0"]
 orukeet = [
     "orukeet @ https://github.com/Oruk-AI/orukeet/releases/download/v0.1.1/orukeet-0.1.1-py3-none-any.whl",
 ]
+# Sanojen alkujen kohdistus (`transcribe/align.py`). Alarajat samat kuin
+# `fcp-subs-whisper`illä, joten tämä ei muuta kenenkään lukittua versiota.
+align = ["torch>=2.5.1", "torchaudio>=2.8.0"]
 # Photon lataa Ultra-painot ensimmäisellä ajolla. Ultra vaatii NVIDIA-GPU:n.
 ultra = ["moondream>=2.6.1"]
 

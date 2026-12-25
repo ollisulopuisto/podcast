@@ -93,13 +93,14 @@ omilla merkinnöillä.
   puuttuu: ajo pysähtyy **ennen** litterointia. Kohdistus päällä ja yksikään sana
   ei kohdistunut: ajo ei kirjoita istuntoa. Tämä oli juuri se hiljainen vika:
   kytkin lupaa korjatut alut ja tulos on Whisperin alkuperäinen.
-* **Torch ei ole lukossa, ja se on tahallista.** `fcp-subs-whisper` vaatii jo
-  `torch>=2.5.1` (lukossa 2.13), ja kohdistin tarvitsee torchaudion 2.8:n, koska
-  `forced_align` poistuu 2.9:stä. Lisäriippuvuus (`--extra`) pakottaisi toisen
-  sovelluksen torchin hiljaa toiseen versioon: kokeiltu, `uv lock` muutti noin
-  160 riviä lukkoa. Siksi `--with torch==2.8.0 --with torchaudio==2.8.0`
-  (`align.INSTALL`). Paketoitu `.app` ei sisällä torchia: se on oma päätöksensä
-  (satoja megatavuja), ja siihen asti asetus on harmaa ja sanoo miksi.
+* **Kohdistin on `align`-lisä, ja pakattu sovellus sisältää sen.** Aiemmin tässä
+  luki, ettei `.app` sisällä torchia. Se sisälsi: paketti käännettiin koko
+  työtilan ympäristössä, ja torch ja torchaudio tulivat `fcp-subs-whisper`in
+  mukana. Nyt ne on esitelty, ja paketti käännetään vain omista
+  riippuvuuksista (`scripts/app_env.py`). Lukossa on torchaudio 2.11, jossa
+  `forced_align` on yhä; mittaukset yllä tehtiin 2.8:lla eikä niitä ole
+  toistettu. `podcast-magic --selftest-engines` ajaa kohdistuksen ja Whisperin
+  laskennan paketissa ilman mallien latausta.
 * **Mitattu vain yhdellä puhujalla, yhdellä jaksolla ja 15 merkinnällä.**
   Ajautumista, loppuja, muita puhujia ja Colabin GPU-reittiä ei ole mitattu.
   Pehmeiden alkuäänten (n, j, h, s) viive kohdistimessa (30–80 ms myöhässä) on
