@@ -22,6 +22,7 @@ raidoista.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -155,6 +156,11 @@ def _music_scale(audio: np.ndarray, env: np.ndarray, rate: int, meter=None) -> f
     return 1.0
 
 
+def file_part(name: str) -> str:
+    """Raidan tai muokkauksen nimi tiedostonimen osana: kauttaviiva ei ole kansio."""
+    return re.sub(r"[/\\\0]", "-", name)
+
+
 def load(path, workdir, rate: int = 48000) -> Loaded:
     """Kokoaa istunnon raidat WAVeiksi ``workdir``iin ohjelma-aikajanalle."""
     session = read(path)
@@ -207,7 +213,7 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
             start = int(round(clip.start * rate))
             end = min(n, start + len(audio))
             out[start:end] += audio[: end - start] * (env[: end - start, None] * gain)
-        target = workdir / f"{number:02d} {track.name}.wav"
+        target = workdir / f"{number:02d} {file_part(track.name)}.wav"
         sf.write(target, out if music or mastered else out[:, 0], rate, subtype="FLOAT")
         entry = {
             "name": track.name,

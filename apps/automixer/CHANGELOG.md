@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Fixed
+- **A slash in a name no longer stops the mix.** A track called `Host/Guest` failed with a file error, and an edit called `Episode 12/13` was written to another folder or not at all. The slash is now a dash in the file name, and the mix always lies in the kuulas folder.
+
 ## [2026.12.24.1] - 2026-12-24
 
 ### Added
