@@ -14,7 +14,8 @@ Sovellus tukee kolmea puheentunnistusmoottoria:
 ## Puhujantunnistus (Diarization)
 
 Valitsin `--diarize` käyttää Hugging Facen `pyannote/speaker-diarization-3.1`
--putkea (`pyannote.audio`), joka vaatii HF-tunnisteen (`HF_TOKEN` tai `--hf-token`).
+-putkea (`pyannote.audio`), joka vaatii HF-tunnisteen (`HF_TOKEN` tai `--hf-token`). pyannoten oma
+käyttötilasto on pois päältä (`PYANNOTE_METRICS_ENABLED`).
 Puhujaosuudet kohdistetaan Whisperin aikaleimoihin ja käyttäjältä kysytään
 tunnistettujen puhujien nimet.
 

@@ -26,7 +26,7 @@ import threading
 from dataclasses import asdict
 from types import SimpleNamespace
 
-from speechmix import blocks, chain, envelopes, masks, panning, programme, stems
+from speechmix import blocks, chain, delivery, envelopes, masks, panning, programme, stems
 from speechmix.timeline import Span, Track
 
 from . import events as live
@@ -229,6 +229,28 @@ def own_voice(lanes) -> dict:
     return {lane.name: keep[i] for i, lane in enumerate(lanes)}
 
 
+def own_copy(path: str, workdir: str, number: int) -> str:
+    """Polku jonka päälle masterointi saa kirjoittaa: ``path`` jos se on jo
+    työhakemistossa, muuten linkki siihen työhakemistossa.
+
+    Ohjelman vaiheet kirjoittavat stemin ``target``-polun uudestaan. Hindenburgin
+    istunnon stemit ovat työhakemistossa valmiiksi, mutta kuulaksen kansion
+    musiikki ja MASTERED ovat käyttäjän omia tiedostoja, ja ne kirjoitettiin yli.
+    Linkki riittää kopion sijaan (90 min stereoa on 1,5 GB): jokainen vaihe
+    kirjoittaa viereen ja vaihtaa ``os.replace``lla, joka vaihtaa linkin eikä
+    tiedostoa sen takana.
+    """
+    if os.path.dirname(os.path.abspath(path)) == os.path.abspath(workdir):
+        return path
+    # Vakionimi eikä raidan nimi: nimessä saa olla kauttaviiva.
+    target = os.path.join(workdir, f"own {number:02d}{os.path.splitext(path)[1]}")
+    try:
+        os.symlink(os.path.abspath(path), target)
+    except OSError:  # Windows ilman oikeutta linkkeihin, tai levy ilman niitä
+        shutil.copyfile(path, target)
+    return target
+
+
 def level_blocks(source: str, target: str, found: list) -> None:
     """Kirjoittaa ``source``n ``target``iin lohkojen vahvistuksella, paloittain."""
     from pedalboard.io import AudioFile
@@ -300,6 +322,22 @@ def flags(session_path: str, path: str, loader=None) -> int:
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def _deliver(output: str, target: str, chapters, kbps: int | None) -> None:
+    """Yksi valmis tiedosto miksauksesta, ja mitä siitä tarkistettiin."""
+    made = delivery.deliver(output, target, chapters, kbps)
+    if made.ok:
+        _log(f"delivered and checked → {made.path}")
+    else:
+        why = [made.error] if made.error else [
+            f"{c.name}: {c.detail}" for c in made.checks if not c.ok
+        ]
+        _log(f"! {os.path.basename(target)} was not delivered: {'; '.join(why)}. "
+             f"The mix is fine: {output}")
+    live.emit("delivered", path=made.path, format=made.format, ok=made.ok,
+              checks=[asdict(c) for c in made.checks],
+              **({"error": made.error} if made.error else {}))
+
+
 def mix(
     session_path: str,
     output: str,
@@ -324,6 +362,9 @@ def mix(
     loader=None,
     progress=None,
     events: bool = False,
+    formats=(),
+    kbps: int | None = None,
+    chapters=(),
 ) -> stems.StemResult:
     """Miksaa istunnon ``output``iin. Palauttaa ohjelman tason tulokset.
 
@@ -351,7 +392,19 @@ def mix(
     ``cache``: käsitellyt puheraidat otetaan välimuistista, kun raidan syöte ja
     ketjun asetukset ovat samat (``stem_cache``). ``None`` on
     ``AUTOMIXER_CACHE`` (oletus päällä), ``False`` ohittaa välimuistin.
+
+    ``formats``: valmiista miksauksesta tehtävät tiedostot (``mp3``, ``m4a``,
+    ``flac``) ``output``in viereen, bittinopeutena ``kbps`` ja mukana
+    ``chapters`` (``delivery.Chapter``, sekunteja miksauksen alusta). Jokainen
+    avataan ja tarkistetaan (``speechmix.delivery``). Epäonnistunut toimitus
+    kerrotaan (``delivered``, ``ok: false``) mutta ei kaada miksausta: WAV on
+    valmis ja hyvä.
     """
+    targets = [f"{os.path.splitext(output)[0]}.{kind}" for kind in dict.fromkeys(formats)]
+    for target in targets:
+        delivery.check_target(output, target)
+    if kbps is not None:
+        kbps = delivery.check_kbps(kbps)
     if keep_music_level and bed_under_speech_db is not None:
         raise ValueError(
             "keep_music_level and bed_under_speech_db exclude each other "
@@ -394,6 +447,12 @@ def mix(
         if not speech and not music and not mastered:
             raise stems.StemError("no audio tracks in the session")
         seconds = loaded.duration
+        late = [c.title for c in chapters if c.start >= seconds] if targets else []
+        if late:
+            raise stems.StemError(
+                f"chapters start after the end of the session ({_mmss(seconds)}): "
+                + ", ".join(late)
+            )
 
         def placed(path: str, name: str) -> Track:
             # Kaikki stemit ovat aikajanan mittaisia ja alkavat nollasta:
@@ -441,7 +500,7 @@ def mix(
                     live.emit("block", track=t["name"], start_s=b.start, end_s=b.end,
                               deviation_db=b.deviation_db, gain_db=b.gain_db)
                 if fixed:
-                    leveled = os.path.join(workdir, f"{number:02d} {t['name']} [level].wav")
+                    leveled = os.path.join(workdir, f"{number:02d} {hindenburg.file_part(t['name'])} [level].wav")
                     level_blocks(t["path"], leveled, found)
                     t["path"] = leveled
         solos = masks.solo_masks(grid) if (grid is not None and debleed) else {}
@@ -450,7 +509,7 @@ def mix(
         pans = panning.spread(len(speech))
         jobs = []
         for number, t in enumerate(speech):
-            target = os.path.join(workdir, f"{number:02d} {t['name']} [mix].wav")
+            target = os.path.join(workdir, f"{number:02d} {hindenburg.file_part(t['name'])} [mix].wav")
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": t["name"],
                 "track": placed(t["path"], t["name"]),
@@ -624,18 +683,18 @@ def mix(
             )
 
         ducked_by = {t["name"]: t.get("ducked") for t in music}
-        for t in music:
+        for number, t in enumerate(music):
             # Musiikki on jo tasollaan ja häivytetty (``session.load``); se
             # kulkee katon ja masteroinnin läpi summan osana.
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": "",
                 "track": placed(t["path"], t["name"]),
-                "source": t["path"], "target": t["path"],
+                "source": t["path"], "target": own_copy(t["path"], workdir, number),
                 "speech": False, "programme": True, "stereo": True,
                 "bit_depth": 32,
             })
 
-        for t in mastered:
+        for number, t in enumerate(mastered, start=len(music)):
             # Valmis ääni: kulkee summaan sellaisenaan omalla tasollaan. Ei
             # puheketjua, ei sovitusta puheeseen, ei vaimennusta eikä
             # keskikaistan leikkausta (``ducked``/``carve_db`` jätetään pois).
@@ -645,7 +704,7 @@ def mix(
             jobs.append({
                 "key": t["name"], "name": t["name"], "speaker": "",
                 "track": placed(t["path"], t["name"]),
-                "source": t["path"], "target": t["path"],
+                "source": t["path"], "target": own_copy(t["path"], workdir, number),
                 "speech": False, "programme": True, "stereo": True,
                 "finished": True, "bit_depth": 32,
             })
@@ -732,6 +791,9 @@ def mix(
              f"limiting {result.program_limit_cost:.1f} LU → {output}")
         live.emit("mastered", lufs=result.program_lufs, lift_db=result.program_boost,
                   limiting_lu=result.program_limit_cost)
+        for target in targets:
+            tick(96, f"writing {os.path.basename(target)}")
+            _deliver(output, target, chapters, kbps)
         tick(100, "done")
         live.emit("done", path=output)
         return result

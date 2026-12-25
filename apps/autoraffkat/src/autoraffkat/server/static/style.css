@@ -9,7 +9,6 @@
   --panel: var(--surface-panel);
   --line: var(--border);
   --muted: var(--text-secondary);
-  --error: var(--danger);
   /* Sisältövärit: puhujat, kamerat ja ryhmäkuvat ovat sovelluksen oma
      ryhmänsä, joka käyttää Selkeän sisältöpaletteja (vaalea ja tumma). */
   --wide: var(--text-tertiary);
@@ -257,18 +256,8 @@ main {
 }
 @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
 
-/* Kisko: kaksi paneelia, jotka leveällä ruudulla asettuvat rinnakkain.
-
-   Kaksi saraketta jätti kuvan puolelle metrin tyhjää ja ahtoi kaiken muun
-   yhteen pitkään kiskoon, jolloin ääni jäi taitteen alle eikä sitä
-   löytänyt. Kolmas sarake syntyy jakamalla kisko, ei lisäämällä
-   `main`iin saraketta — silloin keskikokoinen ruutu pysyy ennallaan. */
-.rail { display: grid; gap: 0; align-content: start; }
-
 @media (min-width: 1500px) {
   main { grid-template-columns: minmax(0, 1fr) minmax(700px, .95fr); }
-  .rail { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
-  .rail > .panel { margin-bottom: 0; }
 }
 
 .panel {
@@ -281,12 +270,6 @@ main {
 
 /* ------------------------------------------------------------ raidat */
 
-/* Kytkentätaulu. Rivi on paikka: kuva vasemmalla, ääni oikealla ja puhujan
-   nimi kerran keskellä. Pari on siis kahden vierekkäisen solun asia eikä
-   kahden kaukana toisistaan olevan rivin — piuha on vaakasuora viiva, jota ei
-   tarvitse mitata eikä piirtää uudestaan, ja ristiin menevä piuha on
-   mahdottomuus eikä vältettävä tilanne. */
-
 .patch { display: flex; flex-direction: column; gap: 10px; }
 
 .coverage-track, .coverage-audio {
@@ -294,8 +277,6 @@ main {
   align-items: center; gap: 14px; padding: 9px;
   border: 1px solid var(--line); border-radius: 6px;
 }
-.coverage-track .card, .coverage-audio .card { cursor: default; }
-.coverage-track .card:active, .coverage-audio .card:active { cursor: default; }
 .coverage-track .shot-coverage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .coverage-title { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
 .coverage-person, .coverage-context {
@@ -313,86 +294,7 @@ main {
 .coverage-audio-title { margin-bottom: 0; }
 .card .meta .mic-owner { width: 100%; font-size: 13px; font-weight: 500; }
 
-.slot {
-  --tint: var(--line);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr);
-  align-items: stretch;
-}
-
-.patch-head { align-items: end; }
-.col-head {
-  font-size: 12px;
-  color: var(--muted); font-weight: 600; padding: 0 9px 2px;
-}
-.patch-head .col-head:last-child { text-align: right; }
-
-/* Solu. Tyhjä solu kertoo mitä siihen kuuluu: juuri tyhjä kohta on se jota
-   käyttäjä etsii, ja katkoreuna erottaa sen täytetystä ilman selitystä. */
-.cell {
-  min-width: 0;
-  display: flex; flex-direction: column; justify-content: center; gap: 6px;
-  min-height: 66px;
-  padding: 7px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  transition: background-color .12s ease, border-color .12s ease;
-}
-.cell.empty { border: 1px dashed var(--line); }
-.cell .placeholder {
-  text-align: center; color: var(--muted);
-  font-size: 12px;
-}
-
-/* Puhujan väri on koko paikan sävy. Ulkoreunan palkit sulkevat parin väliinsä
-   samalla tavalla kuin rivin reunapalkki ennen sulki yhden raidan. */
-.slot.is-tinted .cell:not(.empty) {
-  background: color-mix(in srgb, var(--tint) 7%, transparent);
-  border-color: color-mix(in srgb, var(--tint) 20%, transparent);
-}
-.slot.is-tinted .cell-video { border-left: 3px solid var(--tint); }
-.slot.is-tinted .cell-audio { border-right: 3px solid var(--tint); }
-
-.cell.is-target { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.cell.is-over {
-  border: 1px dashed var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
-/* Keskisarake. Viiva kulkee nimikentän takaa, joten kenttä näyttää siltä
-   mihin piuha on kytketty. Viiva on olemassa vain kun molemmat päät ovat:
-   puuttuva pari on juuri se mikä rivistä pitää nähdä lukematta. */
-.strip {
-  position: relative;
-  display: flex; align-items: center; justify-content: center;
-  padding: 0 8px;
-}
-.strip.linked::before {
-  content: "";
-  position: absolute; left: 1px; right: 1px; top: 50%;
-  height: 7px; margin-top: -3.5px;
-  background:
-    radial-gradient(circle at 3.5px 50%, var(--tint) 3px, transparent 3.5px), /* exempt: viivan pää, ei liukuväri */
-    radial-gradient(circle at calc(100% - 3.5px) 50%, var(--tint) 3px, transparent 3.5px), /* exempt: viivan pää, ei liukuväri */
-    linear-gradient(to right, var(--tint), var(--tint)); /* exempt: tasainen viiva */
-  background-size: 100% 100%, 100% 100%, 100% 2px;
-  background-position: 0 0, 0 0, 0 50%;
-  background-repeat: no-repeat;
-  opacity: .9;
-}
-.strip .speaker {
-  position: relative; z-index: 1;
-  text-align: center; font-size: 13px; padding: 5px 6px;
-}
-.strip-label {
-  position: relative; z-index: 1;
-  background: var(--panel); padding: 2px 7px; border-radius: 4px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-/* Kortti on raita. Se ei ole kiinni missään: sen paikka kertoo roolin ja
-   puhujan, joten siirtäminen on ainoa säädin jota se tarvitsee. */
+/* Kortti on raita: esikatselukuva tai äänen merkki, nimi ja säätimet. */
 .card {
   min-width: 0;
   display: flex; flex-direction: column; gap: 6px;
@@ -400,12 +302,8 @@ main {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface-lane);
-  cursor: grab;
+  cursor: default;
 }
-.card:active { cursor: grabbing; }
-.card.is-picked { border-color: var(--accent);
-                  box-shadow: 0 0 0 1px var(--accent); }
-.card.is-dragging { opacity: .4; }
 
 .card-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .card .thumb {
@@ -418,7 +316,6 @@ main {
   display: grid; place-items: center; color: var(--tint);
 }
 .card .glyph svg { width: 17px; height: 17px; }
-.card.own-tint { border-right: 3px solid var(--tint); }
 .card .meta { min-width: 0; }
 .card .name { font-weight: 500; font-size: 13px;
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -430,20 +327,6 @@ main {
    puolet entisestä leveydestä. */
 .card .knobs { display: flex; flex-direction: column; gap: 2px; }
 
-/* Ryhmäkuvan puhujat. Valittu nappi saa puhujan värin, jotta rivin
-   värit ja kortin valinnat luetaan samalla silmäyksellä. */
-.card .covers { display: flex; flex-wrap: wrap; gap: 5px; }
-.card .chip {
-  font: inherit; font-size: 12px;
-  padding: 2px 9px; border-radius: 999px;
-  border: 1px solid var(--line); background: transparent; color: var(--muted);
-  cursor: pointer;
-}
-.card .chip[aria-pressed="true"] {
-  color: var(--text);
-  border-color: var(--tint);
-  background: color-mix(in srgb, var(--tint) 22%, transparent);
-}
 .card .seats { display: flex; flex-direction: column; gap: 4px; }
 .card .seat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .seats { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -460,39 +343,9 @@ main {
 .card .knob label { min-width: 58px; font-size: 12px; }
 .card .knob output { min-width: 44px; font-size: 12px; }
 
-/* Uuden puhujan rivi. Himmeä kunnes siihen ollaan pudottamassa. */
-.slot-new .cell { min-height: 44px; opacity: .55; }
-.slot-new .cell.is-target, .slot-new .cell.is-over { opacity: 1; }
-
-/* Käyttämättömät. Varasto eikä rivi: paikattomalla raidalla ei ole paria. */
-#tray { margin-top: 16px; }
-.tray-head { display: flex; align-items: baseline; justify-content: space-between;
-             gap: 12px; margin-bottom: 6px; }
-.tray-head h3.group {
-  font-size: 12px;
-  color: var(--muted); margin: 0; font-weight: 600;
-}
-.tray-box {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  min-height: 56px; padding: 8px;
-  border: 1px dashed var(--line); border-radius: 6px;
-}
-.tray-box.empty { justify-content: center; }
-.tray-box .card { flex: 1 1 240px; max-width: 340px; }
-.tray-box.is-over { border-color: var(--accent);
-                    background: color-mix(in srgb, var(--accent) 12%, transparent); }
-
-/* Kapealla ruudulla sarakkeet eivät mahdu vierekkäin. Silloin paikka on
-   pinossa: nimi ensin ja sen alla kuva ja ääni — sama ryhmittely, eri suunta. */
+/* Kapealla ruudulla sarakkeet eivät mahdu vierekkäin, joten ne pinotaan. */
 @media (max-width: 900px) {
   .coverage-track, .coverage-audio { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .slot { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .patch-head { display: none; }
-  .strip { order: -1; justify-content: flex-start; padding: 6px 0 2px; }
-  .strip.linked::before { display: none; }
-  .strip .speaker { text-align: left; width: 170px; }
-  .slot { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  .slot.is-tinted .cell-audio { border-right: 0; border-left: 3px solid var(--tint); }
 }
 
 select, input[type="text"], input[type="number"] {
@@ -860,9 +713,6 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .sync-timeline { margin: 14px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
 .sync-timeline h3 { margin: 0 0 4px; }
 .sync-timeline p { margin: 0 0 12px; color: var(--muted); }
-.sync-tl-row { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 110px; gap: 12px; align-items: center; margin: 6px 0; }
-.sync-tl-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sync-tl-name small { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .sync-tl-track { position: relative; height: 30px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .sync-tl-zero { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed var(--muted); }
 .sync-tl-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 4px; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 22px; padding: 0 6px; color: var(--text); background: var(--surface-active); }
@@ -873,7 +723,7 @@ dialog.palette::backdrop { background: var(--surface-scrim); }
 .sync-tl-bar.tl-manual { background: var(--text-secondary); color: var(--surface-app); }
 .sync-tl-scale { margin: 8px 0 0; font-size: 12px; }
 .sync-tl-status { font-size: 13px; color: var(--muted); }
-@media (max-width: 720px) { .sync-tl-row { grid-template-columns: 1fr; gap: 3px; } }
+
 @media (max-width: 720px) { .sync-source { grid-template-columns: 1fr; gap: 6px; } }
 
 .range-controls, .range-fields { display: flex; align-items: center; gap: 8px; }
@@ -968,8 +818,6 @@ main.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap
 /* Raitojen leveä ruudukko yhteen sarakkeeseen kapeassa tarkastimessa. */
 .inspector .coverage-track, .inspector .coverage-audio {
   grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.inspector .slot { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.inspector .patch-head { display: none; }
 
 @media (min-width: 1100px) and (min-height: 640px) {
   body { height: 100vh; box-sizing: border-box; padding-bottom: 12px;

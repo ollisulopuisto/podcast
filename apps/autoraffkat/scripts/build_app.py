@@ -57,14 +57,24 @@ def ensure_icons() -> None:
     shutil.rmtree(iconset, ignore_errors=True)
 
 
+def pyinstaller_command(clean: bool = False) -> list[str]:
+    """Sama kaikilla alustoilla: autoraffkatilla ei ole valinnaisia osia."""
+    sys.path.insert(0, str(ROOT_DIR.parents[1] / "scripts"))
+    from app_env import pyinstaller
+
+    # PyInstaller does not accept makespec options such as
+    # `--codesign-identity` when building from a spec file. The spec reads the
+    # signing identity from the environment instead.
+    return [*pyinstaller("autoraffkat"), *(["--clean"] if clean else []),
+            "-y", str(ROOT_DIR / "autoraffkat.spec")]
+
+
 def build(clean: bool = False, fetch_bins: bool = True, dmg: bool = False) -> int:
     os.chdir(ROOT_DIR)
     ensure_icons()
 
-    bin_dir = ROOT_DIR / "bin"
-    has_ffmpeg = (bin_dir / "ffmpeg").exists() or (bin_dir / "ffmpeg.exe").exists()
-
-    if fetch_bins and not has_ffmpeg:
+    # Aina, eikä vain kun kansio on tyhjä: vanhan version työkalu jäisi pakettiin.
+    if fetch_bins:
         print("Haetaan staattiset ffmpeg- ja ffprobe-binäärit...")
         from fetch_binaries import fetch_binaries
 
@@ -75,14 +85,7 @@ def build(clean: bool = False, fetch_bins: bool = True, dmg: bool = False) -> in
         print(f"Virhe: {spec_file} puuttuu!", file=sys.stderr)
         return 1
 
-    cmd = [sys.executable, "-m", "PyInstaller"]
-    if clean:
-        cmd.append("--clean")
-    # PyInstaller does not accept makespec options such as
-    # `--codesign-identity` when building from a spec file. The spec reads the
-    # signing identity from the environment instead.
-    cmd.extend(["-y", str(spec_file)])
-
+    cmd = pyinstaller_command(clean)
     print(f"Käännetään PyInstallerilla: {' '.join(cmd)}")
     res = subprocess.run(cmd)
     if res.returncode != 0:

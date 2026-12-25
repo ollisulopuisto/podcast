@@ -262,10 +262,6 @@ def _row(word, start, end, ctc_start=None, ctc_end=None):
 # --- Torchin kytkentä ---------------------------------------------------------
 
 
-class _Spans(list):
-    pass
-
-
 def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),), cuda=False):
     """Valekirjastot: kaikki muu kuin neuroverkko on oikeaa koodia.
 

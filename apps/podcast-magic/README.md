@@ -61,9 +61,9 @@ confuse you:
 where you are.
 
 **Pick your engine with the extra.** `--extra mlx` on Apple Silicon,
-`--extra faster` on an Intel Mac. Both together is fine —
-`--extra mlx --extra faster` is what CI installs — and then the engine picker
-in the window has something to pick between.
+`--extra faster` on an Intel Mac. Both together is fine, and
+then the engine picker in the window has something to pick between. CI and the
+Mac package take `--all-extras`.
 
 ## Use
 
@@ -156,16 +156,15 @@ What it is not: the word *ends* are not measured, so a word keeps the longer of
 the two ends. Drift over a long recording, other speakers and the Colab GPU
 path are not measured either.
 
-It needs torch, which is not in the lockfile (the `fcp-subs-whisper` app already
-pins another version of it). Run the app with it like this; the first run
-downloads about 1.2 GB of weights:
+The packaged app has what it needs. From source it is an extra; either way the
+first run downloads about 1.2 GB of weights:
 
 ```
-uv run --package podcast-magic --with torch==2.8.0 --with torchaudio==2.8.0 podcast-magic
+uv run --package podcast-magic --extra align podcast-magic
 ```
 
-Version 2.8.0 is deliberate: torchaudio removes `forced_align` in 2.9. The
-option is greyed out in the transcribe tab, with this command, when torch is
+The figures above were measured with torchaudio 2.8; the locked version is 2.11
+and they have not been repeated with it. The option is greyed out in the transcribe tab, with this command, when torch is
 missing, and a run with it on stops before transcribing anything rather than
 quietly doing nothing. `scripts/ab/ctc_align.py` measures the aligner against
 your own hand-marked starts with the same code.
@@ -244,6 +243,17 @@ mistake and the result would cut everything. A track with under 3 s of muted
 audio, or none, runs on the usual rule and says so. A session with no muted
 stretch at all stops with an explanation instead of running as if it had
 learned something.
+
+**Also mute the stretches where only somebody else talks.** With at least ten
+such words on a track, and ten of the owner's, the program learns for each
+microphone who is speaking, from the level of the word and how much of every
+other person leaks into that microphone. That replaces the threshold and
+"Margin to loudest" for the track, so a loud and a quiet microphone no longer
+share one limit. Words you left open in the edited part always stay. The log
+says for each track whether this was learned, and why not if it was not. It
+has been measured on constructed conversations, not yet on a real session, and
+it gets worse if the leak grows later in the recording. The method follows
+[CleanSlate](https://github.com/Today20092/podcast-bleed-reducer) (MIT).
 
 Stretches you muted by hand stay muted: words Whisper heard inside them do not
 open them again. The numbers (90, 1 dB, 0.3 s windows, 3 s, 3 dB) are taste,
@@ -377,12 +387,18 @@ into a measurement.
 ## Building the app
 
 ```
-uv run --extra mlx python scripts/build_app.py --dmg
+uv run python scripts/build_app.py --dmg
 ```
 
-PyInstaller bundles the code, a static `ffmpeg`, and whichever Whisper engine
-is installed in the build environment — including MLX's Metal shaders, which
-the app cannot transcribe without. The result is `dist/Podcast Magic.app`.
+PyInstaller bundles the code, a static `ffmpeg` and the engines: all of them on
+a Mac, faster-whisper and the word aligner elsewhere. It runs in an environment
+of its own with only this app's dependencies, so what the app declares is what
+it ships. The result is `dist/Podcast Magic.app`. To check that the engines made
+it in, without downloading a model:
+
+```
+"dist/Podcast Magic.app/Contents/MacOS/podcast-magic" --selftest-engines
+```
 
 ## Adding a module
 
@@ -391,10 +407,8 @@ that registers a panel. `modules.py` lists them; the shell and the server do
 not change. The shell owns the session picker and the job queue, so a new
 module inherits both.
 
-The intended fifth is [automixer](https://github.com/ollisulopuisto/automixer)'s
-speech chain. `nhsx/pipeline.py` already exposes the session in the shape that
-chain expects — a track with a speaker and a list of spans on the programme
-timeline — so the work left is the chain itself, not the plumbing.
+The mix stage of *Whole chain* is [automixer](../automixer), run as a command:
+session in, WAV out. Its speech chain is not copied here.
 
 ## Layout
 
@@ -418,6 +432,8 @@ document `nhsx/read.py` grew out of.
 
 Code, comments and docstrings are in Finnish; the interface and the
 documentation are in Finnish and English.
+
+What is not finished or not verified is in [`ROADMAP.md`](ROADMAP.md).
 
 ## Licence
 

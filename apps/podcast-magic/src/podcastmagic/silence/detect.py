@@ -9,13 +9,19 @@ alueittain eikä tiedostoittain.
 
 from __future__ import annotations
 
+import os
+from bisect import bisect_left
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from itertools import pairwise
+from math import isnan
 
 import numpy as np
 
-from nhsx.read import RegionInfo
+from nhsx.read import RegionInfo, Word
+from silencelearn import RegionLookup
 from speechmix import grid
 from speechmix.dsp import FLOOR_DB
 
@@ -45,54 +51,122 @@ class TrackResult:
 
 
 class AudioCache:
-    """Puretut raidat muistissa. Kaksi kerrallaan.
+    """Puretut raidat muistissa ajon ajan.
 
     Tason tarkistus lukee samaa tiedostoa tuhansien sanojen kohdalta. Purku
     kerran on sekunteja, purku sanaa kohti olisi tunteja.
 
-    Kattona kaksi tiedostoa: ajo etenee raita kerrallaan ja raita on yleensä
-    yksi tiedosto, joten enempää ei tarvita — ja tunnin jakso on int16:na
-    115 MB, joten neljä raitaa muistissa yhtä aikaa on puoli gigatavua
-    turhaan.
+    Kattona on tavumäärä eikä tiedostojen määrä. Ennen raitoja oli muistissa
+    kaksi, ja ajo käy raidat läpi kahdesti (vuotovertailu ja sanat): kolmen
+    raidan kierto kahden paikan läpi ei osu kertaakaan, ja jokainen tiedosto
+    purettiin joka kierroksella uudestaan. Mitattu kolmella 60 minuutin
+    raidalla: 6 purkua, ja opitulla kynnyksellä 8, nyt 3. Tunnin raita on
+    int16:na 115 MB, joten kattoon mahtuu viisi 75 minuutin raitaa (720 MB).
     """
 
-    MAXSIZE = 2
+    LIMIT_BYTES = 1_000_000_000
+    #: Montako tiedostoa puretaan yhtä aikaa (oma ffmpeg kullekin).
+    DECODERS = min(4, os.cpu_count() or 1)
 
     def __init__(self) -> None:
         self._data: "OrderedDict[str, np.ndarray | None]" = OrderedDict()
-        self._limit: int | None = self.MAXSIZE
+        self._limit: int | None = self.LIMIT_BYTES
 
     @contextmanager
     def unbounded(self):
         """Pitää kaikki tiedostot muistissa blokin ajan, ja palaa sen jälkeen kattoon.
 
-        Raita kerrallaan etenevälle ajolle kaksi riittää. Kynnyksen opettaminen
-        vertaa jokaisen ikkunan kohdalla myös muita raitoja, ja silloin kolmen
-        tiedoston kierto kahden paikan läpi ei osu kertaakaan: jokainen haku
-        purkaa tunnin äänen uudestaan. Mitattuna neljällä raidalla jokainen
-        tiedosto purettiin useaan kertaan.
+        Kynnyksen opettaminen vertaa jokaisen ikkunan kohdalla myös muita
+        raitoja. Jos raidat eivät mahtuisi kaikki, jokainen haku purkaisi
+        tunnin äänen uudestaan.
         """
         self._limit = None
         try:
             yield self
         finally:
-            self._limit = self.MAXSIZE
-            while len(self._data) > self._limit:
-                self._data.popitem(last=False)
+            self._limit = self.LIMIT_BYTES
+            self._evict()
+
+    @property
+    def _bytes(self) -> int:
+        return sum(samples.nbytes for samples in self._data.values() if samples is not None)
+
+    def _evict(self) -> None:
+        """Pudottaa vanhimmat kunnes katto riittää; viimeksi haettu jää aina."""
+        while self._limit is not None and len(self._data) > 1 and self._bytes > self._limit:
+            self._data.popitem(last=False)
+
+    @staticmethod
+    def _decode(path: str) -> np.ndarray | None:
+        try:
+            return audio_io.decode_pcm(path)
+        # Puuttuva tai rikki ääni ei kaada ajoa: muut raidat käsitellään silti.
+        except Exception:
+            return None
+
+    def load(self, paths) -> None:
+        """Purkaa tiedostot etukäteen, muutama kerrallaan.
+
+        Lopettaa kun puolet katosta on täynnä: loput puretaan haettaessa.
+        """
+        todo = [p for p in dict.fromkeys(paths) if p not in self._data]
+        with ThreadPoolExecutor(max_workers=self.DECODERS) as pool:
+            for i in range(0, len(todo), self.DECODERS):
+                if self._limit is not None and self._bytes > self._limit / 2:
+                    break
+                batch = todo[i:i + self.DECODERS]
+                for path, samples in zip(batch, pool.map(self._decode, batch), strict=True):
+                    self._data[path] = samples
+        self._evict()
 
     def get(self, path: str) -> np.ndarray | None:
         if path in self._data:
             self._data.move_to_end(path)
             return self._data[path]
-        try:
-            samples = audio_io.decode_pcm(path)
-        # Puuttuva tai rikki ääni ei kaada ajoa: muut raidat käsitellään silti.
-        except Exception:
-            samples = None
-        self._data[path] = samples
-        while self._limit is not None and len(self._data) > self._limit:
-            self._data.popitem(last=False)
+        samples = self._data[path] = self._decode(path)
+        self._evict()
         return samples
+
+
+class SessionFiles:
+    """Istunnon tiedostojen sanat ja polut, kumpikin haettuna kerran.
+
+    Raita on usein leikattu satoihin alueisiin jotka viittaavat samaan
+    tiedostoon. Sanat luettiin XML:stä joka alueelle uudestaan (150 aluetta ×
+    3 raitaa: 456 lukua, 23 s profiloidusta 89 s:sta), ja polku haettiin
+    levyltä joka sanalle, puuttuvalle tiedostolle koko kansiopuusta.
+
+    Tehdään yhtä laskentaa varten eikä säilytetä: litterointi kirjoittaa sanat
+    samaan puuhun.
+    """
+
+    def __init__(self, session: Session, extra_dir: str = ""):
+        self.session = session
+        self.extra_dir = extra_dir
+        self._words: dict[str, tuple[list[Word], list[float] | None]] = {}
+        self._paths: dict[str, str] = {}
+
+    def words(self, region: RegionInfo) -> list[Word]:
+        """Alueen tiedoston sanat; järjestetyistä vain alueeseen osuvat."""
+        if region.ref not in self._words:
+            info = self.session.file_by_id(region.ref)
+            words = info.words() if info is not None else []
+            starts = [w.start for w in words]
+            ordered = not any(isnan(s) for s in starts) and all(
+                a <= b for a, b in pairwise(starts))
+            self._words[region.ref] = words, starts if ordered else None
+        words, starts = self._words[region.ref]
+        begin, end = region.offset, region.offset + region.length
+        if starts is None or isnan(begin) or isnan(end):
+            return words
+        return words[bisect_left(starts, begin):bisect_left(starts, end)]
+
+    def path(self, ref: str) -> str:
+        """Polku levyllä, tai tyhjä kun tiedostoa ei ole."""
+        if ref not in self._paths:
+            info = self.session.file_by_id(ref)
+            self._paths[ref] = locate(self.session, info, self.extra_dir) if info else ""
+        return self._paths[ref]
 
 
 def is_muted(region) -> bool:
@@ -102,16 +176,16 @@ def is_muted(region) -> bool:
     return str(value or "").strip().lower() in ("1", "true")
 
 
-def region_words(session: Session, region: RegionInfo):
+def region_words(files: SessionFiles, region: RegionInfo):
     """Alueeseen osuvat sanat aikajanalle muunnettuina.
 
     Sanan loppu leikataan alueen loppuun. Alueen ulkopuolelle jäävä osa ei ole
     olemassa aikajanalla, eikä sen perusteella pidä pidentää kuuluvaa jaksoa.
     """
-    file_info = session.file_by_id(region.ref)
+    file_info = files.session.file_by_id(region.ref)
     if file_info is None:
         return
-    for word in file_info.words():
+    for word in files.words(region):
         if word.start < region.offset or word.start >= region.offset + region.length:
             continue
         start = region.start + (word.start - region.offset)
@@ -121,15 +195,7 @@ def region_words(session: Session, region: RegionInfo):
         yield word, file_info, start, end
 
 
-def _region_at(regions, programme_time: float):
-    """Alue joka on tällä raidalla kyseisellä hetkellä, tai ``None``."""
-    for region in regions:
-        if region.start <= programme_time < region.end:
-            return region
-    return None
-
-
-def probe_windows(session: Session) -> list[tuple[float, float, str]]:
+def probe_windows(files: SessionFiles) -> list[tuple[float, float, str]]:
     """Kaikkien raitojen sanat ohjelma-aikajanalla, yhtenä listana.
 
     Järjestys on sama kuin ``speech_intervals``in kulku — raita, alue, sana —
@@ -137,9 +203,9 @@ def probe_windows(session: Session) -> list[tuple[float, float, str]]:
     järjestystä jossa sen sanat käsitellään.
     """
     out: list[tuple[float, float, str]] = []
-    for track in session.tracks:
+    for track in files.session.tracks:
         for region in track.regions:
-            for _word, _info, start, end in region_words(session, region):
+            for _word, _info, start, end in region_words(files, region):
                 out.append((start, end, track.name))
     return out
 
@@ -174,19 +240,20 @@ def noise_floor_of(samples: np.ndarray) -> float:
     # Float64 kertaalleen; int16 skaalataan [-1, 1] kuten dbfs() tekee.
     # float32 menetti tarkkuutta kumulatiivisessa neliösummassa (pienet
     # erot isosta kokonaissummasta pyöristyivät nollaksi).
-    x = samples.astype(np.float64)
+    cumsum = np.empty(n + 1, dtype=np.float64)
+    cumsum[0] = 0.0
+    x = cumsum[1:]
+    x[:] = samples
     if samples.dtype == np.int16:
         x /= 32768.0
 
     # Kumulatiivinen neliösumma: jokaisen hypyn keskinelio on O(1)-haku,
     # joten dbfs-kutsua ei tarvitse toistaa Python-silmukassa joka hypylle.
     # 75-minuuttisella tiedostolla tämä on ~225 000 dbfs-kutsua vähemmän
-    # ja mitattuna noin 770 ms -> ~440 ms (n. 1.7x).
+    # ja mitattuna noin 770 ms -> ~440 ms (n. 1.7x). Kaikki samassa
+    # taulukossa: tunnin raidalle toinen olisi 460 MB lisää.
     np.square(x, out=x)
-    cumsum = np.empty(n + 1, dtype=np.float64)
-    cumsum[0] = 0.0
-    np.cumsum(x, out=cumsum[1:])
-    del x
+    np.cumsum(x, out=x)
 
     start_times = np.arange(0.0, total - grid.FRAME_SEC, grid.HOP_SEC)
     starts = (start_times * audio_io.SAMPLE_RATE).astype(np.int64)
@@ -209,6 +276,7 @@ def dominant_words(
     cache: AudioCache | None = None,
     extra_dir: str = "",
     margins: dict | None = None,
+    voices: dict | None = None,
 ) -> dict:
     """Raita -> onko sen jokainen sana omaa puhetta vai vuotoa.
 
@@ -216,6 +284,10 @@ def dominant_words(
     joille käyttäjän vaimennuksista on opittu oma ero-raja
     (``calibrate.Calibration.dominance``). Muilla raidoilla käytetään
     oletusta.
+
+    ``voices`` (raita -> ``silencelearn.Voice``) korvaa koko desibelisäännön
+    raidoilla joille on opittu malli: se tietää kuinka paljon kukin toinen
+    mikki vuotaa juuri tähän.
 
     **Tämä on kopio, ei tuonti.** Sama päätös samalla vakiolla on jo
     ``speechmix.grid.speech_grid``issa (``DOMINANCE_DB = 6.0``,
@@ -234,18 +306,18 @@ def dominant_words(
     käännetään kunkin raidan omaksi tiedostoajaksi sen omalla alueella —
     sama kaava kuin muualla, ``offset + (t - start)``.
 
-    Muisti pysyy ennallaan: raidat mitataan yksi kerrallaan ja ikkunat ovat
-    sekunnin murto-osia, joten levyltä on auki edelleen enintään kaksi
-    tiedostoa. Mittauksia tulee raitojen verran enemmän kuin ennen, mutta
-    yksi mittaus on muutama tuhat näytettä.
+    Raidat mitataan yksi kerrallaan, joten ``AudioCache``n katto riittää
+    pitkällekin jaksolle: jos kaikki eivät mahdu muistiin, vanhin puretaan
+    myöhemmin uudestaan. Yksi mittaus on muutama tuhat näytettä.
 
     Tyhjä tulos tarkoittaa «sääntöä ei sovelleta»: yksi raita, ei sanoja,
     tai ``dominance`` nollassa. Yhdellä mikillä ei ole mihin verrata.
     """
-    margins = margins or {}
-    if (settings.dominance <= 0 and not margins) or len(session.tracks) < 2:
+    margins, voices = margins or {}, voices or {}
+    if (settings.dominance <= 0 and not margins and not voices) or len(session.tracks) < 2:
         return {}
-    windows = probe_windows(session)
+    files = SessionFiles(session, extra_dir)
+    windows = probe_windows(files)
     if not windows:
         return {}
 
@@ -256,26 +328,22 @@ def dominant_words(
     # ole. Yhteen laskettuna raita jonka tiedosto ei aukea häviäisi joka
     # vertailun ja vaikenisi kokonaan.
     measured = np.zeros(levels.shape, dtype=bool)
+    wanted = []
     for row, track in enumerate(session.tracks):
-        regions = sorted(track.regions, key=lambda r: r.start)
+        lookup = RegionLookup(sorted(track.regions, key=lambda r: r.start))
         for column, (start, end, _name) in enumerate(windows):
-            region = _region_at(regions, start)
-            if region is None:
-                continue
-            file_info = session.file_by_id(region.ref)
-            if file_info is None:
-                continue
-            path = locate(session, file_info, extra_dir)
-            if not path:
-                continue
-            samples = cache.get(path)
-            if samples is None:
-                continue
-            file_start = region.offset + (start - region.start)
-            levels[row, column] = audio_io.dbfs(
-                samples, file_start, file_start + (end - start)
-            )
-            measured[row, column] = True
+            region = lookup.at(start)
+            path = files.path(region.ref) if region is not None else ""
+            if path:
+                file_start = region.offset + (start - region.start)
+                wanted.append((row, column, path, file_start, file_start + (end - start)))
+    cache.load(path for _row, _column, path, _begin, _end in wanted)
+    for row, column, path, begin, end in wanted:
+        samples = cache.get(path)
+        if samples is None:
+            continue
+        levels[row, column] = audio_io.dbfs(samples, begin, end)
+        measured[row, column] = True
 
     # Vain mitatut kilpailevat kovimman paikasta, ja mittaamatta jäänyt sana
     # jää: tiedon puute ei ole päätös vaientaa. Sama sääntö kuin
@@ -293,6 +361,14 @@ def dominant_words(
     out = {}
     for row, track in enumerate(session.tracks):
         mine = [i for i, (_s, _e, name) in enumerate(windows) if name == track.name]
+        voice = voices.get(track.name)
+        if voice is not None:
+            for i in mine:
+                if measured[row, i]:
+                    keep[row, i] = voice.owns(float(levels[row, i]), {
+                        other.name: float(levels[k, i]) if measured[k, i] else None
+                        for k, other in enumerate(session.tracks) if k != row
+                    })
         out[track.name] = keep[row, mine]
     return out
 
@@ -305,6 +381,7 @@ def speech_intervals(
     extra_dir: str = "",
     dominance=None,
     calibration=None,
+    edited: float = 0.0,
 ) -> TrackResult:
     """Yhden raidan puhejaksot aikajanalla.
 
@@ -315,17 +392,22 @@ def speech_intervals(
     vaimennetuista alueista opittu kynnys: kun siinä on kynnys, sana jonka taso
     jää sen alle on hiljainen, pohja + herkkyys -sääntö jää käyttämättä.
     Ilman kynnystä (ei opittu) raita ajetaan tavallisella säännöllä. Kun
+    siinä on malli (``voice``), ``dominance`` on jo mallin päätös, tasoa ei
+    verrata mihinkään, ja muokatun ajan (``edited``) vaimentamattomat sanat
+    jäävät: käyttäjä on kuullut ne, ja hänen merkintänsä voittaa mallin. Kun
     ``settings.learn`` on päällä, käsin vaimennetun alueen sanat eivät avaa
     sitä: ne lasketaan mutta eivät koskaan päädy kuuluviin jaksoihin.
     """
     result = TrackResult(name=track.name)
     cache = cache or AudioCache()
+    files = SessionFiles(session, extra_dir)
     missing: set[str] = set()
     floors: dict[str, float] = {}
+    learned_voice = calibration is not None and calibration.voice is not None
 
     for region in track.regions:
         hand_muted = settings.learn and is_muted(region)
-        for word, file_info, start, end in region_words(session, region):
+        for word, file_info, start, end in region_words(files, region):
             index = result.words_seen
             result.words_seen += 1
 
@@ -335,6 +417,10 @@ def speech_intervals(
                 result.words_hand_muted += 1
                 continue
 
+            if learned_voice and start < edited:
+                result.intervals.append((start, end))
+                continue
+
             # Vuototarkistus ennen kynnystä: se on tarkempi vastaus samaan
             # kysymykseen, ja lukema kertoo kumpi sanan pudotti.
             if dominance is not None and index < len(dominance) and not dominance[index]:
@@ -342,7 +428,7 @@ def speech_intervals(
                 continue
 
             if settings.rms:
-                path = locate(session, file_info, extra_dir)
+                path = files.path(region.ref)
                 if not path:
                     missing.add(file_info.name)
                     # Ilman ääntä tasoa ei voi mitata. Sana päästetään läpi:
@@ -360,7 +446,9 @@ def speech_intervals(
                         if path not in floors:
                             floors[path] = noise_floor_of(samples)
                         level = audio_io.dbfs(samples, word.start, word.end)
-                        if calibration is not None and calibration.threshold is not None:
+                        if learned_voice:
+                            limit = -np.inf
+                        elif calibration is not None and calibration.threshold is not None:
                             limit = calibration.threshold
                         else:
                             limit = floors[path] + settings.sensitivity

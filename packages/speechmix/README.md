@@ -57,7 +57,7 @@ reads only the finished table.
 `duck_envelopes()` returns `{speaker: [(time, dB)]}`. autoraffkat writes
 those into FCPXML as Final Cut volume keyframes so the editor can still
 change them; automixer has nothing downstream to write automation into, so it
-multiplies the same curve into samples with `envelope_gain`. Same
+multiplies the same curve into samples with `duck_gain`. Same
 computation, two emissions, and the shapes are asserted to match — a duck
 that depended on which host made it would be a different feature under one
 name.
@@ -66,6 +66,24 @@ name.
 > Level decisions that come **before** it must be baked in.
 
 Ducking is after. A level rider is before.
+
+## The finished file
+
+`delivery.py` turns a mix (a WAV) into what is published: MP3, M4A or FLAC,
+with chapters. It writes under a partial name, decodes the file to its end,
+compares it with the WAV (length, sample rate, channels, level, chapters) and
+renames it only when everything matched. A failure is returned, not raised:
+`Delivery.ok`, `checks`, `error`. An hour takes about 40 s on an M1 Max.
+
+`tags` and `should_stop` are optional: names for the file, and a way to cancel
+(`Stopped`, with nothing left behind).
+
+An M4A whose first chapter starts later than zero gets a leading `–` entry,
+because the format would otherwise stretch that chapter back to the start.
+
+Chapters in the export and checking the finished file are ideas from
+[Altered Audio Editor](https://github.com/geekcastradio/altered-audio-editor)
+(GPL-3.0). No code was taken.
 
 ## The third seam: the plug-in's own window
 

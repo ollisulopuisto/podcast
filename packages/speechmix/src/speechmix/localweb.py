@@ -19,6 +19,26 @@ from urllib.parse import urlsplit
 # Testit lisäävät tähän testiasiakkaan nimen; tuotannossa tyhjä.
 EXTRA_HOSTS: set[str] = set()
 
+#: Jokaiseen vastaukseen, myös torjuttuun: sivu ajaa vain omat skriptinsä ja puhuu
+#: vain omalle palvelimelleen, eikä sitä voi upottaa toiseen sivuun. Toinen kerros
+#: sen päälle, että projektista tulevat nimet piirretään tekstinä.
+#:
+#: ``unsafe-eval``: pywebview ajaa jokaisen ikkunan kutsun ``eval``illa.
+#: ``unsafe-inline`` vain tyyleille: sivut asettavat värejä ``style``-määreellä.
+RESPONSE_HEADERS = {
+    "Content-Security-Policy": "; ".join((
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-eval'",
+        "style-src 'self' 'unsafe-inline'",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    )),
+    "X-Content-Type-Options": "nosniff",
+}
+
 
 def own_host(header: str, configured: str) -> bool:
     """Osoittaako pyynnön ``Host`` tänne tavalla jota vieras ei voi väärentää.

@@ -8,6 +8,7 @@ pois, koska se ei tunne sovellusta:
   tulee käännetty teksti, jonka käyttöliittymä näyttää,
 * **ruutunopeuden mediasta**: media voittaa XML:n formaatin, ja sen lukee
   ffprobe (``probe``), jota paketti ei tunne,
+* **suhteellisen polun** XML:n kansiosta alkaen,
 * **puuttuvien tiedostojen uudelleenlinkityksen** (``relink``),
 * **oletusnimen**, kun XML ei nimeä projektia.
 """
@@ -79,6 +80,12 @@ def read_fcpxml(path: str) -> Timeline:
         raise ReadError(exc) from exc
     if not tl.name:
         tl.name = DEFAULT_NAMES.get(tl.kind, "Projekti")
+    # Suhteellinen polku on XML:n vieressä. Samalla jokainen polku on tiedosto
+    # levyllä: ffmpeg lukisi sellaisenaan annetun «http://…»:n osoitteena.
+    folder = os.path.dirname(os.path.abspath(path))
+    for item in tl.media:
+        if item.path and not os.path.isabs(item.path):
+            item.path = os.path.join(folder, item.path)
     if any(not m.path or not os.path.exists(m.path) for m in tl.media):
         from ..relink import relink_timeline
 

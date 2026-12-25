@@ -1,6 +1,6 @@
 [project]
 name = "autoraffkat"
-version = "2026.12.24.1"
+version = "2026.12.25.1"
 description = "Automatic multicam editing for interview video: FCPXML in, FCPXML out"
 readme = "README.md"
 requires-python = ">=3.13"
@@ -18,6 +18,7 @@ classifiers = [
 dependencies = [
     "speechmix",
     "fcpxml",
+    "nhsx",
     "numpy>=2.5.4",
     "fastapi>=0.161.1",
     "uvicorn[standard]>=0.54.0",
@@ -58,3 +59,4 @@ dev = [
 [tool.uv.sources]
 speechmix = { workspace = true }
 fcpxml = { workspace = true }
+nhsx = { workspace = true }

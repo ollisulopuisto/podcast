@@ -133,7 +133,7 @@ jobs:
           mkdir "$staging"
           ditto dist/automixer-macos/Automixer.app "$staging/Automixer.app"
           ln -s /Applications "$staging/Applications"
-          hdiutil create -srcfolder "$staging" -volname Automixer -format UDZO "dist/Automixer-${version}-arm64.dmg"
+          hdiutil create -srcfolder "$staging" -volname Automixer -format ULMO "dist/Automixer-${version}-arm64.dmg"
           codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "dist/Automixer-${version}-arm64.dmg"
       - name: Notarize and staple, fail closed
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'

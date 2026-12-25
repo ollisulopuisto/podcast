@@ -184,7 +184,7 @@ def listening(grid, speaker: str) -> np.ndarray:
 def to_timeline(item, file_times: np.ndarray) -> np.ndarray:
     """Tiedostoajat aikajanan ajaksi. ``nan`` niille jotka jäävät ulos.
 
-    Sama muunnos kuin ``mix.closed_ranges``illa mutta toisin päin:
+    Sama muunnos kuin ``envelopes.closed_ranges``illa mutta toisin päin:
     tiedostoaika = base + aikajana, joten aikajana = tiedostoaika - base.
     """
     out = np.full(len(file_times), np.nan)

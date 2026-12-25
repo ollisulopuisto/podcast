@@ -8,7 +8,7 @@ from .. import nhsx
 from ..jobs import Progress
 from ..nhsx.write import next_free_path
 from .apply import audible_zones, has_region_children, split_track
-from .calibrate import calibrate
+from .calibrate import calibrate, horizon
 from .detect import AudioCache, dominant_words, speech_intervals
 from .presets import Settings
 
@@ -93,6 +93,7 @@ def run(
     # sanotaan: tulos olisi muuten tavallinen ajo vaikka käyttöliittymä
     # lupasi opitun kynnyksen.
     calibrations = {}
+    edited = horizon(session) if settings.learn else 0.0
     if settings.learn:
         calibrations = calibrate(session, cache, extra_dir)
         if not any(c.muted_seconds > 0 for c in calibrations.values()):
@@ -103,6 +104,15 @@ def run(
                 "ja aja uudestaan. Mitään ei kirjoitettu."
             )
         for name, found in calibrations.items():
+            if found.voice is not None:
+                progress.log(
+                    f"  {name}: puhuja opittu {found.voice.own_words} omasta ja "
+                    f"{found.voice.muted_words} vaimennetusta sanasta — malli "
+                    "ratkaisee kynnyksen ja ero-rajan sijaan"
+                )
+                continue
+            if found.voice_note and len(session.tracks) > 1:
+                progress.log(f"  {name}: puhujaa ei opittu ({found.voice_note})")
             if found.threshold is not None:
                 progress.log(
                     f"  {name}: kynnys {found.threshold:.1f} dBFS opittu "
@@ -131,8 +141,10 @@ def run(
     dominance = {}
     margins = {name: c.dominance for name, c in calibrations.items()
                if c.dominance is not None}
-    if settings.rms and (settings.dominance > 0 or margins):
-        dominance = dominant_words(session, settings, cache, extra_dir, margins=margins)
+    voices = {name: c.voice for name, c in calibrations.items() if c.voice is not None}
+    if settings.rms and (settings.dominance > 0 or margins or voices):
+        dominance = dominant_words(session, settings, cache, extra_dir, margins=margins,
+                                   voices=voices)
         if dominance:
             progress.log(
                 f"Vuotovertailu päällä, kaista {settings.dominance:.0f} dB "
@@ -160,6 +172,7 @@ def run(
             session, track, settings, cache, extra_dir,
             dominance=dominance.get(track.name),
             calibration=calibrations.get(track.name),
+            edited=edited,
         )
 
         if result.words_seen == 0:

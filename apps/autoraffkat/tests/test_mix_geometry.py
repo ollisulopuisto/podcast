@@ -34,6 +34,7 @@ import pytest
 
 from autoraffkat.audio import mix
 from autoraffkat.model import HOP, MediaItem, Placement
+from speechmix import envelopes, stems
 
 RATE = 48000
 
@@ -73,13 +74,13 @@ def _grid(*ranges, seconds=40.0):
 
 
 def test_geometry_is_the_two_spans(item):
-    """``_geometry`` on ``Track.spans`` ja näytemäärä.
+    """``envelopes.geometry`` on ``Track.spans`` ja näytemäärä.
 
     Kolmas luku on ``file_offset`` — tiedoston hetki joka osuu paikan
     alkuun — eikä ``base``. Ne eroavat ``programme_start``in verran, joka on
     samassa monikossa, joten avaimen erottelukyky on sama.
     """
-    frames, spans = mix._geometry(item, 12345)
+    frames, spans = envelopes.geometry(mix.track_of(item), 12345)
     assert frames == 12345
     assert spans == ((5.0, 9.0, 3.0), (20.0, 26.0, 21.0))
 
@@ -87,7 +88,7 @@ def test_geometry_is_the_two_spans(item):
 def test_closed_ranges_uses_both_placements(item):
     """Kiinni molemmilla puolilla aikajanaa, ulos molempien tiedostokohdat."""
     closed = _grid((6.0, 8.0), (21.0, 23.0))
-    ranges = mix.closed_ranges(item, closed, 0.0, RATE)
+    ranges = envelopes.closed_ranges(mix.track_of(item), closed, 0.0, RATE)
 
     assert ranges == [(4 * RATE, 6 * RATE), (22 * RATE, 24 * RATE)]
 
@@ -95,7 +96,7 @@ def test_closed_ranges_uses_both_placements(item):
 def test_closed_ranges_clips_to_the_placement(item):
     """Esiintymien väliin osuvasta ajasta ei ole tietoa, eikä sitä vaimenneta."""
     closed = _grid((0.0, 40.0))
-    ranges = mix.closed_ranges(item, closed, 0.0, RATE)
+    ranges = envelopes.closed_ranges(mix.track_of(item), closed, 0.0, RATE)
 
     assert ranges == [(3 * RATE, 7 * RATE), (21 * RATE, 27 * RATE)]
 
@@ -108,7 +109,7 @@ def test_closed_ranges_follows_the_grid_start(item):
     ruudukon alun verran ja on juuri niin näkymätön kuin miltä kuulostaa.
     """
     closed = _grid((1.0, 3.0), seconds=40.0)  # ruudukon alusta 1–3 s
-    ranges = mix.closed_ranges(item, closed, 5.0, RATE)  # = aikajana 6–8 s
+    ranges = envelopes.closed_ranges(mix.track_of(item), closed, 5.0, RATE)  # = aikajana 6–8 s
 
     assert ranges == [(4 * RATE, 6 * RATE)]
 
@@ -119,7 +120,7 @@ def test_speech_blocks_marks_only_this_speakers_own_blocks(item):
     count = 300  # 30 s tiedostoa
     mask = _grid((6.0, 8.0))
 
-    out = mix.speech_blocks(item, mask, 0.0, RATE, block, count)
+    out = envelopes.speech_blocks(mix.track_of(item), mask, 0.0, RATE, block, count)
 
     # Aikajana 6–8 s on tiedoston 4–6 s, eli lohkot 40–59.
     assert np.flatnonzero(out).tolist() == list(range(40, 60))
@@ -131,7 +132,7 @@ def test_speech_blocks_reaches_the_second_placement(item):
     count = 300
     mask = _grid((21.0, 23.0))
 
-    out = mix.speech_blocks(item, mask, 0.0, RATE, block, count)
+    out = envelopes.speech_blocks(mix.track_of(item), mask, 0.0, RATE, block, count)
 
     # Aikajana 21–23 s on tiedoston 22–24 s, eli lohkot 220–239.
     assert np.flatnonzero(out).tolist() == list(range(220, 240))
@@ -143,9 +144,9 @@ def test_the_duck_envelope_lands_on_the_right_samples(item):
     Käyrä: nolla 5 s:ssä, −6 dB 6–8 s, takaisin nollaan 9 s:ssä — aikajanaa.
     Ensimmäisessä esiintymässä se on tiedoston 3–7 s.
     """
-    job = {"speaker": "A", "item": item}
+    job = {"speaker": "A", "track": mix.track_of(item)}
     points = [(5.0, 0.0), (6.0, -6.0), (8.0, -6.0), (9.0, 0.0)]
-    gain = mix._envelope_block(job, {"A": points}, 0, 8 * RATE, RATE)
+    gain = stems.envelope_block(job, {"A": points}, 0, 8 * RATE, RATE)
 
     at = lambda seconds: float(gain[int(seconds * RATE)])  # noqa: E731
 
@@ -157,5 +158,5 @@ def test_the_duck_envelope_lands_on_the_right_samples(item):
 
 def test_the_duck_envelope_without_a_curve_is_unity(item):
     """Ilman käyrää tiedosto menee summaan sellaisenaan."""
-    job = {"speaker": "A", "item": item}
-    assert mix._envelope_block(job, {}, 0, 8 * RATE, RATE).tolist() == [1.0]
+    job = {"speaker": "A", "track": mix.track_of(item)}
+    assert stems.envelope_block(job, {}, 0, 8 * RATE, RATE).tolist() == [1.0]

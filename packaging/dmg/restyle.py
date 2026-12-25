@@ -12,6 +12,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+#: LZMA, macOS 10.15 and later (the apps need newer). autoraffkat 2026.12.24.1,
+#: 333 MB unpacked: 102 MB, and 136 MB as UDZO at zlib level 9. Podcast Magic,
+#: 1152 MB unpacked: 260 MB against 386 MB. Opening takes
+#: the same time; copying the app out took 17-25 s instead of 2-6 s on a busy
+#: M1 Max, once per install.
+FORMAT = "ULMO"
+
 # Finder owns both real icons and their labels. None are painted into welcome.png.
 APPLESCRIPT = """on run argv
     set rootPath to item 1 of argv
@@ -169,9 +176,7 @@ def restyle(image: Path, app_name: str, background: Path) -> None:
                     "convert",
                     str(writable),
                     "-format",
-                    "UDZO",
-                    "-imagekey",
-                    "zlib-level=9",
+                    FORMAT,
                     "-o",
                     str(final),
                 ).decode()

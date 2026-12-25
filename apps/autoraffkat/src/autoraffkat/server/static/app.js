@@ -3116,9 +3116,10 @@ function renderLegend() {
   }
   entries.forEach(([color, text]) => {
     const item = document.createElement('span');
-    item.innerHTML = color
-      ? `<i style="background:${color}"></i>${text}`
-      : `<i class="thin"></i>${text}`;
+    const mark = document.createElement('i');
+    if (color) mark.style.background = color; else mark.className = 'thin';
+    /* Nimet tekstinä, ks. esc(). */
+    item.append(mark, document.createTextNode(text));
     host.append(item);
   });
 }

@@ -200,14 +200,15 @@ uv run python scripts/build_app.py          # dist/autoraffkat.app
 uv run python scripts/build_app.py --dmg    # …ja dist/autoraffkat.dmg
 ```
 
-`v*`-tagin puskeminen ajaa samat kaksi komentoa CI:llä ja julkaisee
-levykuvan Releasesiin; katso `.github/workflows/build.yml`.
+`autoraffkat-v*`-tagin puskeminen ajaa samat kaksi komentoa CI:llä ja julkaisee
+levykuvan Releasesiin; katso `.github/workflows/build-autoraffkat.yml`.
 
 Käännös niputtaa mukaan staattiset ffmpeg- ja ffprobe-binäärit ja hakee ne
-`bin/`-hakemistoon ensimmäisellä kerralla
-[ffmpeg-staticista](https://github.com/eugeneware/ffmpeg-static) naulattuna
-versiona tarkistussummineen. Haku kohdistuu siihen arkkitehtuuriin jolla
-ajetaan, ja väärän arkkitehtuurin binääri korvataan: se toimisi
+`bin/`-hakemistoon
+[jellyfin-ffmpegistä](https://github.com/jellyfin/jellyfin-ffmpeg) (GPL-lisenssin
+versio 3) naulattuna versiona tarkistussummineen (juuren
+`scripts/fetch_ffmpeg.py`). Haku kohdistuu siihen arkkitehtuuriin jolla
+ajetaan, ja väärän arkkitehtuurin tai vanhan version binääri korvataan: se toimisi
 kääntäjän koneella ja hajoaisi käyttäjän koneella. `scripts/make_dmg.py` pakkaa jo
 käännetyn paketin erikseen. Se kopioi `ditto`lla eikä tavallisella
 tiedostokopiolla: allekirjoitus kattaa myös laajennetut attribuutit ja

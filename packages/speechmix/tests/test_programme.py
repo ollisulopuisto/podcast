@@ -154,20 +154,10 @@ def test_the_boost_to_a_delivery_target_is_limited_on_the_sum():
     rate = 48000
     rng = np.random.default_rng(11)
     quiet = (rng.standard_normal((1, rate)) * 0.02).astype(np.float32)
-    boosted = programme.boost_to(quiet, rate, target_lufs=-16.0)
-    assert boosted > 0, "hiljaista ohjelmaa piti nostaa"
-
-    louder = quiet * (10 ** (boosted / 20))
-    gain = programme.shared_gain([louder], rate)
-    peak = float(np.abs(louder * gain).max())
-    assert peak <= 10 ** (chain.CEILING_DB / 20) + 1e-6, peak
-
-
-def test_no_delivery_target_means_no_boost():
-    """Nolla on pois päältä, ei nollaan normalisointia."""
-    rate = 48000
-    block = (np.random.default_rng(3).standard_normal((1, rate)) * 0.02).astype("f4")
-    assert programme.boost_to(block, rate, target_lufs=None) == 0.0
+    out, result = programme.master(quiet, rate, target_lufs=-16.0)
+    assert result.boost_db > 0, "hiljaista ohjelmaa piti nostaa"
+    peak = float(np.abs(out).max())
+    assert peak <= 10 ** (programme.PROGRAM_PEAK_DB / 20) + 1e-6, peak
 
 
 def test_the_short_term_ceiling_rides_instead_of_limiting():

@@ -7,10 +7,24 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Fixed
+- **`delivery` no longer refuses a right file at a low bit rate.** The MP3 encoder in the packaged apps cuts more treble than the one the check was measured with, so noise-like sound at 32 kbit/s was refused as too quiet. The limit per channel is now 12 dB instead of 8; a silent channel is still caught.
+
+### Changed
+- **The peak envelope behind the ceiling and the limiter is about 8 times faster on the processor.** Without mlx (the packaged autoraffkat, and any machine that is not an Apple silicon Mac) it was half of all the processor time of a stem mix. One second of stereo takes 2.6 ms instead of 20.1 ms. A 5-minute mix of three speakers and music takes 56 s of processor time instead of 114 s (median of three runs each). The numbers are bit-identical on Apple silicon; elsewhere the last bit may differ. The first mix on a machine compiles the loop once, about 2 s.
+- `import speechmix.grid`, `speechmix.dsp` and `speechmix.stems` no longer import scipy; the helpers in `dsp` import it when they run. `scipy.signal` alone was 1.6 s of the 2.4 s CPU time autoraffkat and podcast-magic spent on imports before their window could open. Results are unchanged.
+
 ### Added
+- `delivery.deliver` takes `tags` (title, artist, album, album_artist, comment, genre; read back and checked as `tags`) and `should_stop`, which cancels the work, stops ffmpeg, leaves nothing behind and raises `delivery.Stopped`. A mix's own tags now survive when chapters are written.
+- `delivery` checks the level of each channel on its own. A file whose quieter channel had gone silent passed before, and noise-like audio (applause, rain) was refused at low bit rates.
+- `delivery`: the finished file for the listener. `deliver(wav, target, chapters=(), kbps=None)` encodes a mix to MP3, M4A or FLAC, writes the chapters into it, decodes the result to its end and checks length, sample rate, channels, level and chapters against the WAV. Only a file that passes gets the final name; the WAV and an earlier good file are never touched by a failure. `read_chapters(path)` reads Podcasting 2.0 JSON. The idea of chapters in the export and a check afterwards is from [Altered Audio Editor](https://github.com/geekcastradio/altered-audio-editor); no code is.
 - `localweb.refused(...)`: one check, used by autoraffkat and podcast-magic, for who may talk to an app's local server. It refuses a foreign `Host`, a foreign `Origin`, and any API request another web page starts (`Sec-Fetch-Site`). podcast-magic had no check before.
+- `localweb.RESPONSE_HEADERS`: the headers both apps put on every answer (Content-Security-Policy, nosniff). The page runs only its own scripts, connects only to its own server and cannot be framed. `unsafe-eval` stays because pywebview runs its window calls with `eval`.
 - `chain.is_installed(path)` and `chain.require_installed(path)`: whether a plug-in lies in one of `PLUGIN_DIRS`. For paths that come from a project or a request; `load_plugin` itself is unchanged, so automixer's `--plugin` takes any path as before.
 - `mixlaw`: dxRevive's Mix as a slider from one render. `dry_weight(mix)` is `(1 - mix)^2.37` (`MIX_EXPONENT`, fitted to seven measured levels of Studio 2, largest error 0.0095), and `mix_blend(raw, wet, mix, wet_lag=0)` blends the raw with one 100 % render by that law. The consumer is kuulas, outside this repository, so `tests/test_workspace_agrees.py` gets an explicit `EXTERNAL_CONSUMERS` exception with a written reason, and a test that fails when an exception is stale or hides a module that has a consumer here.
+
+### Removed
+- Functions and error classes that no app and not kuulas called any more: `dsp.db_to_lin`, `dsp.peak_dbfs`, `dsp.moving_peak`, `dsp.one_pole`, `dsp.release_smooth`, `rms.probe_audio`, `programme.boost_to`, `SpeechGrid.coverage`, `meter.MOMENTARY_SEC`, `errors.Misaligned` and `errors.LengthChanged`. What an app gets from the chain does not change.
 
 ## [2026.10.9.1] - 2026-10-09
 

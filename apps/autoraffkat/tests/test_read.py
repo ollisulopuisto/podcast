@@ -6,6 +6,7 @@ ryhmittely. Täällä on vain se mikä on sovelluksen: käännetty virhe,
 ruutunopeus ffprobesta, uudelleenlinkitys ja oletusnimi.
 """
 
+import os
 from fractions import Fraction
 
 import pytest
@@ -169,3 +170,22 @@ def test_missing_media_leaves_declared_frame_duration_alone(tmp_path, monkeypatc
     path.write_text(xml, encoding="utf-8")
     tl = read_fcpxml(str(path))
     assert tl.frame_duration == Fraction(1, 25)
+
+
+@pytest.mark.parametrize("src", ["http://example.invalid/a.mp4", "concat:a.mp4|b.mp4", "-y.mp4",
+                                 "Media/a.mp4"])
+def test_media_is_always_a_file_on_disk(tmp_path, monkeypatch, src):
+    # ffmpeg lukee «http:»-alun osoitteena. XML:n vieressä oleva suhteellinen
+    # polku löytyy, muu on puuttuva tiedosto.
+    from autoraffkat import relink
+
+    monkeypatch.setattr(relink, "relink_timeline", lambda *_a, **_kw: [])
+    path = tmp_path / "x.fcpxml"
+    path.write_text(f"""<fcpxml version="1.10"><resources>
+      <asset id="r1" name="a" start="0s" duration="2s" hasVideo="1">
+        <media-rep kind="original-media" src="{src}"/></asset></resources>
+      <library><event><project name="p"><sequence><spine>
+        <asset-clip ref="r1" offset="0s" duration="2s"/>
+      </spine></sequence></project></event></library></fcpxml>""", encoding="utf-8")
+    item, = read_fcpxml(str(path)).media
+    assert item.path == os.path.join(tmp_path, src)

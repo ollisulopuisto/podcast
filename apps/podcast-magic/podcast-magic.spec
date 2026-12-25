@@ -14,24 +14,26 @@ monigigaisen sen takia että käyttäjä ehkä kokeilee toista mallia.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 
 from PyInstaller.utils.hooks import (
     collect_data_files,
     collect_dynamic_libs,
     collect_submodules,
+    copy_metadata,
 )
 
 BASE_DIR = Path(SPEC).parent.resolve()
 SRC_DIR = BASE_DIR / "src"
 PKG = "podcastmagic"
+ENTITLEMENTS = str(BASE_DIR / "podcast-magic.entitlements") if sys.platform == "darwin" else None
 
-datas = [
-    (str(SRC_DIR / PKG / "server" / "static"), f"{PKG}/server/static"),
-    (str(SRC_DIR / PKG / "server" / "static"), "server/static"),
-]
+# Kerran: `paths.get_resource_path` lukee paketin juuresta.
+datas = [(str(SRC_DIR / PKG / "server" / "static"), "server/static")]
 assets_dir = BASE_DIR / "assets"
 if assets_dir.exists():
     datas.append((str(assets_dir), "assets"))
@@ -88,12 +90,20 @@ try_collect("tiktoken_ext.openai_public")
 try_collect("faster_whisper")
 try_collect("ctranslate2", dylibs=True)
 try_collect("moondream")
+# Photonin moottori. Mallit ladataan nimellä (`import_module`) ja laskenta
+# tiedostoista, joita tuontigraafi ei näe; moondream kysyy versionsa
+# asennustiedoista ja kaatui tuontiin ilman niitä.
+for part in ("kestrel", "kestrel_kernels", "kestrel_native", "kestrel_mps_torch_ext"):
+    try_collect(part, dylibs=True)
+for distribution in ("moondream", "kestrel", "kestrel-kernels"):
+    with contextlib.suppress(PackageNotFoundError):
+        datas.extend(copy_metadata(distribution))
 try_collect("orukeet")
 # Mallien lataus ensimmäisellä ajolla.
 try_collect("huggingface_hub")
 
 a = Analysis(
-    [str(SRC_DIR / PKG / "__main__.py")],
+    [str(BASE_DIR / "scripts" / "podcast_magic_entry.py")],
     pathex=[str(SRC_DIR)],
     binaries=binaries,
     datas=datas,
@@ -130,7 +140,7 @@ exe = EXE(
     argv_emulation=False,
     target_arch=None,
     codesign_identity=os.environ.get("APPLE_SIGNING_IDENTITY") or None,
-    entitlements_file=None,
+    entitlements_file=ENTITLEMENTS,
     icon=icon_path,
 )
 
@@ -138,12 +148,14 @@ coll = COLLECT(exe, a.binaries, a.zipfiles, a.datas, strip=False, upx=False,
                upx_exclude=[], name="podcast-magic")
 
 if sys.platform == "darwin":
-    version = os.environ.get("PM_VERSION", "2026.12.24.1")
+    version = os.environ.get("PM_VERSION", "2026.12.25.1")
     app = BUNDLE(
         coll,
         name="Podcast Magic.app",
         icon=icon_path,
         bundle_identifier="com.sulopuis.podcastmagic",
+        codesign_identity=os.environ.get("APPLE_SIGNING_IDENTITY") or None,
+        entitlements_file=ENTITLEMENTS,
         info_plist={
             "CFBundleName": "Podcast Magic",
             "CFBundleDisplayName": "Podcast Magic",

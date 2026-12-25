@@ -11,14 +11,14 @@ block_cipher = None
 BASE_DIR = Path(SPEC).parent.resolve()
 SRC_DIR = BASE_DIR / "src"
 
-datas = [
-    (str(SRC_DIR / "autoraffkat" / "server" / "static"), "autoraffkat/server/static"),
-    (str(SRC_DIR / "autoraffkat" / "server" / "static"), "server/static"),
-]
-assets_dir = BASE_DIR / "assets"
-if assets_dir.exists():
-    datas.append((str(assets_dir), "assets"))
-    datas.append((str(assets_dir), "autoraffkat/assets"))
+# Kerran kukin: `paths.get_resource_path` lukee paketin juuresta. Kuvakkeesta
+# vain se jota alusta käyttää (`paths.get_app_icon_path`): kaikki koot kahteen
+# kertaan olivat 12 Mt.
+datas = [(str(SRC_DIR / "autoraffkat" / "server" / "static"), "server/static")]
+icon_file = {"darwin": "autoraffkat.icns", "win32": "autoraffkat.ico"}.get(
+    sys.platform, "icon_512.png")
+if (BASE_DIR / "assets" / icon_file).exists():
+    datas.append((str(BASE_DIR / "assets" / icon_file), "assets"))
 
 datas += collect_data_files("pedalboard")
 
@@ -150,7 +150,7 @@ if sys.platform == "darwin":
     # `tests/test_workspace_agrees.py` vahtii että ne pysyvät samana. macOS päättää
     # `CFBundleVersion`ista tarjoaako se päivitystä, joten jälkeen jäänyt luku
     # ei kaada mitään — se vain jättää päivityksen tarjoamatta.
-    version = os.environ.get("AR_VERSION", "2026.12.24.1")
+    version = os.environ.get("AR_VERSION", "2026.12.25.1")
     bundle_icon_file = os.path.basename(darwin_icon) if darwin_icon else "autoraffkat.icns"
     # Sparkle (``autoraffkat.updates``, ``scripts/sparkle.py``): syöte ja
     # julkinen EdDSA-avain. Julkaisu laskee avaimen salaisuudesta

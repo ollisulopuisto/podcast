@@ -4,6 +4,9 @@ Approved direction: dark surround, two light wells, title and install instructio
 The PNG contains no app icon, Applications icon, or filename label. Finder draws
 those from the actual files. Its labels remain black with picture backgrounds.
 
+`make_image.py` makes the image for both apps (their `scripts/make_dmg.py` only
+says which app) and calls `restyle.py`, which decides the final format.
+
 Run `python3 packaging/dmg/restyle.py IMAGE APP_FILENAME BACKGROUND` after creating
 the image and before signing/notarizing it. The helper converts a private temporary
 copy, mounts it, asks Finder to save the layout, detaches, compresses, verifies,

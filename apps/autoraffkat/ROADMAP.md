@@ -474,10 +474,21 @@ control audit:
   podcast-magic (`speechmix.localweb`) and also refuses requests another web page starts, and a
   plug-in is loaded only from the plug-in folders. **Not checked:** the packaged app's own window
   (WebKit), Windows.
-- **Done (unreleased), checked downloads:** the Windows ffmpeg is pinned like the Mac's, a cached copy
-  is checked too, every GitHub action in the repository is pinned to a commit, and releases are not
+- **Done (2026.12.25.1), the page itself:** names in the legend are drawn as text, every answer
+  carries a content policy shared with podcast-magic (`localweb.RESPONSE_HEADERS`), the player
+  serves only video files, and the window's own methods are no longer offered to the page. Checked in
+  headless Chrome and in both apps' real pywebview windows on a Mac (page, native calls, drop).
+  **Not checked:** the packaged apps, Windows (WebView2).
+- **Done (2026.12.25.1), checked downloads:** ffmpeg is 8.1.3 from jellyfin-ffmpeg on both systems
+  (`scripts/fetch_ffmpeg.py`), pinned with checksums, a cached copy is checked too, every GitHub action in the repository is pinned to a commit, and releases are not
   built from a shared uv or npm cache. **Known and left:** Pillow's open alert has no fix; no app
   imports Pillow.
+- **Done (2026.12.25.1), a smaller and faster app:** packed from its own dependencies only, the disk
+  image in LZMA, imports when first used, a compiled peak envelope. **Not checked:** a real episode
+  in the packaged app.
+- **Open, owner's decision:** `--set globals.rhythm=hectic` (CLI and API) changes only the label, not
+  the cut; `RHYTHM_PRESET_VALUES` holds the missing values and only a test reads it. Should a preset
+  replace values that were set by hand?
 - **Open:** toolbar and macOS styling, setting rows as drawn, recent projects on
   the start screen, insert markers on the timeline, hiding the
   inspector below 1100 px, Trailer page. Not checked with a real episode or in

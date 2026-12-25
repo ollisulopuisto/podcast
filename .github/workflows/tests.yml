@@ -155,7 +155,7 @@ jobs:
         with:
           node-version: '22'
       - run: uv sync --locked --only-group dev
-      - run: uv sync --locked --inexact --package podcast-magic --extra mlx --extra faster --group dev
+      - run: uv sync --locked --inexact --package podcast-magic --all-extras --group dev
       - name: podcast-magic
         run: uv run --directory apps/podcast-magic pytest -q --ignore=tests/test_ui.py --ignore=tests/test_render_endtoend.py
       - name: podcast-magic — savutesti myös ajettiin

@@ -157,16 +157,6 @@ def name_tag(settings: ProjectSettings) -> str:
     return " ".join(parts)
 
 
-def default_output_path(xml_path: str, tag: str = "") -> str:
-    """Viennin perusnimi: ``jakso.fcpxml`` -> ``jakso-cut.fcpxml``.
-
-    Erillinen nimi on tahallinen: vienti ei saa osua lähde-XML:n päälle, koska
-    silmukassa palataan aina samaan lähteeseen. ``tag`` on ``name_tag``in
-    tiiviste ja tulee tunnuksen perään.
-    """
-    return f"{_output_base(xml_path, tag)}.fcpxml"
-
-
 def _output_base(xml_path: str, tag: str) -> str:
     """Viennin nimen kanta ilman päätettä ja numeroa."""
     base = f"{derived_base(xml_path)}{OUTPUT_SUFFIX}"

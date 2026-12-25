@@ -28,7 +28,9 @@ asia jota ei sallita.
 from __future__ import annotations
 
 import difflib
+import functools
 import os
+import platform
 import sys
 import threading
 from dataclasses import dataclass
@@ -1361,28 +1363,123 @@ def _envelope_threads() -> int:
     return min(4, worker_count())
 
 
-def _envelope_piece(audio, start: int, total: int):
-    """Yksi pala ``(alku, loppu, huippuverho)``; riippumaton muista paloista."""
+#: Ylinäytteistyssuotimen ulottuma syötteen näytteinä kumpaankin suuntaan:
+#: ``resample_poly``n suodin on 2·10·up + 1 tappia, vaihetta kohden 2·10 + 1.
+_PEAK_REACH = 10
+
+_PEAK_KERNEL: dict = {}
+_PEAK_KERNEL_LOCK = threading.Lock()
+
+
+@functools.lru_cache(maxsize=2)
+def _peak_filter(dtype: str) -> np.ndarray:
+    """``resample_poly(x, up, 1)``:n suodin vaiheittain, ``(up, 2·reach + 1)``.
+
+    Rivi ``p`` antaa ylinäytteen ``i·up + p`` syötteen näytteistä
+    ``i - reach … i + reach``, vanhin ensin. Tyyppi muunnetaan ennen kertomista
+    ``up``:lla kuten scipyssä, jotta float32-raita saa samat kertoimet.
+    """
     from scipy import signal as _sig
 
     up = LIMITER_OVERSAMPLE
+    taps = _sig.firwin(2 * _PEAK_REACH * up + 1, 1.0 / up,
+                       window=("kaiser", 5.0)).astype(dtype) * np.dtype(dtype).type(up)
+    phases = np.zeros((up, 2 * _PEAK_REACH + 1), dtype=dtype)
+    for phase in range(up):
+        for column in range(2 * _PEAK_REACH + 1):
+            tap = phase + up * (2 * _PEAK_REACH - column)
+            if tap < taps.shape[0]:
+                phases[phase, column] = taps[tap]
+    return phases
+
+
+def _peak_kernel():
+    """Käännetty silmukka (numba): vaiheen summa ja huippu samalla ajolla.
+
+    ``resample_poly`` laskee yhden ylinäytteen kerrallaan. Tässä sama summa
+    lasketaan tappi kerrallaan lohkolle näytteitä, jolloin kääntäjä tekee sen
+    vektoreina. Jokaisen näytteen summa kertyy **samassa järjestyksessä** kuin
+    scipyssä, ja kertolasku ja yhteenlasku sulautetaan (``contract``) vain
+    ARMilla, missä scipyn oma käännöskin tekee niin: tulos on Macilla bitilleen
+    sama, muualla ero on enintään viimeisen bitin.
+
+    Mitattu M1 Max, 1 s stereoa: float64 20,1 ms -> 2,6 ms, float32 19,3 ms ->
+    1,3 ms säikeen suoritinaikaa. Verho oli puolet koko stemimiksauksen
+    suoritinajasta ilman Metalia (5 min × 3 puhujaa: 64 s 125:stä), ja pakatussa
+    autoraffkatissa Metalia ei ole. Käännös maksaa kerran koneella 2,3 s
+    suoritinaikaa, sen jälkeen lataus välimuistista 0,3 s.
+    """
+    with _PEAK_KERNEL_LOCK:
+        if "run" in _PEAK_KERNEL:
+            return _PEAK_KERNEL["run"]
+        from numba import njit
+
+        fused = {"contract"} if platform.machine().lower() in ("arm64", "aarch64") else False
+
+        @njit(cache=True, nogil=True, fastmath=fused)
+        def run(padded, phases, peak):
+            up, taps = phases.shape
+            total = peak.shape[0]
+            block = 1024
+            sums = np.empty(block, dtype=padded.dtype)
+            peak[:] = 0.0
+            for start in range(0, total, block):
+                n = min(block, total - start)
+                acc = sums[:n]
+                out = peak[start:start + n]
+                for channel in range(padded.shape[0]):
+                    row = padded[channel, start:start + n + taps]
+                    for phase in range(up):
+                        acc[:] = 0.0
+                        tap = 0
+                        while tap + 4 <= taps:
+                            w0, w1 = phases[phase, tap], phases[phase, tap + 1]
+                            w2, w3 = phases[phase, tap + 2], phases[phase, tap + 3]
+                            x0, x1 = row[tap:tap + n], row[tap + 1:tap + 1 + n]
+                            x2, x3 = row[tap + 2:tap + 2 + n], row[tap + 3:tap + 3 + n]
+                            for i in range(n):
+                                v = acc[i]
+                                v = v + w0 * x0[i]
+                                v = v + w1 * x1[i]
+                                v = v + w2 * x2[i]
+                                v = v + w3 * x3[i]
+                                acc[i] = v
+                            tap += 4
+                        while tap < taps:
+                            w0, x0 = phases[phase, tap], row[tap:tap + n]
+                            for i in range(n):
+                                acc[i] = acc[i] + w0 * x0[i]
+                            tap += 1
+                        for i in range(n):
+                            v = abs(acc[i])
+                            # NaN jää näkyviin kuten ``np.max``issa.
+                            out[i] = v if (v > out[i] or v != v) else out[i]
+
+        _PEAK_KERNEL["run"] = run
+        return run
+
+
+def _envelope_piece(audio, start: int, total: int):
+    """Yksi pala ``(alku, loppu, huippuverho)``; riippumaton muista paloista."""
     stop = min(total, start + _TRUE_PEAK_CHUNK)
-    lo = max(0, start - _TRUE_PEAK_PAD)
-    hi = min(total, stop + _TRUE_PEAK_PAD)
-    dense = np.abs(_sig.resample_poly(audio[:, lo:hi], up, 1, axis=-1)).max(axis=0)
-    usable = (dense.shape[0] // up) * up
-    piece = dense[:usable].reshape(-1, up).max(axis=1)
-    if piece.shape[0] < hi - lo:
-        piece = np.pad(piece, (0, hi - lo - piece.shape[0]), mode="edge")
-    return start, stop, piece[start - lo: stop - lo]
+    first = start - _PEAK_REACH
+    lo, hi = max(0, first), min(total, stop + _PEAK_REACH)
+    rows = audio[:, lo:hi]
+    dtype = np.float32 if rows.dtype == np.float32 else np.float64
+    # Tiedoston ulkopuolella on nollaa, kuten ``resample_poly``ssa.
+    padded = np.zeros((rows.shape[0], stop - start + 2 * _PEAK_REACH), dtype=dtype)
+    padded[:, lo - first:hi - first] = rows
+    peak = np.empty(stop - start, dtype=dtype)
+    _peak_kernel()(padded, _peak_filter(np.dtype(dtype).name), peak)
+    return start, stop, peak
 
 
 def _envelope_chunks_cpu(audio: np.ndarray):
-    """Huippuverho paloittain scipyllä, palat säikeillä mutta järjestyksessä.
+    """Huippuverho paloittain suorittimella, palat säikeillä mutta järjestyksessä.
 
-    Jokainen pala lasketaan täsmälleen kuten ennen, joten tulos on sama bitti
-    bitiltä; vain eri palat ovat eri säikeissä. ``resample_poly`` päästää GIL:n
-    irti: mitattu 4 ytimellä 32 palaa × 4 s stereoa 1,67 s -> 0,42 s neljällä
+    Säikeiden määrä ei muuta tulosta: jokainen pala lasketaan samoin, vain eri
+    säikeessä, ja silmukka (``_peak_kernel``) päästää GIL:n irti. Mitattu ennen
+    sitä scipyllä 4 ytimellä 32 palaa × 4 s stereoa 1,67 s -> 0,42 s neljällä
     säikeellä (3,9×). Etenemä rajoitetaan (``2 · säikeet`` palaa kerrallaan),
     joten muisti pysyy vakiona jakson pituudesta riippumatta.
     """
@@ -1409,7 +1506,7 @@ def _envelope_chunks_cpu(audio: np.ndarray):
 
 
 def _envelope_chunks(audio: np.ndarray):
-    """Huippuverho paloittain ``(alku, loppu, pala)``: Metalilla tai scipyllä."""
+    """Huippuverho paloittain ``(alku, loppu, pala)``: Metalilla tai suorittimella."""
     if _gpu_peak_envelope_available():
         return _envelope_chunks_gpu(audio)
     return _envelope_chunks_cpu(audio)
@@ -1418,7 +1515,8 @@ def _envelope_chunks(audio: np.ndarray):
 def peak_envelope(audio: np.ndarray, compact: bool = False) -> np.ndarray:
     """Näytteittäin suurin ylinäytteistetty (4×) huippu kanavista.
 
-    Macilla Metalilla (``_envelope_chunks_gpu``), muualla scipyllä.
+    Metalilla jos mlx on asennettu (``_envelope_chunks_gpu``), muuten
+    suorittimella (``_envelope_chunks_cpu``).
     Näytteiden **väliin** jäävä huippu on se joka leikkaa D/A-muuntimessa ja
     lossy-koodauksessa. Paloittain, reunoille päällekkäisyyttä: koko jakso
     kerralla oli masteroinnin muistihuippu (47 min stereo 4× float64:nä
@@ -1599,25 +1697,8 @@ def compress(
 _COMPRESS_CHUNK = 48000
 
 
-class _Follower:
-    """``_one_pole`` paloittain: tila jatkuu, alkutila ensimmäisestä näytteestä."""
-
-    def __init__(self, rate: int, ms: float):
-        coeff = float(np.exp(-1.0 / max(1.0, ms * rate / 1000.0)))
-        self.b, self.a = [1.0 - coeff], [1.0, -coeff]
-        self.z = None
-
-    def step(self, x: np.ndarray) -> np.ndarray:
-        from scipy import signal as _sig
-
-        if self.z is None:
-            self.z = _sig.lfilter_zi(self.b, self.a) * float(np.asarray(x).reshape(-1)[0])
-        out, self.z = _sig.lfilter(self.b, self.a, x, zi=self.z)
-        return out
-
-
 def _pole(rate: int, ms: float) -> float:
-    """Yksinapaisen seuraajan kerroin, sama kuin ``_Follower``issa."""
+    """Yksinapaisen seuraajan kerroin, sama kuin ``_one_pole``issa."""
     return float(np.exp(-1.0 / max(1.0, ms * rate / 1000.0)))
 
 

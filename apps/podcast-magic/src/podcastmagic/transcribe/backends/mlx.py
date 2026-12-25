@@ -63,6 +63,19 @@ def model_is_cached(repo: str) -> bool:
     return False
 
 
+def one_openmp() -> None:
+    """Numban omat säikeet OpenMP:n sijaan.
+
+    Sanojen ajat laskee numba, ja se lataa ensimmäisen ``libomp``in jonka
+    koneelta löytää (mitattu: Minicondan). Torchilla on omansa, ja kaksi samassa
+    prosessissa lopettaa koko ohjelman (``OMP: Error #15``) heti kun sanojen
+    alut kohdistetaan Whisperin jälkeen. Pakatussa sovelluksessa on vain yksi.
+    """
+    import numba
+
+    numba.config.THREADING_LAYER = "workqueue"
+
+
 def download_model(repo: str) -> str:
     """Hakee mallin välimuistiin ja palauttaa polun."""
     from huggingface_hub import snapshot_download
@@ -189,6 +202,8 @@ class MlxWhisper(Backend):
         import sys
 
         import mlx_whisper
+
+        one_openmp()
 
         # Moduuli haetaan ``sys.modules``ista eikä attribuuttina. Paketin
         # ``__init__`` tekee ``from .transcribe import transcribe``, joten

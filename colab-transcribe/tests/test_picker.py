@@ -131,3 +131,32 @@ def test_pick_file_passes_type_clause_to_applescript(monkeypatch, tmp_path):
     assert len(recorded_script) == 1
     assert 'of type {"wav", "mp3"}' in recorded_script[0]
 
+
+def test_a_folder_name_cannot_end_the_applescript_string(monkeypatch, tmp_path):
+    folder = tmp_path / 'Jakso "uusi" \\ 2'
+    folder.mkdir()
+    ran = []
+    monkeypatch.setattr(picker, "_ensure_foreground", lambda: True)
+    monkeypatch.setattr(picker, "_osascript", ran.append)
+    picker._pick_macos(str(folder), 'Valitse "kansio"')
+    picker._pick_file_macos(str(folder), 'Valitse "kansio"', (".nhsx",))
+    assert len(ran) == 2
+    for script in ran:
+        assert 'Jakso \\"uusi\\" \\\\ 2"' in script
+        assert 'prompt "Valitse \\"kansio\\""' in script
+
+
+def test_a_folder_name_cannot_end_the_powershell_string(monkeypatch, tmp_path):
+    """PowerShell pitää myös kaarevia lainausmerkkejä merkkijonon loppuna."""
+    folder = tmp_path / "Olli’s ‘uusi’ jakso"
+    folder.mkdir()
+    ran = []
+    monkeypatch.setattr(picker.shutil, "which", lambda _name: "powershell")
+    monkeypatch.setattr(
+        picker.subprocess, "run",
+        lambda cmd, **_kw: ran.append(cmd[-1]) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    picker._pick_windows(str(folder))
+    picker._pick_file_windows(str(folder))
+    assert len(ran) == 2
+    for script in ran:
+        assert "Olli’’s ‘‘uusi’’ jakso" in script

@@ -118,16 +118,6 @@ def _plugin_params(raw) -> dict:
     return out
 
 
-# Kuinka kauan vaimennus odottaa verhokäyriä ennen kuin luovuttaa. Analyysi
-# on välimuistissa ja kestää yleensä sekunteja; käsittely kestää minuutteja,
-# joten odottaminen on aina halvempaa kuin väärä tulos.
-ANALYSIS_WAIT_S = 180.0
-
-
-def _log_mix(message: str) -> None:
-    print(f"[ääni] {message}", flush=True)
-
-
 def _written_path(state: "AppState", given: object) -> str:
     """Polku jonka palvelin itse kirjoitti ja joka on yhä levyllä, tai HTTP-virhe.
 
@@ -2217,8 +2207,11 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
     async def only_own_page(request, call_next):
         """Vain oma sivu ja paikalliset asiakkaat: rajapinta koskee levyyn."""
         if localweb.refused(request.method, request.url.path, request.headers, host):
-            return JSONResponse({"detail": "Forbidden"}, status_code=403)
-        return await call_next(request)
+            return JSONResponse({"detail": "Forbidden"}, status_code=403,
+                                headers=localweb.RESPONSE_HEADERS)
+        response = await call_next(request)
+        response.headers.update(localweb.RESPONSE_HEADERS)
+        return response
 
     @app.post("/api/language")
     def set_language(payload: dict):

@@ -859,8 +859,23 @@ def main():
     parser.add_argument(
         "--events", action="store_true",
         help="Also print live events, one per line: '@@kuulas ' and a JSON object "
-        "(progress, track, stage, bed, balance, mastered, warning, done). The "
-        "text lines stay as they are. For a host (kuulas); not for people",
+        "(progress, track, stage, bed, balance, mastered, delivered, warning, "
+        "done). The text lines stay as they are. For a host (kuulas); not for people",
+    )
+    parser.add_argument(
+        "--deliver", action="append", default=[], choices=["mp3", "m4a", "flac"],
+        help="Also write the finished file in this format beside the WAV, reopen "
+        "it and check it (repeatable). For a kuulas folder or a Hindenburg "
+        "session. A file that fails is not left behind; the WAV always is",
+    )
+    parser.add_argument(
+        "--deliver-kbps", type=int, default=None,
+        help="Bit rate of the MP3 or M4A, 32-320 kbit/s (default 256)",
+    )
+    parser.add_argument(
+        "--chapters", default=None, metavar="FILE",
+        help="Chapters for the delivered files: Podcasting 2.0 JSON, times from "
+        "the first sample of the mix. Needs --deliver",
     )
     parser.add_argument(
         "--track-params", default="",
@@ -877,6 +892,8 @@ def main():
     args = parser.parse_args()
     if args.keep_music_level and args.bed_under_speech_db is not None:
         parser.error("--keep-music-level and --bed-under-speech-db exclude each other")
+    if args.deliver or args.chapters or args.deliver_kbps is not None:
+        _check_delivery(args, parser)
     _resolve_plugin_args(args, parser)
     if args.verbose:
         from speechmix import log
@@ -1060,6 +1077,27 @@ def _print_progress(percent, message) -> None:
     print(f"PROGRESS {int(percent)} {text}", flush=True)
 
 
+def _check_delivery(args, parser) -> None:
+    """Valmiin tiedoston liput ennen työtä: virhe nyt, ei puolen tunnin päästä."""
+    from speechmix import delivery
+
+    from . import stem_folder
+
+    if not args.deliver:
+        parser.error("--chapters and --deliver-kbps need --deliver")
+    if not any(p.lower().endswith(".nhsx") or stem_folder.manifest_path(p) for p in args.tracks):
+        parser.error("--deliver works with a kuulas folder or a Hindenburg session")
+    try:
+        if args.deliver_kbps is not None:
+            delivery.check_kbps(args.deliver_kbps)
+        if args.output:
+            for kind in args.deliver:
+                delivery.check_target(args.output, f"{os.path.splitext(args.output)[0]}.{kind}")
+        args.chapter_list = delivery.read_chapters(args.chapters) if args.chapters else ()
+    except ValueError as exc:
+        parser.error(str(exc))
+
+
 def _mix_session(args, path: str, loader=None) -> None:
     """Istunto tai kuulaksen kansio ``stems_mix``in kautta, CLI:n asetuksilla."""
     from . import stem_folder, stems_mix
@@ -1108,6 +1146,9 @@ def _mix_session(args, path: str, loader=None) -> None:
         events=args.events,
         keep_music_level=args.keep_music_level,
         cache=args.cache,
+        formats=args.deliver,
+        kbps=args.deliver_kbps,
+        chapters=getattr(args, "chapter_list", ()),
     )
 
 

@@ -43,7 +43,7 @@ a real episode **+4.51 dBFS with 200 clipping bursts a minute**, median
 0.23 ms. That is what the red peaks in Final Cut's waveform are, and it is
 audible as intermittent crackle on loud syllables. The fix is not harder
 per-stem limiting — then every stem pays six decibels of crest for what some
-*other* file happens to do — but a **shared curve**: `mix.program_ceiling`
+*other* file happens to do — but a **shared curve**: `stems.program_ceiling`
 computes the limiter's gain from the summed stems and multiplies the same
 curve into each one, so the sum obeys the ceiling and the balance between
 speakers cannot move. Measured: sum +4.51 → −1.51 dBFS, cost 0.50 LU, 7 s for
@@ -51,7 +51,7 @@ a 20-minute pair. The pass is idempotent by construction — the curve is
 `min(1, ceiling/peak)`, so a sum already at the ceiling gets 1 everywhere —
 which is what makes it safe to run on every processing round, including one
 where most files were skipped as up to date. It sums files sample by sample,
-which is only correct when the stems line up, so `_geometry` makes that a
+which is only correct when the stems line up, so `envelopes.geometry` makes that a
 checked fact rather than an assumption and stems that do not match are left
 alone.
 
