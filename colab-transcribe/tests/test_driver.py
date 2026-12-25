@@ -553,6 +553,37 @@ def test_run_reports_actionable_hint_on_persistent_connection_lost(monkeypatch):
     assert any("uv run colab-transcribe" in line for line in logs)
 
 
+@pytest.mark.parametrize("command", [
+    "ln -f a '/content/input/jakso {1+1}.wav'",
+    "!ls '/content/input/{x} $HOME.wav'",
+])
+def test_a_remote_command_reaches_the_shell_as_it_is(monkeypatch, command):
+    """IPython laskisi ``!``-rivin aaltosulut: «{1+1}» saapui Colabiin nimellä «2»."""
+    import ast
+    import io
+
+    sent = []
+
+    class Stdin(io.StringIO):
+        def write(self, text):
+            sent.append(text)
+            return len(text)
+
+    class FakeProcess:
+        def __init__(self, cmd, **kwargs):
+            self.stdin = Stdin()
+            self.stdout = []
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    assert driver.run([["colab", "exec", "-s", "sess", command]], lambda _: None) == 0
+    value, run, check = "".join(sent).splitlines()
+    assert (run, check) == ("!{_command}", "assert _exit_code == 0")
+    assert ast.literal_eval(value.removeprefix("_command = ")) == command.removeprefix("!")
+
+
 def test_run_auto_opens_auth_url(monkeypatch):
     import io
     import webbrowser
@@ -583,6 +614,35 @@ def test_run_auto_opens_auth_url(monkeypatch):
     assert code == 0
     assert opened_urls == [auth_url]
     assert any("Avattu" in line or "valtuutus" in line.lower() for line in logs)
+
+
+@pytest.mark.parametrize("word", [
+    "https://example.invalid/accounts.google.com/o/oauth2",
+    "https://accounts.google.com.example.invalid/o/oauth2/auth",
+    "file:///accounts.google.com/o/oauth2",
+])
+def test_only_googles_own_sign_in_page_is_opened(monkeypatch, word):
+    """Tulosteessa on myös istunnon raitojen nimiä."""
+    import io
+    import webbrowser
+
+    opened_urls = []
+    monkeypatch.setattr(webbrowser, "open", lambda url: opened_urls.append(url) or True)
+
+    class FakeProcess:
+        def __init__(self, cmd, **kwargs):
+            self.stdin = io.StringIO()
+            self.stdout = [f"  Raita: {word}...\n"]
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    assert driver.run([["colab", "drivemount", "-s", "whisper"]], lambda _: None) == 0
+    # Käsittelyn oma tuloste ei koskaan sisällä kirjautumislinkkiä.
+    word = "https://accounts.google.com/o/oauth2/v2/auth"
+    assert driver.run([["colab", "exec", "-s", "whisper", "ls"]], lambda _: None) == 0
+    assert opened_urls == []
 
 
 def test_execute_single_passes_colab_cli_no_browser_env(monkeypatch):

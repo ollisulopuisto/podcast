@@ -18,7 +18,14 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 
+from .. import probe
 from ..i18n import t
+
+#: Mitä kamerat ja vientiohjelmat kirjoittavat.
+VIDEO_EXTENSIONS = frozenset({
+    ".mov", ".mp4", ".m4v", ".mxf", ".mts", ".m2ts", ".ts", ".mkv", ".webm", ".avi",
+    ".3gp", ".mpg", ".mpeg",
+})
 
 if TYPE_CHECKING:
     from .app import AppState
@@ -58,6 +65,12 @@ def wide_segments(state: AppState) -> dict:
     return {"track": key, "name": name, "segments": segments}
 
 
+def _is_video(path: str) -> bool:
+    """Onko tiedosto oikeasti video, päätteestä ja sisällöstä. XML vain väittää niin."""
+    return (os.path.splitext(path)[1].lower() in VIDEO_EXTENSIONS
+            and "video" in probe.info(path))
+
+
 def register(app, state: AppState) -> None:
     @app.get("/api/player")
     def player():
@@ -67,7 +80,8 @@ def register(app, state: AppState) -> None:
     def player_media(key: str):
         timeline = state.timeline
         item = timeline.media_by_key().get(key) if timeline is not None else None
-        if item is None or not item.has_video or not item.path or not os.path.isfile(item.path):
+        if (item is None or not item.has_video or not item.path
+                or not os.path.isfile(item.path) or not _is_video(item.path)):
             raise HTTPException(404, t("player.no_media"))
         # FileResponse vastaa Range-pyyntöön osalla (206): selain hyppää
         # tiedoston keskelle lataamatta kaikkea.

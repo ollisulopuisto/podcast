@@ -75,6 +75,9 @@ compares it with the WAV (length, sample rate, channels, level, chapters) and
 renames it only when everything matched. A failure is returned, not raised:
 `Delivery.ok`, `checks`, `error`. An hour takes about 40 s on an M1 Max.
 
+`tags` and `should_stop` are optional: names for the file, and a way to cancel
+(`Stopped`, with nothing left behind).
+
 An M4A whose first chapter starts later than zero gets a leading `–` entry,
 because the format would otherwise stretch that chapter back to the start.
 

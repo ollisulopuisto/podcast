@@ -88,11 +88,12 @@ class DesktopApi:
     """JavaScriptin ja Pythonin välinen rajapinta tiedostovalintoja ja natiividialogeja varten."""
 
     def __init__(self, window: Any = None):
-        self.window = window
+        # Alaviiva: muuten pywebview antaa ikkunan metodit sivun kutsuttaviksi.
+        self._window = window
 
     def open_media_dialog(self) -> list[str]:
         """Avaa natiivin monivalinnan kameratiedostoille ja mikrofoneille."""
-        if not self.window:
+        if not self._window:
             return []
         import webview
 
@@ -100,7 +101,7 @@ class DesktopApi:
             "Media (*.mp4;*.mov;*.m4v;*.wav;*.aif;*.aiff;*.flac;*.m4a)",
             "All files (*.*)",
         )
-        result = self.window.create_file_dialog(
+        result = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=True,
             file_types=file_types,
@@ -121,7 +122,7 @@ class DesktopApi:
         """Natiivi valikon kohta valittiin: komento ajetaan tämän ikkunan sivulla.
         Omassa säikeessään, koska ``evaluate_js`` odottaa sivua eikä saa odottaa
         pääsäikeessä."""
-        window = self.window
+        window = self._window
         if window is None or not isinstance(choice, dict):
             return
         # Vain ``id`` ja ``arg`` merkkijonoina ja rajattuina: valikon speksi on jo
@@ -146,12 +147,12 @@ class DesktopApi:
 
     def open_file_dialog(self) -> str | None:
         """Avaa natiivin tiedostonvalintadialogin."""
-        if not self.window:
+        if not self._window:
             return None
         import webview
 
         file_types = ("FCPXML (*.fcpxml;*.fcpxmld;*.xml)", "All files (*.*)")
-        result = self.window.create_file_dialog(
+        result = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=False,
             file_types=file_types,
@@ -286,7 +287,7 @@ def launch_gui(
         background_color=config["background_color"],
         js_api=api,
     )
-    api.window = window
+    api._window = window
 
     def on_closed():
         server.stop()
