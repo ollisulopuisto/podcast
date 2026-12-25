@@ -73,10 +73,8 @@ def build(clean: bool = False, fetch_bins: bool = True, dmg: bool = False) -> in
     os.chdir(ROOT_DIR)
     ensure_icons()
 
-    bin_dir = ROOT_DIR / "bin"
-    has_ffmpeg = (bin_dir / "ffmpeg").exists() or (bin_dir / "ffmpeg.exe").exists()
-
-    if fetch_bins and not has_ffmpeg:
+    # Aina, eikä vain kun kansio on tyhjä: vanhan version työkalu jäisi pakettiin.
+    if fetch_bins:
         print("Haetaan staattiset ffmpeg- ja ffprobe-binäärit...")
         from fetch_binaries import fetch_binaries
 

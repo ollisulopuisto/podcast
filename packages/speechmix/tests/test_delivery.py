@@ -329,6 +329,14 @@ def test_noise_like_sound_is_not_refused_for_its_lost_treble(tmp_path, kind, kbp
     assert result.ok, result
 
 
+def test_the_level_check_allows_what_the_packaged_encoder_loses():
+    """The LAME in the packaged apps cuts more treble than Homebrew's, so the test
+    above passed on every developer's Mac and in CI while the apps refused the file."""
+    mix = (-20.0, -20.0)
+    assert delivery._check_level((-29.8, -29.6), mix).ok
+    assert not delivery._check_level((-33.0, -20.0), mix).ok
+
+
 @pytest.mark.parametrize("channel", [0, 1])
 def test_one_silent_channel_is_not_delivered(wav, tmp_path, monkeypatch, channel):
     def lose(partial):

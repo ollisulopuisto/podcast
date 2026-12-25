@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.25.1] - 2026-12-25
+
 ### Security
 - **Text from a project is always shown as text.** Speaker and picture names under the preview bar are drawn as plain text, the page runs only the app's own scripts and connects only to the app itself, other web pages cannot show the app inside themselves, and the preview player opens only video files.
 - **Projektin teksti näytetään aina tekstinä.** Puhujien ja kuvien nimet palkin alla piirretään pelkkänä tekstinä, sivu ajaa vain sovelluksen omat skriptit ja ottaa yhteyden vain sovellukseen itseensä, muut verkkosivut eivät voi näyttää sovellusta sisällään, ja esikatselusoitin avaa vain videotiedostoja.
@@ -14,12 +16,12 @@ and this project adheres to Calendar Versioning (CalVer).
 - Projektin media on aina tiedosto levyllä: tiedostona annettu verkko-osoite näkyy puuttuvana tiedostona. XML:ään nähden suhteellinen polku löytyy nyt sen vierestä.
 - Windows: a folder with a curly apostrophe in its name (Olli’s) is passed to the file dialogs as plain text.
 - Windows: kansio, jonka nimessä on kaareva heittomerkki (Olli’s), annetaan valintaikkunoille pelkkänä tekstinä.
-- Windows: the bundled ffmpeg is now a fixed version (6.1.1, the same as on the Mac) with a checksum. Before, the build took whatever the download site had that day.
-- Windows: mukana tuleva ffmpeg on nyt naulattu versio (6.1.1, sama kuin Macissa) tarkistussummalla. Aiemmin käännös otti sen mitä lataussivulla sinä päivänä oli.
+- **The bundled ffmpeg is version 8.1.3** (jellyfin-ffmpeg) on the Mac and Windows alike, checked against a checksum. The one before was from 2023 on the Mac, and on Windows whatever the download site had that day. It reads every file a project brings, so its fixes matter. It is under the GPL; `FFMPEG.txt` beside it says where the source is.
+- **Mukana tuleva ffmpeg on versio 8.1.3** (jellyfin-ffmpeg) sekä Macissa että Windowsissa, ja se tarkistetaan tarkistussummalla. Edellinen oli Macissa vuodelta 2023 ja Windowsissa se mitä lataussivulla sinä päivänä oli. Se lukee jokaisen projektin tuoman tiedoston, joten sen korjauksilla on väliä. Lisenssi on GPL; vieressä oleva `FFMPEG.txt` kertoo mistä lähdekoodi löytyy.
 
 ### Changed
-- **A much smaller download:** 102 MB instead of 395 MB on the Mac, and less on Windows too. The app had shipped PyTorch, pandas and other large libraries it never uses. The disk image also uses a tighter format (macOS 10.15 or later); copying the app out of it takes some seconds longer.
-- **Paljon pienempi lataus:** Macissa 102 Mt, ennen 395 Mt, ja Windowsissakin vähemmän. Mukana oli PyTorch, pandas ja muita isoja kirjastoja, joita sovellus ei käytä. Levykuva on myös pakattu tiiviimmin (macOS 10.15 tai uudempi); sovelluksen kopiointi siitä kestää joitakin sekunteja pidempään.
+- **A much smaller download:** about 110 MB instead of 395 MB on the Mac, and less on Windows too. The app had shipped PyTorch, pandas and other large libraries it never uses. The disk image also uses a tighter format (macOS 10.15 or later); copying the app out of it takes some seconds longer.
+- **Paljon pienempi lataus:** Macissa noin 110 Mt, ennen 395 Mt, ja Windowsissakin vähemmän. Mukana oli PyTorch, pandas ja muita isoja kirjastoja, joita sovellus ei käytä. Levykuva on myös pakattu tiiviimmin (macOS 10.15 tai uudempi); sovelluksen kopiointi siitä kestää joitakin sekunteja pidempään.
 - **The window opens sooner.** The app loaded its whole audio library before it showed anything; now that happens when audio is processed. Before the first page can be shown an M1 Max now does 0.75 s of work instead of 2.4 s (processor time, run from source; the installed app has not been measured).
 - **Ikkuna avautuu nopeammin.** Sovellus latasi koko äänikirjastonsa ennen kuin mitään näkyi; nyt se ladataan vasta kun ääntä käsitellään. Ennen ensimmäistä sivua M1 Max tekee nyt töitä 0,75 s, ennen 2,4 s (suoritinaikaa, lähdekoodista ajettuna; asennettua sovellusta ei ole mitattu).
 - **Mastering is faster in the packaged app.** The search for peaks between samples, which decides where the ceiling works, takes about an eighth of the processor time it did: a 5-minute mix of two microphones went from 60 s to 46 s on an M1 Max (median of three runs each, on a busy machine). The sound is the same, bit for bit on Apple silicon.

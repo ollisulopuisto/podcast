@@ -416,6 +416,8 @@ src/podcastmagic/
 Koodi, kommentit ja docstringit ovat suomeksi; käyttöliittymä ja
 dokumentaatio suomeksi ja englanniksi.
 
+Keskeneräiset ja varmistamattomat asiat ovat tiedostossa [`ROADMAP.md`](ROADMAP.md) (englanniksi).
+
 ## Lisenssi
 
 MIT.

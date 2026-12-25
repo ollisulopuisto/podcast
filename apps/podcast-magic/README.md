@@ -433,6 +433,8 @@ document `nhsx/read.py` grew out of.
 Code, comments and docstrings are in Finnish; the interface and the
 documentation are in Finnish and English.
 
+What is not finished or not verified is in [`ROADMAP.md`](ROADMAP.md).
+
 ## Licence
 
 MIT.

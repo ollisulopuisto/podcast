@@ -135,7 +135,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/podcast-magic/bin
-          key: ffmpeg-${{ matrix.platform }}-${{ runner.arch }}-${{ hashFiles('apps/podcast-magic/scripts/fetch_binaries.py') }}
+          key: ffmpeg-${{ matrix.platform }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch_ffmpeg.py') }}
 
       # Versio ympäristöstä, jotta paketti kantaa saman numeron kuin
       # `pyproject.toml`. `.spec`in oletus on sama luku, ja

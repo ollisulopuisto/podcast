@@ -206,10 +206,11 @@ Pushing an `autoraffkat-v*` tag runs the same two commands on CI and publishes t
 image to Releases; see `.github/workflows/build-autoraffkat.yml`.
 
 The build bundles static ffmpeg and ffprobe binaries, downloading them into
-`bin/` on the first run from [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)
-at a pinned version with SHA-256 checks. It fetches the architecture it is
-running on, and replaces a binary of the wrong one — a mismatch works on the
-build machine and fails on the user's. `scripts/make_dmg.py` packs an already-built app on
+`bin/` from [jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) (GPL
+version 3) at a pinned version with SHA-256 checks (`scripts/fetch_ffmpeg.py` at
+the repository root). It fetches the architecture it is running on, and replaces
+a binary of the wrong one or an old version — a mismatch works on the build
+machine and fails on the user's. `scripts/make_dmg.py` packs an already-built app on
 its own; it copies with `ditto` rather than a plain file copy, because the
 signature covers extended attributes and symlinks and a plain copy breaks it
 in a way that only shows up on somebody else's machine.

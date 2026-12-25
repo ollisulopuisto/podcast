@@ -267,7 +267,7 @@ wheels = [
 
 [[package]]
 name = "automixer"
-version = "2026.12.25.1"
+version = "2026.12.25.2"
 source = { editable = "apps/automixer" }
 dependencies = [
     { name = "mlx", marker = "sys_platform == 'darwin'" },
@@ -306,7 +306,7 @@ requires-dist = [
 
 [[package]]
 name = "autoraffkat"
-version = "2026.12.24.1"
+version = "2026.12.25.1"
 source = { editable = "apps/autoraffkat" }
 dependencies = [
     { name = "fastapi" },
@@ -3215,7 +3215,7 @@ wheels = [
 
 [[package]]
 name = "podcast-magic"
-version = "2026.12.24.2"
+version = "2026.12.25.1"
 source = { editable = "apps/podcast-magic" }
 dependencies = [
     { name = "fastapi" },

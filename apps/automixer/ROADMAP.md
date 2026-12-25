@@ -249,6 +249,11 @@ on the whole track and runs every time. It is cheap.
   (`render.encode_audio`): AAC can push peaks over the limit the WAV kept.
 - `--deliver` writes no title or artist (`speechmix.delivery` can, there is no
   flag), and no cover picture.
+- The packaged app's MP3 encoder (LAME 3.101 beta in jellyfin-ffmpeg 8.1.3) needs 3 s of processor
+  time per minute of stereo, against 1 s for LAME 3.99 and 3.100 (M1 Max, 2026-12-25).
+- M4A is always written with ffmpeg's own `aac`. kuulas used macOS's encoder (`aac_at`) when ffmpeg
+  had it, and asks for the choice in `speechmix.delivery._encode`. The difference is not measured;
+  measure first (level, true peak, a listening test at 96 and 128 kbit/s).
 - The MP3 is 0.44 dB quieter than the WAV: LAME scales constant-bit-rate input
   by 0.95 (measured with ffmpeg 9.1, LAME 4.1). VBR is not scaled.
 

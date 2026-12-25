@@ -55,11 +55,13 @@ MP3_MAX_RATE = 48000
 LOSSY_LENGTH_S = 0.1
 
 #: How far one channel may be from the same channel in the WAV. Encoders cut
-#: the treble, and noise is mostly treble: white noise, the worst case, lost
-#: 5.7 dB at 32 kbit/s, 2.8 at 64 and 1.6 at 128 (measured, MP3; pink noise at
-#: most 0.9). Each channel on its own, because one that went silent takes only
-#: 1.7 dB off the whole file when it was the quieter one.
-LEVEL_DB = 8.0
+#: the treble, and noise is mostly treble. White noise, the worst case, as a
+#: stereo MP3 with the LAME in the packaged apps' ffmpeg: 9.8 dB lost at 32
+#: kbit/s, 5.4 at 64 and 1.6 at 128. Homebrew's LAME loses 5.7, 2.8 and 1.6, and
+#: a limit of 8 measured with it refused right files in the packaged apps. Each
+#: channel on its own, because one that went silent takes only 1.7 dB off the
+#: whole file when it was the quieter one.
+LEVEL_DB = 12.0
 SILENCE_DBFS = -60.0
 
 #: Chapter times are stored in milliseconds by all three formats.
