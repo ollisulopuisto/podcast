@@ -10,6 +10,7 @@ The version is CalVer, `YYYY.M.D.N`.
 ### Security
 - **Text from a session is always shown as text.** The page runs only the app's own scripts and connects only to the app itself, and other web pages cannot show the app inside themselves.
 - Windows: a folder with a curly apostrophe in its name (Olli’s) is passed to the file dialogs as plain text.
+- **The bundled ffmpeg is version 8.1.3** (jellyfin-ffmpeg) on every system, instead of one from 2023. It reads every audio file you open, so its fixes matter. It is under the GPL; `FFMPEG.txt` beside it says where the source is.
 
 ### Fixed
 - **The packaged app opens.** On every system, all packaged versions but 2026.10.26.1 ended with an error before showing anything: the build started a file that only works as part of the program. No build step had ever tried to open the app; now each one does.

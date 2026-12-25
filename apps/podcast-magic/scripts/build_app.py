@@ -75,9 +75,8 @@ def build(clean: bool = False, fetch: bool = True, dmg: bool = False) -> int:
     os.chdir(ROOT_DIR)
     ensure_icons()
 
-    bin_dir = ROOT_DIR / "bin"
-    have_ffmpeg = (bin_dir / "ffmpeg").exists() or (bin_dir / "ffmpeg.exe").exists()
-    if fetch and not have_ffmpeg:
+    # Aina, eikä vain kun kansio on tyhjä: vanhan version työkalu jäisi pakettiin.
+    if fetch:
         # ffmpeg on ainoa ehdoton ulkoinen riippuvuus: ilman sitä ääntä ei saa
         # levyltä lainkaan, ei litterointiin eikä tason mittaukseen.
         print("Haetaan staattiset ffmpeg-binäärit…")

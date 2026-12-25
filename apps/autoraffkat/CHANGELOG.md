@@ -14,8 +14,8 @@ and this project adheres to Calendar Versioning (CalVer).
 - Projektin media on aina tiedosto levyllä: tiedostona annettu verkko-osoite näkyy puuttuvana tiedostona. XML:ään nähden suhteellinen polku löytyy nyt sen vierestä.
 - Windows: a folder with a curly apostrophe in its name (Olli’s) is passed to the file dialogs as plain text.
 - Windows: kansio, jonka nimessä on kaareva heittomerkki (Olli’s), annetaan valintaikkunoille pelkkänä tekstinä.
-- Windows: the bundled ffmpeg is now a fixed version (6.1.1, the same as on the Mac) with a checksum. Before, the build took whatever the download site had that day.
-- Windows: mukana tuleva ffmpeg on nyt naulattu versio (6.1.1, sama kuin Macissa) tarkistussummalla. Aiemmin käännös otti sen mitä lataussivulla sinä päivänä oli.
+- **The bundled ffmpeg is version 8.1.3** (jellyfin-ffmpeg) on the Mac and Windows alike, checked against a checksum. The one before was from 2023 on the Mac, and on Windows whatever the download site had that day. It reads every file a project brings, so its fixes matter. It is under the GPL; `FFMPEG.txt` beside it says where the source is.
+- **Mukana tuleva ffmpeg on versio 8.1.3** (jellyfin-ffmpeg) sekä Macissa että Windowsissa, ja se tarkistetaan tarkistussummalla. Edellinen oli Macissa vuodelta 2023 ja Windowsissa se mitä lataussivulla sinä päivänä oli. Se lukee jokaisen projektin tuoman tiedoston, joten sen korjauksilla on väliä. Lisenssi on GPL; vieressä oleva `FFMPEG.txt` kertoo mistä lähdekoodi löytyy.
 
 ### Changed
 - **A much smaller download:** 102 MB instead of 395 MB on the Mac, and less on Windows too. The app had shipped PyTorch, pandas and other large libraries it never uses. The disk image also uses a tighter format (macOS 10.15 or later); copying the app out of it takes some seconds longer.

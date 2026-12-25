@@ -21,6 +21,8 @@ for package in ('automixer', 'speechmix', 'nhsx', 'watchdog.observers'):
     hiddenimports += collect_submodules(package)
 hiddenimports += ['AppKit', 'Foundation', 'objc']
 binaries += [(str(media / name), 'bin') for name in ('ffmpeg', 'ffprobe')]
+# The licence of the two and where their source is; scripts/fetch_ffmpeg.py writes it.
+datas += [(str(notice), 'bin') for notice in media.glob('FFMPEG.txt')]
 a = Analysis([str(APP / 'packaging/launcher.py')],
              pathex=[str(APP / 'src'), str(ROOT / 'packages/speechmix/src'), str(ROOT / 'packages/nhsx/src')],
              binaries=binaries, datas=datas, hiddenimports=hiddenimports,

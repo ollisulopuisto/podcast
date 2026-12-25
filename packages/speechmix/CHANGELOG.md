@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Fixed
+- **`delivery` no longer refuses a right file at a low bit rate.** The MP3 encoder in the packaged apps cuts more treble than the one the check was measured with, so noise-like sound at 32 kbit/s was refused as too quiet. The limit per channel is now 12 dB instead of 8; a silent channel is still caught.
+
 ### Changed
 - **The peak envelope behind the ceiling and the limiter is about 8 times faster on the processor.** Without mlx (the packaged autoraffkat, and any machine that is not an Apple silicon Mac) it was half of all the processor time of a stem mix. One second of stereo takes 2.6 ms instead of 20.1 ms. A 5-minute mix of three speakers and music takes 56 s of processor time instead of 114 s (median of three runs each). The numbers are bit-identical on Apple silicon; elsewhere the last bit may differ. The first mix on a machine compiles the loop once, about 2 s.
 - `import speechmix.grid`, `speechmix.dsp` and `speechmix.stems` no longer import scipy; the helpers in `dsp` import it when they run. `scipy.signal` alone was 1.6 s of the 2.4 s CPU time autoraffkat and podcast-magic spent on imports before their window could open. Results are unchanged.
