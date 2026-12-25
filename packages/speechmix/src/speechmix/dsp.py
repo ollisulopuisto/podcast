@@ -7,8 +7,6 @@ the package two of each.
 """
 
 import numpy as np
-from scipy import signal as sp_signal
-from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
 from .errors import NotMono
 
@@ -65,6 +63,8 @@ def moving_rms(audio, window_samples):
     gain follows the waveform instead of the level, which is harmonic
     distortion by definition (see ``dynamics.PEAK_ATTACK_MS``).
     """
+    from scipy.ndimage import uniform_filter1d
+
     window_samples = max(1, int(window_samples))
     squared = np.asarray(audio, dtype=np.float64) ** 2
     mean_square = uniform_filter1d(squared, size=window_samples, mode="nearest")
@@ -75,6 +75,8 @@ def moving_rms(audio, window_samples):
 
 def moving_peak(audio, window_samples):
     """Sliding maximum of |audio| over ``window_samples``."""
+    from scipy.ndimage import maximum_filter1d
+
     window_samples = max(1, int(window_samples))
     return maximum_filter1d(np.abs(np.asarray(audio, dtype=np.float64)), size=window_samples)
 
@@ -86,6 +88,8 @@ def one_pole(x, tau_samples):
     77-minute file is not an option, so every smoother in this package is
     either an IIR through ``lfilter`` or a filter from ``scipy.ndimage``.
     """
+    from scipy import signal as sp_signal
+
     tau_samples = max(1.0, float(tau_samples))
     a = float(np.exp(-1.0 / tau_samples))
     return sp_signal.lfilter([1.0 - a], [1.0, -a], np.asarray(x, dtype=np.float64))

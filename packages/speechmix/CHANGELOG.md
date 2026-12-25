@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- `import speechmix.grid`, `speechmix.dsp` and `speechmix.stems` no longer import scipy; the helpers in `dsp` import it when they run. `scipy.signal` alone was 1.6 s of the 2.4 s CPU time autoraffkat and podcast-magic spent on imports before their window could open. Results are unchanged.
+
 ### Added
 - `delivery`: the finished file for the listener. `deliver(wav, target, chapters=(), kbps=None)` encodes a mix to MP3, M4A or FLAC, writes the chapters into it, decodes the result to its end and checks length, sample rate, channels, level and chapters against the WAV. Only a file that passes gets the final name; the WAV and an earlier good file are never touched by a failure. `read_chapters(path)` reads Podcasting 2.0 JSON. The idea of chapters in the export and a check afterwards is from [Altered Audio Editor](https://github.com/geekcastradio/altered-audio-editor); no code is.
 - `localweb.refused(...)`: one check, used by autoraffkat and podcast-magic, for who may talk to an app's local server. It refuses a foreign `Host`, a foreign `Origin`, and any API request another web page starts (`Sec-Fetch-Site`). podcast-magic had no check before.
