@@ -7,26 +7,17 @@ import sys
 import wave
 from datetime import timedelta
 
-from faster_whisper import WhisperModel
 from tqdm import tqdm
 
 from fcp_subs_whisper import __version__
 
-# Native MLX Whisper for Apple Silicon
-try:
-    import mlx_whisper
-except ImportError:
-    mlx_whisper = None
+# The engines (faster-whisper, mlx-whisper, torch and pyannote) are imported by the
+# function that uses them: together they took 9.6 s of processor time before the
+# first line of output, also for ``--help`` and for a run that needs one of them.
 
-# Diarization
 # pyannote.audio 4 lähettää oletuksena jokaisen äänitteen keston ja puhujamäärän
 # osoitteeseen otel.pyannote.ai. Muuttuja luetaan jo sen tuonnissa.
 os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "false")
-try:
-    import torch
-    from pyannote.audio import Pipeline
-except ImportError:
-    Pipeline = None
 
 # Wyoming imports
 try:
@@ -94,7 +85,10 @@ def write_srt(segments, output_path):
             f.write(f"{i}\n{start} --> {end}\n{display_text}\n\n")
 
 def diarize(input_path, hf_token):
-    if Pipeline is None:
+    try:
+        import torch
+        from pyannote.audio import Pipeline
+    except ImportError:
         print("Error: pyannote.audio not installed.")
         return []
 
@@ -138,7 +132,9 @@ def assign_speakers(transcript_segments, speaker_segments):
     return transcript_segments
 
 def transcribe_mlx(input_path, model_path, language=None):
-    if mlx_whisper is None:
+    try:
+        import mlx_whisper
+    except ImportError:
         print("Error: mlx-whisper not installed.")
         return []
 
@@ -202,6 +198,8 @@ async def transcribe_wyoming(input_path, uri, _language=None):
     return segments
 
 def transcribe_local(input_path, model_name, language, device):
+    from faster_whisper import WhisperModel
+
     print(f"Loading faster-whisper model: {model_name}...")
     if device == "auto":
         device = "cpu"

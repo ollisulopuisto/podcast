@@ -16,7 +16,9 @@ def test_pyannote_does_not_report_the_recording():
 
 
 def test_diarize_speaks_the_installed_pyannotes_language(monkeypatch):
-    signature = inspect.signature(main.Pipeline.from_pretrained)
+    import pyannote.audio
+
+    signature = inspect.signature(pyannote.audio.Pipeline.from_pretrained)
     seen = {}
 
     class Annotation:
@@ -36,7 +38,7 @@ def test_diarize_speaks_the_installed_pyannotes_language(monkeypatch):
         def __call__(self, _path):
             return SimpleNamespace(speaker_diarization=Annotation())
 
-    monkeypatch.setattr(main, "Pipeline", FakePipeline)
+    monkeypatch.setattr(pyannote.audio, "Pipeline", FakePipeline)
     assert main.diarize("a.wav", "tunniste") == [
         {"start": 0.5, "end": 2.0, "speaker": "SPEAKER_00"}
     ]

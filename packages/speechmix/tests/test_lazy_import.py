@@ -29,6 +29,14 @@ def test_importing_the_package_imports_no_submodule_and_no_scipy():
     assert [m for m in modules if m.startswith("speechmix.")] == ["speechmix.messages"]
 
 
+def test_the_speech_grid_and_the_dsp_helpers_do_not_import_scipy():
+    """``dsp`` tuo scipyn vasta suotimia ajaessaan. autoraffkatin ja
+    podcast-magicin ikkunat tuovat ``grid``in käynnistyessään, ja moduulitason
+    ``from scipy import signal`` oli 1,6 s niiden 2,4 s:n CPU-ajasta."""
+    modules = _modules_after("import speechmix.grid, speechmix.dsp, speechmix.stems")
+    assert [m for m in modules if m.split(".")[0] == "scipy"] == []
+
+
 def test_set_translator_is_still_at_the_top():
     modules = _modules_after("from speechmix import set_translator")
     assert "scipy" not in modules

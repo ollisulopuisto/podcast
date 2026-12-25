@@ -37,7 +37,7 @@ from silencelearn import horizon as _horizon
 
 from .. import audio as audio_io
 from ..nhsx import Session, locate
-from .detect import AudioCache, is_muted
+from .detect import AudioCache, SessionFiles, is_muted
 
 __all__ = [
     "BLEED_GAP_PERCENTILE", "GAP_MARGIN_DB", "GUARD_DB", "HOP", "KEEP_MARGIN_DB",
@@ -96,9 +96,15 @@ def calibrate(session: Session, cache: AudioCache | None = None,
     """Raita -> opittu kynnys ja ero-raja. Raidalla jolla ei ole opittavaa on syy.
 
     Kaikki tiedostot pidetään muistissa laskennan ajan (``AudioCache.unbounded``):
-    jokaisen ikkunan kohdalla verrataan myös muita raitoja, ja kahden tiedoston
-    katolla kolmen raidan kierto purkaisi joka haun uudestaan.
+    jokaisen ikkunan kohdalla verrataan myös muita raitoja, ja jos ne eivät
+    mahtuisi, kierto purkaisi joka haun uudestaan. Muokatun ajan tiedostot
+    puretaan ensin rinnakkain; ilman vaimennettuja alueita ei ole mitä oppia
+    eikä pureta mitään.
     """
     cache = cache or AudioCache()
+    files = SessionFiles(session, extra_dir)
+    edited = horizon(session)
+    refs = dict.fromkeys(r.ref for t in session.tracks for r in t.regions if r.start < edited)
     with cache.unbounded():
+        cache.load(path for path in map(files.path, refs) if path)
         return _calibrate(_tracks(session), _Source(session, cache, extra_dir))

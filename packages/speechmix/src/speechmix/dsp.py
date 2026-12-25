@@ -7,7 +7,6 @@ the package two of each.
 """
 
 import numpy as np
-from scipy.ndimage import uniform_filter1d
 
 from .errors import NotMono
 
@@ -52,6 +51,8 @@ def moving_rms(audio, window_samples):
     gain follows the waveform instead of the level, which is harmonic
     distortion by definition (see ``dynamics.PEAK_ATTACK_MS``).
     """
+    from scipy.ndimage import uniform_filter1d
+
     window_samples = max(1, int(window_samples))
     squared = np.asarray(audio, dtype=np.float64) ** 2
     mean_square = uniform_filter1d(squared, size=window_samples, mode="nearest")
