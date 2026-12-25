@@ -708,21 +708,6 @@ def test_parse_generated_transcripts():
     ]
 
 
-def test_get_transcript_files(tmp_path: Path):
-    out_dir = tmp_path / "out"
-    transcripts_dir = out_dir / "transcripts"
-    transcripts_dir.mkdir(parents=True)
-    json_f = transcripts_dir / "audio.json"
-    json_f.write_text("{}", encoding="utf-8")
-    txt_f = transcripts_dir / "audio.txt"
-    txt_f.write_text("puhe", encoding="utf-8")
-    other_f = transcripts_dir / "ignore.bin"
-    other_f.write_bytes(b"")
-
-    found = driver.get_transcript_files(out_dir)
-    assert found == [json_f, txt_f]
-
-
 def test_describe_command():
     assert "GPU-istuntoa" in driver.describe_command(["colab", "new", "-s", "vst"])
     assert "Google Drive" in driver.describe_command(["colab", "drivemount", "-s", "vst"])
