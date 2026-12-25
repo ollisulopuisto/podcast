@@ -7,7 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
-- **The Orukeet install command checks the file it downloads.** The command carries the checksum from the lock file, so `uv` refuses a swapped wheel.
+- **Only Google's own sign-in page is opened by itself.** The driver opens the Drive authorization link for you; it now checks that the link is Google's address and comes from the mount step.
+
+- **File names with braces arrive on Colab as they are.** `Episode {1+1}.wav` used to be read as an expression and arrived as `Episode 2.wav`. Tested with IPython, not on a real Colab.
+
+- **Any folder name works in the file dialogs.** A folder whose name has quotation marks or a backslash is now passed to the Mac's and Windows' dialogs as plain text.
 
 - **The plain-audio mode sends the audio at speech rate.** Whisper, the VAD and the aligner decode the audio on Colab to 16 kHz mono anyway, so a 48 kHz 24-bit WAV sent several times the bytes they use. `--audio` files now go up as a 16 kHz mono 16-bit FLAC (resampled with soxr, channels averaged like `ffmpeg -ac 1`) and are unpacked to a WAV of the same name on Colab. On five minutes of test audio the upload was 3.7 MB instead of 43 MB; real speech packs less well, so expect about a fifth to a seventh. Word times are unchanged (a test keeps an onset within 1 ms). Float WAVs, which lossless FLAC could not take, go this way too. The copy has its own place in the upload cache, so the `.nhsx` modes never pick it up. `--no-compress` and files libsndfile cannot read (m4a, mp4) are sent as before. New dependency: `soxr`. Not yet run on a real Colab.
 
@@ -19,6 +23,7 @@ and this project adheres to Calendar Versioning (CalVer).
 
 - **The Colab run installs PyAV 18.1.1 instead of 18.1.0**, which was pulled from PyPI for memory corruption. Not run on a real Colab.
 - **`--events` sends a `heartbeat` every 30 s while the remote run is going.** The forced aligner (and a long Whisper pass) can print nothing for minutes, so a host could not tell a slow run from a dead one. The `heartbeat` event has `elapsed` seconds and, in a stage, `stage` (with `index`, `total`, `name` for `transcribe` and `align`). Contract: `docs/KUULAS-COLAB.md`. Tested with a silent fake process; not run on a real Colab.
+- **The Orukeet install command checks the file it downloads.** The command carries the checksum from the lock file, so `uv` refuses a swapped wheel.
 
 ## [2026.10.27.1] - 2026-10-27
 

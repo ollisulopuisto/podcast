@@ -451,30 +451,3 @@ class MicDuckProcessor(Processor):
             gain = np.pad(gain, (0, n - gain.size), constant_values=1.0)
         curve = mx.array(gain)
         return signal * (curve[:, None] if len(signal.shape) > 1 else curve)
-
-
-class CeilingProcessor(Processor):
-    """Masterin katto, true peakina.
-
-    Korvaa `LimiterProcessor`in, joka laski näytehuipuista: näytteiden
-    **väliin** jäävä huippu on se joka leikkaa D/A-muuntimessa ja
-    lossy-koodauksessa, eikä se näy näytteitä katsomalla. Mitattuna tässä
-    kontissa vanha -1,0 dBFS:n rajoitin jätti todellisen huipun -0,93
-    dBTP:hen, ja sen vahvistuskäyrän suurin näytteestä toiseen -askel oli
-    8 dB -- pehmentämätön käyrä on itsessään särölähde.
-
-    `peak_guard` on perässä varmistuksena, jonka ei pitäisi koskaan laueta.
-    """
-
-    def __init__(self, ceiling_db: float = shared.CEILING_DB):
-        """
-        Args:
-            ceiling_db (float, optional): Katto dBTP. Oletus kirjastosta.
-        """
-        self.ceiling_db = ceiling_db
-
-    def process(self, signal: mx.array, sr: int, progress_callback=None) -> mx.array:
-        audio = shared.as_channels(signal)
-        limited, _ = shared.limiter(audio, sr, ceiling_db=self.ceiling_db)
-        guarded, _ = shared.peak_guard(limited, ceiling_db=self.ceiling_db)
-        return shared.from_channels(guarded, signal)

@@ -37,6 +37,20 @@ def wants_window(flag: bool | None, frozen: bool, system: str) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv == ["--selftest-engines"]:
+        from .selftest import engines
+
+        return engines()
+    if argv == ["-u", "-m", "orukeet.worker"]:
+        # Orukeet starts its child with ``sys.executable -m``, and in the
+        # packaged app that is this program.
+        from orukeet.worker import main as worker
+
+        worker()
+        return 0
+
     parser = argparse.ArgumentParser(
         prog="podcast-magic",
         description="Hindenburg-jälkityöt: litterointi ja hiljaisten kohtien vaimennus.",

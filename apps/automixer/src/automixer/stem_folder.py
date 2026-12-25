@@ -27,7 +27,7 @@ import soundfile as sf
 
 from speechmix.stems import StemError
 
-from .session import Loaded
+from .session import Loaded, file_part
 
 MANIFEST = "tracks.json"
 
@@ -77,7 +77,7 @@ def edit_name(path: str | Path) -> str:
 def default_output(path: str | Path) -> str:
     manifest = manifest_path(path)
     folder = manifest.parent if manifest is not None else Path(path)
-    return str(folder / f"{edit_name(path)} automixer.wav")
+    return str(folder / f"{file_part(edit_name(path))} automixer.wav")
 
 
 def load(path, _workdir=None, rate: int = RATE) -> Loaded:

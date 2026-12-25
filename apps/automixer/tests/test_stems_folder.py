@@ -10,13 +10,14 @@ kansio kulkee saman ``stems_mix``-putken kautta kuin ``.nhsx``.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pyloudnorm as pyln
 import pytest
 import soundfile as sf
 
-from automixer import cli_mix, stems_mix
+from automixer import cli_mix, stem_folder, stems_mix
 from speechmix import stems
 
 RATE = 48000
@@ -286,6 +287,22 @@ def _with_mastered(folder, channels=2, name="Pääeditio – klipit MASTERED.wav
     return audio
 
 
+def test_the_exported_folder_is_not_written_to(tmp_path):
+    """The mix used the music and mastered files of the folder as its own working
+    stems, so the ceiling pass wrote the levelled version over them. A bed exported
+    at -28.5 LUFS was -14.0 LUFS after one mix, and the next mix with "keep the music
+    level" lifted the already lifted bed again."""
+    folder = _folder(tmp_path)
+    _with_mastered(folder)
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    first = _mix(folder, tmp_path / "one.wav", keep_music_level=True)
+    after = {p.name: p.read_bytes() for p in folder.iterdir()}
+    assert sorted(after) == sorted(before)
+    assert [name for name in before if after[name] != before[name]] == []
+    second = _mix(folder, tmp_path / "two.wav", keep_music_level=True)
+    np.testing.assert_array_equal(first, second)
+
+
 def test_a_mastered_stem_is_its_own_role_and_must_be_stereo(tmp_path):
     from automixer import stem_folder
 
@@ -523,3 +540,20 @@ def test_a_mastered_file_in_a_file_list_is_refused_not_dropped(monkeypatch, caps
     with pytest.raises(SystemExit):
         cli_mix.main()
     assert "klipit MASTERED.wav" in capsys.readouterr().out
+
+
+def test_a_slash_in_a_track_name_is_only_a_name(tmp_path):
+    folder = _folder(tmp_path)
+    _edit(folder, lambda data: data["tracks"][0].update(name="Host/Guest"))
+    out = tmp_path / "ulos.wav"
+    _mix(folder, out)
+    assert out.exists()
+
+
+@pytest.mark.parametrize("name", ["Jakso 12/13", "../../muualle", "/muualle", "a\\b"])
+def test_the_default_output_stays_in_the_folder_whatever_the_edit_is_called(tmp_path, name):
+    folder = _folder(tmp_path)
+    _edit(folder, lambda data: data.update(edit=name))
+    target = Path(stem_folder.default_output(folder))
+    assert target.parent == folder
+    assert "\\" not in target.name and target.name.endswith(" automixer.wav")

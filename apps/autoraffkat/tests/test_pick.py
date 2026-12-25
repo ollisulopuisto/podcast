@@ -1,6 +1,7 @@
 """Lähteen valinta. Ei palvelinta, ei mediaa — pelkkää hakemiston lukua."""
 
 import os
+import subprocess
 import sys
 
 import pytest
@@ -377,3 +378,20 @@ def test_has_native_picker_detects_tools(monkeypatch):
 
     monkeypatch.setattr(pick, "_has_tk", lambda: True)
     assert pick.has_native_picker() is True
+
+
+def test_a_folder_name_cannot_end_the_powershell_string(monkeypatch, tmp_path):
+    """PowerShell pitää myös kaarevia lainausmerkkejä merkkijonon loppuna."""
+    folder = tmp_path / "Olli’s ‘uusi’ jakso"
+    folder.mkdir()
+    ran = []
+    monkeypatch.setattr(pick.shutil, "which", lambda _name: "powershell")
+    monkeypatch.setattr(
+        pick.subprocess, "run",
+        lambda cmd, **_kw: ran.append(cmd[-1]) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    pick._pick_windows("file", str(folder))
+    pick._pick_windows("folder", str(folder))
+    pick._pick_windows_many(str(folder))
+    assert len(ran) == 3
+    for script in ran:
+        assert "Olli’’s ‘‘uusi’’ jakso" in script

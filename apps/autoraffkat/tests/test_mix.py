@@ -15,6 +15,7 @@ from conftest import needs_ffmpeg
 
 from autoraffkat.audio import mix
 from autoraffkat.model import HOP, AudioSettings
+from speechmix import envelopes, stems
 
 
 def test_sibling_is_always_wav():
@@ -622,7 +623,7 @@ def test_frame_count_matches_the_asset(fixture_dir):
     path = fixture_dir / "MIC_A.wav"
     if not path.exists():
         pytest.skip("fixturen mediaa ei ole")
-    assert mix.frame_count(str(path)) == int(DURATION * 48000)
+    assert stems.frame_count(str(path)) == int(DURATION * 48000)
 
 
 # ------------------------------------------------- toisen mikin vaimennus
@@ -730,7 +731,7 @@ def test_closed_ranges_map_timeline_to_file_time(fixture_dir):
     # Osa A kattaa aikajanan 0–18 s ja tiedoston 0–18 s.
     closed = np.zeros(int(36 / HOP), dtype=bool)
     closed[int(4 / HOP) : int(6 / HOP)] = True  # kiinni 4–6 s
-    ranges = mix.closed_ranges(item, closed, 0.0, 48000)
+    ranges = envelopes.closed_ranges(mix.track_of(item), closed, 0.0, 48000)
     assert len(ranges) == 1
     start, end = ranges[0]
     assert start == pytest.approx(4 * 48000, abs=48)
@@ -747,7 +748,7 @@ def test_closed_ranges_stay_inside_the_clip(fixture_dir):
     timeline = read_fcpxml(str(fixture_dir / "multicam.fcpxml"))
     item = timeline.media_by_key()["host a Track1.wav"]  # aikajanalla 0–18 s
     closed = np.ones(int(36 / HOP), dtype=bool)  # kaikki kiinni
-    ranges = mix.closed_ranges(item, closed, 0.0, 48000)
+    ranges = envelopes.closed_ranges(mix.track_of(item), closed, 0.0, 48000)
     assert len(ranges) == 1
     assert ranges[0][1] <= 18 * 48000 + 48
 
@@ -953,7 +954,7 @@ def test_the_ceiling_belongs_to_the_programme_not_to_one_stem(tmp_path):
     assert huippu_ennen > 0.0, huippu_ennen
 
     result = mix.MixResult()
-    mix.program_ceiling(jobs, result)
+    stems.program_ceiling(mix._with_tracks(jobs), result)
 
     jalkeen = {}
     for job in jobs:
@@ -999,10 +1000,10 @@ def test_the_programme_ceiling_does_nothing_the_second_time(tmp_path):
             "item": _Item(0.0, seconds, 0.0), "bit_depth": 24,
         })
 
-    mix.program_ceiling(jobs, mix.MixResult())
+    stems.program_ceiling(mix._with_tracks(jobs), mix.MixResult())
     with AudioFile(jobs[0]["target"]) as handle:
         kerran = handle.read(handle.frames)
-    mix.program_ceiling(jobs, mix.MixResult())
+    stems.program_ceiling(mix._with_tracks(jobs), mix.MixResult())
     with AudioFile(jobs[0]["target"]) as handle:
         kahdesti = handle.read(handle.frames)
     assert np.allclose(kerran, kahdesti, atol=2e-5), \
@@ -1036,7 +1037,7 @@ def test_stems_that_do_not_line_up_are_not_summed(tmp_path):
         with AudioFile(job["target"]) as handle:
             ennen.append(handle.read(handle.frames))
 
-    mix.program_ceiling(jobs, mix.MixResult())
+    stems.program_ceiling(mix._with_tracks(jobs), mix.MixResult())
 
     for job, was in zip(jobs, ennen):
         with AudioFile(job["target"]) as handle:

@@ -10,6 +10,12 @@ and this project adheres to Calendar Versioning (CalVer).
 ### Security
 - A session file can no longer have the whole disk searched. A missing audio file is searched for by name in the session's own folder and the folder the user chose, and in the session's audio folder only when that is inside the session's folder. Files directly in an audio folder elsewhere are found as before; for ones in its subfolders, choose the audio folder.
 
+### Fixed
+- In a packaged app, `tracks()` finds the ffprobe the app brings along (in `bin/`). It looked in the wrong folder, so the bit depth and the channel count came out as 0 without a word. `FFPROBE_PATH` still wins; after it the bundled ffprobe now comes before the one on `PATH`, as in the other apps.
+
+### Removed
+- `nhsx.mix.region_children`: nothing called it.
+
 ## [2026.10.9.2] - 2026-10-09
 
 ### Added

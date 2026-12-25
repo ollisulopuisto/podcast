@@ -45,8 +45,6 @@ NOISE_PERCENTILE = 20.0
 #: decision flickers across the gaps between syllables, which is not a pause.
 SMOOTH_SECONDS = 0.10
 
-_SUBSAMPLED_RMS = True
-
 
 def smooth(db, seconds=SMOOTH_SECONDS, hop_sec=HOP_SEC):
     """Moving average over a level curve, in dB.
@@ -220,11 +218,6 @@ class SpeechGrid:
         for flags in self.speaking.values():
             anyone |= flags
         return self.frames_to_samples(~anyone)
-
-    def coverage(self, speaker) -> float:
-        """Fraction of frames this speaker is speaking in."""
-        flags = self.speaking[speaker]
-        return float(flags.mean()) if flags.size else 0.0
 
 
 def _frame_mean_square(arr, n_samples, hop, frame, n_frames):

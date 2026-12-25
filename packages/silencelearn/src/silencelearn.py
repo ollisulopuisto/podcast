@@ -102,7 +102,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from math import exp, floor, isnan, log1p
 from operator import itemgetter
 from typing import Protocol
@@ -218,8 +218,8 @@ __all__ = [
     "MIN_SPEECH_WINDOWS", "MIN_SPEECH_WORDS", "MIN_VOICE_FIT", "MIN_VOICE_WORDS",
     "PERCENTILE", "SPEECH_GAP_PERCENTILE",
     "SPEECH_PERCENTILE_TRANSCRIPT", "SPEECH_PERCENTILE_VETTED", "SPEECH_WORDS",
-    "VOICE_SHARE", "WINDOW", "Calibration", "Clip", "Levels", "Region", "Source",
-    "Track", "Voice",
+    "VOICE_SHARE", "WINDOW", "Calibration", "Clip", "Levels", "Region", "RegionLookup",
+    "Source", "Track", "Voice",
     "calibrate", "calibrate_clips", "horizon", "percentile",
 ]
 
@@ -504,29 +504,32 @@ def _region_at(regions: list[Region], programme_time: float) -> Region | None:
     return None
 
 
-class _RegionLookup:
-    """Index disjoint spans; overlapping input keeps the first-match scan."""
+class RegionLookup:
+    """``_region_at`` hakemistosta: ensimmäinen alue joka kattaa hetken.
+
+    ``reach[i]`` on suurin loppu alueista ``0…i``. Ensimmäinen kohta jossa se
+    ylittää hetken on ensimmäinen alue joka loppuu hetken jälkeen; jos sekin
+    alkaa vasta myöhemmin, hetkeä ei kata mikään, koska alut ovat järjestyksessä.
+    Alueet saavat siis mennä päällekkäin. Leikatussa raidassa ne menevät:
+    ``start + length`` on liukulukuna usein hiuksenhienosti yli seuraavan alun.
+
+    Järjestämätön tai NaN-arvoinen syöte käydään läpi alusta loppuun.
+    """
 
     def __init__(self, regions: list[Region]):
         self.regions = regions
-        self.starts: list[float] | None = None
-        if len(regions) <= 1:
-            return
-        previous_end = float("-inf")
-        for region in regions:
-            if not previous_end <= region.start < region.end:
-                return
-            previous_end = region.end
-        self.starts = [r.start for r in regions]
+        self.reach: list[float] | None = None
+        ends = [r.end for r in regions]
+        if (len(regions) > 1 and all(a.start <= b.start for a, b in pairwise(regions))
+                and not any(isnan(end) for end in ends)):
+            self.reach = list(accumulate(ends, max))
 
     def at(self, point: float) -> Region | None:
-        if self.starts is None:
+        if self.reach is None:
             return _region_at(self.regions, point)
-        index = bisect_right(self.starts, point) - 1
-        if index >= 0:
-            region = self.regions[index]
-            if region.start <= point < region.end:
-                return region
+        index = bisect_right(self.reach, point)
+        if index < len(self.regions) and self.regions[index].start <= point:
+            return self.regions[index]
         return None
 
 
@@ -609,7 +612,7 @@ def calibrate(tracks: list[Track], source: Source) -> dict[str, Calibration]:
     """
     words = _Words(source)
     regions = {t.name: sorted(t.regions, key=lambda r: r.start) for t in tracks}
-    region_lookup = {name: _RegionLookup(spans) for name, spans in regions.items()}
+    region_lookup = {name: RegionLookup(spans) for name, spans in regions.items()}
     edited = horizon(tracks)
 
     unmuted: dict[str, list[tuple[float, float]]] = {}

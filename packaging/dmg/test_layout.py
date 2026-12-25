@@ -96,6 +96,10 @@ class Contract(unittest.TestCase):
         self.assertTrue(any(c[:2] == ("hdiutil", "verify") for c in commands))
         self.assertTrue(any(c[-1] == "Test App.app" for c in commands))
 
+    def test_the_final_image_uses_the_small_format(self):
+        converted = [c for c in self._simulate() if c[:2] == ("hdiutil", "convert")]
+        self.assertEqual([c[c.index("-format") + 1] for c in converted], ["UDRW", "ULMO"])
+
     def test_finder_failure_preserves_original(self):
         self._simulate(fail=True)
 
