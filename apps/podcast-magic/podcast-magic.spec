@@ -148,7 +148,7 @@ coll = COLLECT(exe, a.binaries, a.zipfiles, a.datas, strip=False, upx=False,
                upx_exclude=[], name="podcast-magic")
 
 if sys.platform == "darwin":
-    version = os.environ.get("PM_VERSION", "2026.12.24.2")
+    version = os.environ.get("PM_VERSION", "2026.12.25.1")
     app = BUNDLE(
         coll,
         name="Podcast Magic.app",

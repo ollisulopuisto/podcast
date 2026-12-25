@@ -7,8 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.25.2] - 2026-12-25
+
 ### Security
-- **The bundled ffmpeg is version 8.1.3** (jellyfin-ffmpeg) instead of one from 2023. It is under the GPL; `FFMPEG.txt` beside it says where the source is.
+- **The bundled ffmpeg is version 8.1.3** (jellyfin-ffmpeg) instead of one from 2023. It is under the GPL; `FFMPEG.txt` beside it says where the source is. Writing an MP3 with `--deliver` takes about three times as long as before: some 3 minutes for an hour of audio on an M1 Max.
 
 ### Changed
 - The Mac disk image uses a tighter format, so the download is smaller. It opens on macOS 10.15 or later.
