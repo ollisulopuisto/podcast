@@ -444,6 +444,9 @@ const STRINGS = {
     'audio.enable': 'Käsittele mikit',
     'audio.plugin': 'Liitännäinen',
     'audio.pluginHint': 'esim. dxRevive — tyhjä = ei liitännäistä',
+    'audio.earshotHint': 'Earshot kuuntelee raidan ja valitsee itse mitä '
+      + 'korjata. Varaa aikaa suunnilleen raidan pituus. Se ei toimi '
+      + 'klo 00–07 Suomen aikaa.',
     'audio.pluginEditor': 'Avaa liitännäisen oma ikkuna',
     'audio.pluginEditorOpen': 'Ikkuna auki (otsikko «Pedalboard») — sulje se '
       + 'kun olet valmis',
@@ -646,6 +649,7 @@ const STRINGS = {
        ylivoimaisesti kallein vaihe eikä kerro itsestään mitään. */
     'audio.stage.read': 'luetaan',
     'audio.stage.plugin': 'liitännäinen',
+    'audio.stage.restoring': 'palautus',
     'audio.stage.cleanup': 'siivous',
     'audio.stage.measure': 'mittaus',
     'audio.stage.dynamics': 'dynamiikka',
@@ -1122,6 +1126,9 @@ const STRINGS = {
     'audio.enable': 'Process microphones',
     'audio.plugin': 'Plug-in',
     'audio.pluginHint': 'e.g. dxRevive — empty = no plug-in',
+    'audio.earshotHint': 'Earshot listens to the track and decides what to '
+      + 'repair. Allow about as long as the track lasts. It does not run '
+      + 'between 00:00 and 07:00 Helsinki time.',
     'audio.pluginEditor': "Open the plug-in's own window",
     'audio.pluginEditorOpen': 'Window open (titled “Pedalboard”) — close it '
       + 'when you are done',
@@ -1316,6 +1323,7 @@ const STRINGS = {
     'audio.left': ' · about {time} left',
     'audio.stage.read': 'reading',
     'audio.stage.plugin': 'plug-in',
+    'audio.stage.restoring': 'restoring',
     'audio.stage.cleanup': 'cleanup',
     'audio.stage.measure': 'measuring',
     'audio.stage.dynamics': 'dynamics',

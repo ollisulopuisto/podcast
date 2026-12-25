@@ -616,7 +616,7 @@ def _resolve_plugin_args(args, parser) -> None:
     mikä), epäselvä kysytään terminaalissa, ja ilman terminaalia ajo
     pysähtyy listaan. Tyhjä valitsin listaa asennetut.
     """
-    from speechmix import chain
+    from speechmix import chain, earshot
 
     for dest, flag in (("speech_plugins", "--speech-plugins"),
                        ("music_plugins", "--music-plugins")):
@@ -624,6 +624,11 @@ def _resolve_plugin_args(args, parser) -> None:
         if specs is None:
             continue
         installed = chain.plugins()
+        if dest == "music_plugins":
+            # Earshot pitää kaikkea muuta kuin ääntä vikana, ja veisi musiikin.
+            installed = [p for p in installed if p["path"] != earshot.SPEC]
+            if any(spec.lower() in ("earshot", earshot.SPEC) for spec in specs):
+                parser.error("Earshot restores speech only: use it with --speech-plugins")
         listing = "\n".join(f"  {p['name']}  ({p['path']})" for p in installed) \
             or "  (none found in the standard folders)"
         resolved = []

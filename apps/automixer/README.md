@@ -259,6 +259,20 @@ a value the option lists the installed plug-ins. An ambiguous or unknown name
 asks you to pick from a numbered list in a terminal, and stops with the list
 otherwise. The check runs before anything is analysed.
 
+### **Earshot**
+[Earshot](https://github.com/ollisulopuisto/earshot) is an open restorer that can stand in
+for dxRevive: `--speech-plugins earshot`. It listens to each track and settles on what
+to repair, so it has no parameters and no window. Install it once (Apple silicon):
+
+```bash
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@6c34cbe37bcb34282c4dbf0843bbfe8dee925ad3"
+```
+
+Allow about as long as each track lasts; the first run also fetches over a gigabyte of
+models. It does not run between 00:00 and 07:00 Helsinki time: a mix started then stops
+with a message, and so does one still restoring at midnight. Tracks that were finished
+are in the cache. For speech only, one microphone per file.
+
 ### **Plugin Parameters**
 You can now control your plugins directly from the TUI. In the **Plugins** tab, use the following format:
 `PluginName: param1=val1, param2=val2; NextPlugin: param=val`

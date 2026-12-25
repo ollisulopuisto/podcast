@@ -156,6 +156,8 @@ let pollRender = 0;
 // vaihdetaan paikallaan eikä tila saa kadota vaihdon mukana.
 let mixConfirm = false;
 let pluginList = null;          // haetaan kerran, samat koko koneella
+/* Earshot on ohjelma eikä liitännäinen, mutta samassa paikassa ketjua. */
+const EARSHOT = 'earshot:route';
 let pluginParams = {};          // polku -> säätimet, tai 'loading' / 'error'
 
 const $ = (id) => document.getElementById(id);
@@ -1969,6 +1971,14 @@ function renderAudio() {
       body.append(plug);
       loadPlugins();
       if (!audio.plugin_path) return;
+      if (audio.plugin_path === EARSHOT) {
+        /* Ei säätimiä, ei ikkunaa eikä paloja: se valitsee itse. Kysely
+           tehdään silti, koska se kertoo jos ohjelmaa ei ole asennettu. */
+        loadPluginParams(EARSHOT);
+        body.append(Object.assign(document.createElement('p'),
+          { className: 'muted small', textContent: T('audio.earshotHint') }));
+        return;
+      }
       renderPluginParams(body, audio);
       /* Liitännäinen käyttää yhtä ydintä ja on 97 % käsittelyn ajasta, joten
          palojen määrä on ainoa säädin joka vaikuttaa kestoon. Yläraja on
@@ -2439,6 +2449,7 @@ async function loadPlugins() {
 
 function pluginName(path) {
   if (!path) return '';
+  if (path === EARSHOT) return 'Earshot';
   const hit = (pluginList || []).find((p) => p.path === path);
   return hit ? hit.name : path.split('/').pop().replace(/\.(vst3|component)$/, '');
 }

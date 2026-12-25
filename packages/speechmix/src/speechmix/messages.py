@@ -40,6 +40,24 @@ FALLBACK: dict[str, str] = {
     "audio.plugin_instrument": (
         "{name} is an instrument (a synth), not an effect, so it cannot process audio."
     ),
+    "audio.earshot_missing": "Earshot is not installed. Install it in Terminal: {command}",
+    "audio.earshot_old": (
+        "Earshot {version} is too old: before {wanted} it could make up sounds in "
+        "silence and drop short replies. Update it in Terminal: {command}"
+    ),
+    "audio.earshot_failed": "Earshot could not restore the audio: {error}",
+    "audio.earshot_channels": (
+        "Earshot restores one microphone at a time, and this file's channels differ."
+    ),
+    "audio.earshot_paused": (
+        "Earshot does not run between 00.00 and 07.00 Helsinki time. "
+        "Try again in the morning."
+    ),
+    "audio.earshot_stopped": (
+        "Earshot was stopped at 00.00 Helsinki time, because it does not run at night. "
+        "This track was not finished; process it again after 07.00."
+    ),
+    "audio.earshot_window": "Earshot has no window of its own: it chooses by itself.",
     "audio.editor_failed": "The plug-in's window could not be opened.",
     "audio.editor_behind": "The plug-in's window did not come to the front.",
     "audio.program_short": "Mastering fell short: target {target} LUFS, got {got}.",

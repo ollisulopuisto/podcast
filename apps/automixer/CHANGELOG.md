@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- **Earshot for the speech: `--speech-plugins earshot`, or pick it in the Plugins tab.** An open alternative to dxRevive that decides by itself what to repair. It is installed separately (README, *Earshot*), needs an Apple silicon Mac and takes about as long as the track lasts; the progress moves meanwhile. It does not run between 00:00 and 07:00 Helsinki time, and is not offered for music. A mix without it is unchanged.
+
 ## [2026.12.25.2] - 2026-12-25
 
 ### Security

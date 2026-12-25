@@ -318,6 +318,21 @@ oletukset** nollaa ne kaikki. Säätimet kuuluvat siihen liitännäiseen josta n
 luettiin: toisen liitännäisen valinta nollaa ne, koska sama nimi toisessa
 liitännäisessä osuisi väärään säätimeen.
 
+### Earshot
+
+[Earshot](https://github.com/ollisulopuisto/earshot) on avoin palautusohjelma, jota voi käyttää
+esimerkiksi dxReviven sijasta. Asenna se kerran (Apple silicon -Mac), niin `Earshot`
+ilmestyy liitännäisten joukkoon:
+
+```bash
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@6c34cbe37bcb34282c4dbf0843bbfe8dee925ad3"
+```
+
+Se kuuntelee jokaisen mikin ja valitsee itse mitä korjata, joten säädettävää ei ole. Varaa
+aikaa suunnilleen raidan pituus; ensimmäinen ajo hakee lisäksi yli gigatavun malleja. Se ei
+toimi klo 00–07 Suomen aikaa: silloin aloitettu käsittely jatkuu ilman sitä ja kertoo sen, ja
+puoliyöllä kesken oleva mikki jää ennalleen.
+
 ## Säätimet
 
 **Rytmi ja profiili**: Valitse valmis leikkaustyyli tai säädä käsin:

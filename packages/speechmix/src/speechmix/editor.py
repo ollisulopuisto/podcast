@@ -44,7 +44,7 @@ import threading
 import traceback
 from dataclasses import dataclass, field
 
-from . import chain
+from . import chain, earshot
 from .messages import t
 
 #: Ikkuna saa olla auki tunnin. Se ei ole odotusaika vaan vartija sitä
@@ -88,6 +88,8 @@ def open_editor(
     """
     if not path:
         raise chain.ChainError(t("audio.plugin_missing", path=path))
+    if path == earshot.SPEC:
+        raise chain.ChainError(t("audio.earshot_window"))
     spec = {
         "plugin_path": path,
         "params": dict(params or {}),
@@ -115,6 +117,8 @@ def probe_specs(path: str, timeout: float = 60.0) -> tuple[list[dict], int]:
     """
     if not path:
         raise chain.ChainError(t("audio.plugin_missing", path=path))
+    if path == earshot.SPEC:
+        return [], 0
     try:
         child = subprocess.run(
             editor_command(),

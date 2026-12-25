@@ -26,7 +26,7 @@ import numpy as np
 import soundfile as sf
 
 from automixer.domain.settings import SpeechSettings
-from speechmix import chain, editor
+from speechmix import chain, earshot, editor
 
 TARGET_LUFS = -16.0
 # Same limit as autoraffkat's `MAX_LAG_MS`: a plug-in that misreports its
@@ -302,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
                 state, params = chosen.state or state, {**params, **chosen.params}
                 if args.state and state:
                     args.state.write_text(state)
-            elif not state:
+            elif not state and path != earshot.SPEC:
                 print("Note: no --state, so the plug-in runs its default model.")
             plugin = chain.load_pool(path, params, chain.worker_count(), state)
         output = args.output or default_output(args.source, args.lufs)

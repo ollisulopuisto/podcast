@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- **Earshot as a choice in *Restoration plug-in*.** An open alternative to dxRevive that listens to the track and decides what to repair. Nothing changes unless you choose it. It is installed separately (README, *Earshot*), needs an Apple silicon Mac and takes about as long as the track lasts; the bar moves meanwhile. It does not run between 00:00 and 07:00 Helsinki time.
+- **Earshot valittavissa kohdassa *Palautusliitännäinen*.** Avoin vaihtoehto dxRevivelle: kuuntelee raidan ja valitsee itse mitä korjata. Mikään ei muutu, ellet valitse sitä. Se asennetaan erikseen (README, *Earshot*), vaatii Apple silicon -Macin ja kestää suunnilleen raidan pituuden; palkki liikkuu sillä aikaa. Se ei toimi klo 00–07 Suomen aikaa.
+
 ## [2026.12.25.1] - 2026-12-25
 
 ### Security

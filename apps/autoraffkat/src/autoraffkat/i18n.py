@@ -367,6 +367,42 @@ CATALOG: dict[str, dict[str, str]] = {
         "yritä uudestaan.",
         "en": "The plug-in's window was open too long. Close it and try again.",
     },
+    "audio.earshot_missing": {
+        "fi": "Earshotia ei ole asennettu. Asenna se Päätteessä: {command}",
+        "en": "Earshot is not installed. Install it in Terminal: {command}",
+    },
+    "audio.earshot_old": {
+        "fi": "Earshot {version} on liian vanha: ennen versiota {wanted} se "
+        "saattoi keksiä ääniä hiljaisuuteen ja pudottaa lyhyitä vastauksia. "
+        "Päivitä se Päätteessä: {command}",
+        "en": "Earshot {version} is too old: before {wanted} it could make up "
+        "sounds in silence and drop short replies. Update it in Terminal: {command}",
+    },
+    "audio.earshot_failed": {
+        "fi": "Earshot ei saanut ääntä korjattua: {error}",
+        "en": "Earshot could not restore the audio: {error}",
+    },
+    "audio.earshot_channels": {
+        "fi": "Earshot korjaa yhden mikrofonin kerrallaan, ja tämän tiedoston "
+        "kanavat eroavat toisistaan.",
+        "en": "Earshot restores one microphone at a time, and this file's "
+        "channels differ.",
+    },
+    "audio.earshot_paused": {
+        "fi": "Earshot ei toimi klo 00.00–07.00 Suomen aikaa. Kokeile aamulla.",
+        "en": "Earshot does not run between 00.00 and 07.00 Helsinki time. "
+        "Try again in the morning.",
+    },
+    "audio.earshot_stopped": {
+        "fi": "Earshot pysäytettiin klo 00.00 Suomen aikaa, koska se ei toimi "
+        "öisin. Tämä raita jäi kesken; käsittele se uudestaan klo 07.00 jälkeen.",
+        "en": "Earshot was stopped at 00.00 Helsinki time, because it does not run "
+        "at night. This track was not finished; process it again after 07.00.",
+    },
+    "audio.earshot_window": {
+        "fi": "Earshotilla ei ole omaa ikkunaa: se valitsee itse.",
+        "en": "Earshot has no window of its own: it chooses by itself.",
+    },
     "audio.editor_failed": {
         "fi": "Liitännäisen ikkunaa ei saatu auki.",
         "en": "The plug-in's window could not be opened.",

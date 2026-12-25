@@ -38,7 +38,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import log
+from . import earshot, log
+from .errors import ChainError
 from .messages import t
 
 # Ylipäästön jyrkkyys ja kompressorien ajat. automixer ilmaisi kompressorin
@@ -238,10 +239,6 @@ def _standard_plugin_dirs() -> tuple[str, ...]:
 PLUGIN_DIRS = _standard_plugin_dirs()
 
 
-class ChainError(Exception):
-    """Ääntä ei voitu käsitellä."""
-
-
 def plugins() -> list[dict]:
     """Asennetut VST3- ja AU-liitännäiset nimineen ja polkuineen."""
     found: dict[str, str] = {}
@@ -254,13 +251,19 @@ def plugins() -> list[dict]:
                 # Sama liitännäinen on usein molemmissa muodoissa; VST3 voittaa,
                 # koska se on ensin listassa.
                 found.setdefault(entry.stem, str(entry))
-    return [{"name": name, "path": path} for name, path in sorted(found.items())]
+    listed = [{"name": name, "path": path} for name, path in sorted(found.items())]
+    # Oma ohjelmansa eikä liitännäinen, mutta samassa paikassa ketjua.
+    if earshot.program():
+        listed.append({"name": earshot.NAME, "path": earshot.SPEC})
+    return listed
 
 
 def is_installed(path: str) -> bool:
     """Onko polku jossakin liitännäiskansiossa, myös valmistajan alikansiossa."""
     if not path:
         return False
+    if path == earshot.SPEC:
+        return earshot.program() is not None
     real = os.path.normcase(os.path.abspath(os.path.expanduser(path)))
     return any(
         real.startswith(os.path.join(
@@ -276,6 +279,8 @@ def require_installed(path: str) -> None:
     projektista tai pyynnöstä eikä käyttäjältä itseltään, siihen kelpaa vain se
     minkä käyttäjä on asentanut. Automixerin ``--plugin`` ei kulje tätä kautta.
     """
+    if path == earshot.SPEC and not is_installed(path):
+        raise ChainError(t("audio.earshot_missing", command=earshot.INSTALL))
     if path and not is_installed(path):
         raise ChainError(t("audio.plugin_missing", path=path))
 
@@ -531,6 +536,8 @@ def load_pool(path: str, params: dict | None = None, count: int = 1, state=None)
     """
     if not path:
         return None
+    if path == earshot.SPEC:
+        return earshot.Restorer()  # yhtenä palana, ks. moduuli
     return PluginPool(path, params, count, state)
 
 
@@ -2159,7 +2166,9 @@ def process(
             stage(name, weights[name])
 
     frames = audio.shape[1]
-    original = audio[0].copy() if speech and plugin is not None else None
+    # Earshot tarkistaa siirtymän itse, omalla mitallaan (``earshot.MAX_SHIFT_MS``).
+    checked = plugin is None or isinstance(plugin, earshot.Restorer)
+    original = audio[0].copy() if speech and not checked else None
     limiter_db, reached, capped, backed_off = 0.0, True, False, 0.0
 
     # 1. Ulkoinen liitännäinen ensin: siivoa ennen kuin vahvistat.
@@ -2174,6 +2183,12 @@ def process(
         # jakaa jo yhden tiedoston koneen ytimille, ja instanssit ovat
         # säiekohtaisia. Muut stemit jatkavat omia vaiheitaan sillä aikaa.
         with _PLUGIN_LOCK:
+            if stage is not None and isinstance(plugin, earshot.Restorer):
+                # Ainoa vaihe joka kertoo itsestään kesken ajon, ja se kestää
+                # suunnilleen raidan mitan. Oma nimi: ``plugin`` tarkoittaa
+                # valmista.
+                plugin.progress = lambda share: stage(
+                    "restoring", share * weights["plugin"])
             audio = apply_plugin(plugin, audio, rate)
         if audio.shape[1] != frames:
             raise ChainError(
