@@ -5,6 +5,11 @@ All notable changes to the nhsx package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to Calendar Versioning (CalVer).
 
+## [Unreleased]
+
+### Security
+- A session file can no longer have the whole disk searched. A missing audio file is searched for by name in the session's own folder and the folder the user chose, and in the session's audio folder only when that is inside the session's folder. Files directly in an audio folder elsewhere are found as before; for ones in its subfolders, choose the audio folder.
+
 ## [2026.10.9.2] - 2026-10-09
 
 ### Added

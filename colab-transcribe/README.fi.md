@@ -124,7 +124,7 @@ valitun mallin sanakohtaisista aikaleimoista (`timing: "whisper"` tai `timing: "
 Asenna Orukeetin paikallinen runtime sekä kohdistimen Torch-riippuvuudet näin:
 
 ```bash
-uv pip install 'https://github.com/Oruk-AI/orukeet/releases/download/v0.1.1/orukeet-0.1.1-py3-none-any.whl' torch==2.8.0 torchaudio==2.8.0
+uv pip install 'https://github.com/Oruk-AI/orukeet/releases/download/v0.1.1/orukeet-0.1.1-py3-none-any.whl#sha256=923a9bf13fa1ce98ff24f8647f7beed22b69388f3ce2b6e7fac71f0f9e7c8f27' torch==2.8.0 torchaudio==2.8.0
 orukeet install --device auto --cache ~/.cache/orukeet --output ~/.cache/orukeet/installation.json
 ```
 

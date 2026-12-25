@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+- **The Orukeet install command checks the file it downloads.** The command carries the checksum from the lock file, so `uv` refuses a swapped wheel.
+
 - **The plain-audio mode sends the audio at speech rate.** Whisper, the VAD and the aligner decode the audio on Colab to 16 kHz mono anyway, so a 48 kHz 24-bit WAV sent several times the bytes they use. `--audio` files now go up as a 16 kHz mono 16-bit FLAC (resampled with soxr, channels averaged like `ffmpeg -ac 1`) and are unpacked to a WAV of the same name on Colab. On five minutes of test audio the upload was 3.7 MB instead of 43 MB; real speech packs less well, so expect about a fifth to a seventh. Word times are unchanged (a test keeps an onset within 1 ms). Float WAVs, which lossless FLAC could not take, go this way too. The copy has its own place in the upload cache, so the `.nhsx` modes never pick it up. `--no-compress` and files libsndfile cannot read (m4a, mp4) are sent as before. New dependency: `soxr`. Not yet run on a real Colab.
 
 - **The upload progress counts the bytes that are sent.** A 16- or 24-bit WAV goes up packed as FLAC, but the `transfer` event counted the WAV's bytes, so a host showed "241 / 610 MB" for a file that was smaller on the wire. `done` and `total` are now the FLAC's, and the event adds `packed: "flac"` and `original` (the WAV's bytes). An unpacked file's events are unchanged. Contract: `docs/KUULAS-COLAB.md`. Tested against a fake Colab transport.
