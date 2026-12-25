@@ -79,25 +79,6 @@ TURN_MIN = 0.8
 WIDE_LABEL = "Laaja"
 
 
-# ------------------------------------------------------------------ apurit
-
-
-
-def _close_gaps(mask: np.ndarray, k: int) -> np.ndarray:
-    """Täyttää k:ta lyhyemmät epätodet jaksot. Estää sanavälien pilkkomisen."""
-    if k <= 1 or mask.size == 0:
-        return mask
-    out = mask.copy()
-    for start, end, value in _runs(mask.astype(np.int8)):
-        if not value and start > 0 and end < mask.size and (end - start) < k:
-            out[start:end] = True
-    return out
-
-
-
-
-
-
 # ------------------------------------------------------------------ syöte
 
 
@@ -1110,4 +1091,3 @@ def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decisi
     # selite näyttää gallerian omana kuvanaan, vienti näkee lähikuvat.
     segments = gallery.resolve(segments, grid)
     return Decision(segments=segments, active=active, chosen=chosen)
-

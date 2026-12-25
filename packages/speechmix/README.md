@@ -57,7 +57,7 @@ reads only the finished table.
 `duck_envelopes()` returns `{speaker: [(time, dB)]}`. autoraffkat writes
 those into FCPXML as Final Cut volume keyframes so the editor can still
 change them; automixer has nothing downstream to write automation into, so it
-multiplies the same curve into samples with `envelope_gain`. Same
+multiplies the same curve into samples with `duck_gain`. Same
 computation, two emissions, and the shapes are asserted to match — a duck
 that depended on which host made it would be a different feature under one
 name.

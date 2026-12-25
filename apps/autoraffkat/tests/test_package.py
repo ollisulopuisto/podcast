@@ -12,7 +12,6 @@ from autoraffkat.package import (
     PackageSettings,
     TitleCard,
     audio_clips,
-    parse_settings,
     throughout_curve,
     video_clips,
 )
@@ -31,7 +30,7 @@ def test_settings_round_trip():
     assert again == settings
     import json
 
-    assert parse_settings(json.dumps(settings.to_json())) == settings
+    assert PackageSettings.from_json(json.loads(json.dumps(settings.to_json()))) == settings
 
 
 def test_empty_json_gives_defaults():

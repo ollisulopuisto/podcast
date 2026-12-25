@@ -44,19 +44,6 @@ class _Done:
     returncode = 0
 
 
-def _fake_ffmpeg(writes):
-    """Vale-ffmpeg: kirjoittaa tuloskuvan kuten oikea, ja tallentaa
-    käytetyt tmp-nimet. ``writes`` on jaettu lista tmp-polkuja varten."""
-
-    def run(args, **kw):
-        tmp = Path(args[-1])
-        writes.append(tmp)
-        tmp.write_bytes(b"jpeg")
-        return _Done()
-
-    return run
-
-
 def test_concurrent_calls_use_separate_tmp_files(tmp_path, monkeypatch):
     """Kaksi pyyntöä samasta klipistä yhtä aikaa: kummallakin on oma
     tmp-tiedostonsa, eikä kumpikaan kaadu toisen siirtäessä omansa."""

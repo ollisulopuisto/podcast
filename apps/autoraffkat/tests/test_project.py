@@ -52,7 +52,7 @@ def test_legacy_shot_migration_preserves_other_settings():
 def test_settings_live_next_to_xml(tmp_path):
     xml = tmp_path / "jakso.fcpxml"
     assert project.settings_path(str(xml)) == str(tmp_path / "jakso.autoraffkat.json")
-    assert project.default_output_path(str(xml)) == str(tmp_path / "jakso-cut.fcpxml")
+    assert project.next_output_path(str(xml)) == str(tmp_path / "jakso-cut.fcpxml")
 
 
 def test_export_never_overwrites_an_earlier_cut(tmp_path):
@@ -138,15 +138,15 @@ def test_bundle_keeps_its_derived_files_outside(tmp_path):
     xml = str(bundle / "Info.fcpxml")
     # Nimi tulee paketista, ei sen sisällön Info-tiedostosta.
     assert project.settings_path(xml) == str(tmp_path / "episode 12.autoraffkat.json")
-    assert project.default_output_path(xml) == str(tmp_path / "episode 12-cut.fcpxml")
-    for path in (project.settings_path(xml), project.default_output_path(xml)):
+    assert project.next_output_path(xml) == str(tmp_path / "episode 12-cut.fcpxml")
+    for path in (project.settings_path(xml), project.next_output_path(xml)):
         assert not os.path.dirname(path).endswith(".fcpxmld")
 
 
 def test_plain_xml_is_unchanged(tmp_path):
     xml = str(tmp_path / "jakso.fcpxml")
     assert project.settings_path(xml) == str(tmp_path / "jakso.autoraffkat.json")
-    assert project.default_output_path(xml) == str(tmp_path / "jakso-cut.fcpxml")
+    assert project.next_output_path(xml) == str(tmp_path / "jakso-cut.fcpxml")
 
 
 def test_settings_left_inside_a_bundle_are_still_read(tmp_path):
@@ -375,8 +375,7 @@ def _bad_abs_paths(tmp_path):
 
 
 def test_project_path_functions_reject_upward_traversal(tmp_path):
-    """next_output_path, settings_path, default_output_path ja derived_base
-    hylkaavat kayttajan antaman polun jossa on hakemistoon ylos osoittava
+    """next_output_path, settings_path ja derived_base hylkaavat kayttajan antaman polun jossa on hakemistoon ylos osoittava
     osa (..), ennen kuin se osuu millekaan tiedostojarjestelmaoperaatiolle.
 
     next_output_pathissa osuu CodeQL py/path-injection (project.py:205):
@@ -389,14 +388,13 @@ def test_project_path_functions_reject_upward_traversal(tmp_path):
         for func in (
             project.next_output_path,
             project.settings_path,
-            project.default_output_path,
             project.derived_base,
         ):
             with pytest.raises(ValueError, match=r"\.\."):
                 func(bad)
     # Puhdas polku kayy sellaisenaan.
     assert project.settings_path(clean) == str(tmp_path / "jakso.autoraffkat.json")
-    assert project.default_output_path(clean) == str(tmp_path / "jakso-cut.fcpxml")
+    assert project.next_output_path(clean) == str(tmp_path / "jakso-cut.fcpxml")
 
 
 def test_legacy_settings_path_rejects_upward_traversal(tmp_path):

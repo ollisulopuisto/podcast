@@ -40,8 +40,6 @@ NOTE_CLAMPED = "clamped to the programme range"
 TITLE_FADE_DEFAULT = (10, 8)
 HARD_CUT = (0, 0)
 
-LANE = 4  # päätös: lane 4, yhtenäinen, ei aukkoa
-
 EPS = 1e-9
 
 

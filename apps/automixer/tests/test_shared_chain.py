@@ -159,7 +159,7 @@ def test_the_decision_layer_is_the_librarys_too(method, module, name, monkeypatc
         "solo_masks": heard.solo_masks,
         "speech_masks": heard.speech_masks,
         "debleed": lambda: heard.debleed(
-            "A", heard.samples_of("A"), {"B": heard.samples_of("B")}
+            "A", heard.samples["A"], {"B": heard.samples["B"]}
         ),
     }[method]()
 

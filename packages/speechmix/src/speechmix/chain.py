@@ -1599,25 +1599,8 @@ def compress(
 _COMPRESS_CHUNK = 48000
 
 
-class _Follower:
-    """``_one_pole`` paloittain: tila jatkuu, alkutila ensimmäisestä näytteestä."""
-
-    def __init__(self, rate: int, ms: float):
-        coeff = float(np.exp(-1.0 / max(1.0, ms * rate / 1000.0)))
-        self.b, self.a = [1.0 - coeff], [1.0, -coeff]
-        self.z = None
-
-    def step(self, x: np.ndarray) -> np.ndarray:
-        from scipy import signal as _sig
-
-        if self.z is None:
-            self.z = _sig.lfilter_zi(self.b, self.a) * float(np.asarray(x).reshape(-1)[0])
-        out, self.z = _sig.lfilter(self.b, self.a, x, zi=self.z)
-        return out
-
-
 def _pole(rate: int, ms: float) -> float:
-    """Yksinapaisen seuraajan kerroin, sama kuin ``_Follower``issa."""
+    """Yksinapaisen seuraajan kerroin, sama kuin ``_one_pole``issa."""
     return float(np.exp(-1.0 / max(1.0, ms * rate / 1000.0)))
 
 

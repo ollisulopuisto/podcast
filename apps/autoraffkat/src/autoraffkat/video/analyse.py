@@ -35,10 +35,6 @@ from . import detect, measure
 MAX_PARALLEL = 4
 
 
-class VideoError(Exception):
-    """Kuvan analyysi ei onnistunut."""
-
-
 def close_up_files(grid, roles, timeline) -> list[tuple[str, str, str]]:
     """(puhuja, media-avain, polku) mitattavista yhden puhujan kuvista."""
     from ..analysis import singleton_shots
@@ -57,24 +53,6 @@ def close_up_files(grid, roles, timeline) -> list[tuple[str, str, str]]:
                     out.append((lane.name, item.key, item.path))
                     seen.add(item.key)
     return out
-
-
-def freshness(grid, roles, timeline, settings) -> tuple[int, int]:
-    """(mitattu, kaikkiaan) — mitä käyttöliittymä kertoo painamatta mitään.
-
-    Pelkkiä tiedostotarkistuksia, ei purkua: tämä ajetaan säätökierroksella
-    kuten ``mix.freshness``, ja siksi sen on oltava halpa.
-    """
-    if not getattr(settings, "reactions", False):
-        return (0, 0)
-    try:
-        detector = detect.load(settings.reaction_detector)
-    except detect.DetectError:
-        return (0, 0)
-    files = close_up_files(grid, roles, timeline)
-    ready = sum(1 for _, _, path in files
-                if os.path.exists(path) and measure.is_cached(path, detector))
-    return (ready, len(files))
 
 
 def seating(grid, roles, timeline, detector, tables=None) -> dict:

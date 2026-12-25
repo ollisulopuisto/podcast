@@ -581,22 +581,6 @@ def parse_generated_transcripts(output: str) -> list[str]:
     ]
 
 
-def get_transcript_files(output_dir: Path | str) -> list[Path]:
-    """Palauttaa kaikki tulostehakemiston transcripts-kansion litteroinnit (.json, .txt jne.)."""
-    t_dir = Path(output_dir) / "transcripts"
-    if not t_dir.is_dir():
-        t_dir = Path(output_dir)
-        if not t_dir.is_dir():
-            return []
-    return sorted(
-        p
-        for p in t_dir.iterdir()
-        if p.is_file()
-        and p.suffix.lower() in (".json", ".txt", ".srt", ".vtt", ".tsv")
-        and not p.name.startswith(".")
-    )
-
-
 def describe_command(command: list[str]) -> str:
     """Muuntaa ajettavan komennon selkeäksi suomenkieliseksi kuvaukseksi."""
     if not command:

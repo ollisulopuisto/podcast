@@ -2,8 +2,8 @@
 
 Yksikkötestit kertovat että jaetut vaiheet toimivat. Tämä kertoo että
 automixer todella kutsuu niitä: että `SpeechChainProcessor` on raidan
-ketjussa, että `CeilingProcessor` on masterissa, ja että tulos on sitä mitä
-ketju lupaa. Ilman tätä johdotusvirhe — vaihe rakennettu mutta ei lisätty —
+ketjussa, että masterointi pitää katon, ja että tulos on sitä mitä ketju
+lupaa. Ilman tätä johdotusvirhe — vaihe rakennettu mutta ei lisätty —
 menisi läpi vihreänä, ja se on tämän koodikannan tyypillinen vika: kelvollinen
 tiedosto, puhdas ajo, ei poikkeusta, väärä tulos.
 """
