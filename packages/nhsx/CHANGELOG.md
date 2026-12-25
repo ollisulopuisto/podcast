@@ -5,6 +5,11 @@ All notable changes to the nhsx package are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to Calendar Versioning (CalVer).
 
+## [Unreleased]
+
+### Removed
+- `nhsx.mix.region_children`: nothing called it.
+
 ## [2026.10.9.2] - 2026-10-09
 
 ### Added

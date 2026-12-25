@@ -32,24 +32,6 @@ class Refused(SpeechmixError):
     """
 
 
-class Misaligned(SpeechmixError):
-    """Stems do not line up, so summing them sample-by-sample would be wrong.
-
-    Summing files sample-by-sample is only correct when the stems line up on
-    the timeline.  That is a checked fact, not an assumption: mismatched stems
-    are left alone rather than summed at the wrong offset.
-    """
-
-
-class LengthChanged(SpeechmixError):
-    """A stage changed the sample count.
-
-    The export references the processed file with the same times as the
-    original, so a stage that shortens or lengthens the signal silently moves
-    every edit after it.
-    """
-
-
 class NotMono(SpeechmixError):
     """A microphone track arrived with more than one channel.
 

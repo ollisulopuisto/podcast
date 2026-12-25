@@ -26,8 +26,7 @@ OVERLAP = 4
 ABSOLUTE_GATE = -70.0
 RELATIVE_GATE = 10.0
 
-#: Ikkunat: hetkellinen 400 ms, lyhytaikainen 3 s.
-MOMENTARY_SEC = 0.400
+#: Lyhytaikaisen ikkuna, 3 s. Hetkellisen ikkuna on ``BLOCK_SEC``.
 SHORT_TERM_SEC = 3.0
 
 #: Vaihteluväli, EBU Tech 3342: suhteellinen portti 20 LU alle keskiarvon,

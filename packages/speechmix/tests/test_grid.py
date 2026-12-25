@@ -260,11 +260,15 @@ def test_speech_grid_subsampled_frame_eval_matches_dense_moving_rms(monkeypatch)
         raw_db = dsp.lin_to_db(env[idx])
         ref_levels[name] = grid.smooth(raw_db, hop_sec=grid.HOP_SEC)
 
-    # Now speech_grid call:
+    # Now speech_grid call. The dense curve is the reference only: computing it
+    # in the grid is the slow path this evaluation replaced.
+    def dense_round(*_args, **_kwargs):
+        raise AssertionError("speech_grid must use subsampled RMS evaluation")
+
+    monkeypatch.setattr(dsp, "moving_rms", dense_round)
     result = grid.speech_grid(stems, rate)
     for name in stems:
         np.testing.assert_allclose(result.levels[name], ref_levels[name], atol=1e-5)
-    assert getattr(grid, "_SUBSAMPLED_RMS", False), "speech_grid must use subsampled RMS evaluation"
 
 
 def test_speech_grid_preserves_quiet_tail_after_long_loud_passage():
