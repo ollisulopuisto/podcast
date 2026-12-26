@@ -445,7 +445,7 @@ const STRINGS = {
     'audio.plugin': 'Liitännäinen',
     'audio.pluginHint': 'esim. dxRevive — tyhjä = ei liitännäistä',
     'audio.earshotHint': 'Earshot kuuntelee raidan ja valitsee itse mitä '
-      + 'korjata. Varaa aikaa suunnilleen raidan pituus. Se ei toimi '
+      + 'korjata. Varaa aikaa raidan pituudesta sen nelinkertaiseen. Se ei toimi '
       + 'klo 00–07 Suomen aikaa.',
     'audio.pluginEditor': 'Avaa liitännäisen oma ikkuna',
     'audio.pluginEditorOpen': 'Ikkuna auki (otsikko «Pedalboard») — sulje se '
@@ -1127,7 +1127,7 @@ const STRINGS = {
     'audio.plugin': 'Plug-in',
     'audio.pluginHint': 'e.g. dxRevive — empty = no plug-in',
     'audio.earshotHint': 'Earshot listens to the track and decides what to '
-      + 'repair. Allow about as long as the track lasts. It does not run '
+      + 'repair. Allow one to four times the track’s length. It does not run '
       + 'between 00:00 and 07:00 Helsinki time.',
     'audio.pluginEditor': "Open the plug-in's own window",
     'audio.pluginEditorOpen': 'Window open (titled “Pedalboard”) — close it '

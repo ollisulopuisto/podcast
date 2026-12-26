@@ -328,7 +328,7 @@ uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github
 ```
 
 It listens to each microphone and settles on what to repair, so there is nothing to
-adjust. Allow about as long as the track lasts; the first run also fetches over a gigabyte of
+adjust. Allow one to four times the track's length; the first run also fetches over a gigabyte of
 models. It does not run between 00:00 and 07:00 Helsinki time: processing started then
 goes on without it and says so, and a microphone still being restored at midnight is
 left as it was.
