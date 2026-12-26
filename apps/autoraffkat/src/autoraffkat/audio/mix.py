@@ -982,10 +982,14 @@ def _run_todo(
         who = f"{job['name']}: " if workers > 1 else ""
 
         def stage(name: str, share: float) -> None:
-            """Yhden vaiheen valmistuminen: lokiin ja edistymiseen."""
-            now = time.perf_counter()
-            _log(f"    {who}{name} {now - stage_at[0]:.1f}s")
-            stage_at[0] = now
+            """Yhden vaiheen valmistuminen: lokiin ja edistymiseen.
+
+            ``restoring`` ei ole valmistuminen vaan prosentti Earshotin
+            sisältä: se siirtää palkkia, muttei kuulu lokiin."""
+            if name != "restoring":
+                now = time.perf_counter()
+                _log(f"    {who}{name} {now - stage_at[0]:.1f}s")
+                stage_at[0] = now
             with lock:
                 shares[job["key"]] = (job, max(share, shares.get(job["key"], (job, 0.0))[1]))
                 report(job, name)

@@ -14,6 +14,10 @@ class SpeechmixError(Exception):
     """Base class for every error raised by the pipeline."""
 
 
+class ChainError(SpeechmixError):
+    """The audio could not be processed: a plug-in, Earshot or the chain itself."""
+
+
 class EmptyResult(SpeechmixError):
     """A stage was enabled and produced nothing.
 

@@ -262,9 +262,21 @@ on the whole track and runs every time. It is cheap.
 - Export the music files without fades burned in, so automixer's bed
   behaviour (`automixer-beds`, `nhsx.musicbed`) can be matched against the
   by-ear fades on identical material.
-- An own cleanup model in place of dxRevive (reverb, noise, artefacts) —
-  the long-term goal for the plug-in slot. Level and dynamics stay in the
-  chain.
+- **Earshot in place of dxRevive** — the long-term goal for the plug-in slot. Level and
+  dynamics stay in the chain. Since 2026-12-25 it can be chosen in autoraffkat and
+  automixer (`speechmix.earshot`), off by default. Run for real on synthetic speech only
+  (hiss, telephone band, echo). Open:
+  - Nobody has listened to a whole restored episode. Until the owner has, dxRevive stays.
+  - Earshot 26.12.26.1, now required, no longer puts calls 2.4 ms early. By Earshot's own
+    measurement; not run again here yet.
+  - A restored call beside another microphone that hears the same voice has not been tested.
+    Sidon's result cannot be mixed with its own input (half and half loses 2.5 dB, by
+    Earshot's measurement); the chain never does that, it takes the result whole.
+  - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
+    of tracks is stopped at midnight.
+  - autoraffkat does not notice that Earshot was updated: process again by hand. (A plug-in's
+    update is not noticed either. automixer's cache does notice Earshot's.)
+  - Not checked: Earshot started from the signed, packaged apps; kuulas.
 - Music beds exported from Ableton without fades, so the plateau and the
   fade shape can be matched to the user's own instead of baked-in ones.
 - Ducked-time EQ and pan beyond the mid carve (`speechmix.stems`,

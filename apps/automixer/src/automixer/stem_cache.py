@@ -31,6 +31,8 @@ from importlib import metadata
 
 import numpy as np
 
+from speechmix import earshot
+
 #: Nosta kun tallennettu muoto tai avaimen sisältö muuttuu.
 CACHE_VERSION = 1
 #: Oletuskoko; ``AUTOMIXER_CACHE_MAX_GB`` muuttaa.
@@ -167,6 +169,8 @@ def plugin_digest(path: str) -> str:
     """
     if not path:
         return ""
+    if path == earshot.SPEC:
+        return hashlib.blake2b(earshot.identity().encode(), digest_size=20).hexdigest()
     digest = hashlib.blake2b(digest_size=20)
     digest.update(os.path.abspath(path).encode())
     try:

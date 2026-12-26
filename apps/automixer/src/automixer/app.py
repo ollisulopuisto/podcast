@@ -44,12 +44,17 @@ from automixer.cli_mix import (
 )
 from automixer.keys import KEYS_BINDINGS, KeysHelp
 from automixer.roles import ROLE_BINDINGS, TrackRoleActions
-from speechmix import chain, editor
+from speechmix import chain, earshot, editor
 
 #: Liitännäisen oma tila (dxReviven malli) jakson kansiossa, jotta seuraava
 #: ajo samasta jaksosta saa saman mallin. Sama muoto kelpaa
 #: komentorivin `--plugin-state`ille.
 PLUGIN_STATE_FILE = "automixer-plugin.json"
+
+
+def plugins_for(list_id: str, plugins: list[str]) -> list[str]:
+    """Earshot korjaa puhetta; musiikin se veisi vikana."""
+    return [p for p in plugins if p != earshot.SPEC or "speech" in list_id]
 
 
 class LogScreen(ModalScreen):
@@ -389,7 +394,7 @@ class AutomixerApp(TrackRoleActions, KeysHelp, App):
                 if "speech" in id
                 else self.selected_music_plugins
             )
-            for p in self.system_plugins:
+            for p in plugins_for(id.removeprefix("#"), self.system_plugins):
                 name = os.path.basename(p)
                 if filter_text in name.lower():
                     sl.add_option(Selection(name, p, p in global_set))

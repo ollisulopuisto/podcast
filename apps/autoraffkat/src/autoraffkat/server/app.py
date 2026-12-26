@@ -26,7 +26,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from speechmix import chain, editor, localweb
+from speechmix import chain, earshot, editor, localweb
 from speechmix.binaries import get_binary_path
 from speechmix.chain import ChainError
 from speechmix.rms import envelope_for
@@ -1332,7 +1332,8 @@ class AppState:
             wanted = str(raw["plugin_path"]).strip()
             # Tuntematon polku nollataan heti: käsittely kaatuisi siihen
             # vasta minuuttien päästä.
-            wanted = wanted if (not wanted or os.path.exists(wanted)) else ""
+            if wanted != earshot.SPEC and not os.path.exists(wanted):
+                wanted = ""
             # Säätimet kuuluvat siihen liitännäiseen josta ne luettiin.
             # Toisen liitännäisen nimet eivät osu mihinkään, ja jos osuvat,
             # ne osuvat väärään säätimeen.

@@ -531,6 +531,7 @@ def mix(
             return params
 
         pools_lock = threading.Lock()
+        shares: dict[str, float] = {}  # raidan osuus valmiina, 1 = valmis
 
         def plugin_for(name: str):
             if not plugin_path:
@@ -609,7 +610,12 @@ def mix(
             )
             trail.begin()
 
-            def stage_done(name, _share, who=job["name"]):
+            def stage_done(name, share, who=job["name"]):
+                if name == "restoring":  # prosentti Earshotin sisältä, ei valmis vaihe
+                    with pools_lock:
+                        shares[who] = share
+                        tick(15 + 60 * sum(shares.values()) / len(jobs), f"{who} restoring")
+                    return
                 _log(f"  {who}: {name}")
                 trail.reached(name)
 
@@ -643,13 +649,13 @@ def mix(
             [stems.stem_size(j["source"]) for j in jobs], report=_log
         )
         try:
-            for done, (job, gain, error) in enumerate(
-                stems.run_parallel(jobs, work, workers), start=1
-            ):
+            for job, gain, error in stems.run_parallel(jobs, work, workers):
                 if error is not None:
                     raise error
                 result.gains[job["key"]] = gain
-                tick(15 + 60 * done / len(jobs), f"{job['name']} processed")
+                with pools_lock:
+                    shares[job["name"]] = 1.0
+                    tick(15 + 60 * sum(shares.values()) / len(jobs), f"{job['name']} processed")
         finally:
             for pool in pools.values():
                 if hasattr(pool, "close"):

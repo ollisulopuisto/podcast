@@ -105,6 +105,25 @@ spawns and reads, `main` is what it spawns.
 Plug-ins also print to stdout whenever they feel like it, so a line that is
 not JSON is logged rather than fatal.
 
+## Earshot in the plug-in slot
+
+`earshot.py` runs [Earshot](https://github.com/ollisulopuisto/earshot) (Apache-2.0)
+where a plug-in would go: `chain.load_pool("earshot:route")`. That is the one spec
+accepted, because Earshot's own can name any plug-in file to load. It is a separate
+install, on Apple silicon Macs:
+
+```bash
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@27f2efec1a04271e66f4e0e2b77b0a1628bec712"
+```
+
+It wants one microphone per file, takes the track whole, and refuses a version
+before 26.12.26.1. The first run fetches its models, over a gigabyte. The owner's
+rule about the GPU is kept here, since Earshot does not keep it: no start between
+00:00 and 07:00 Helsinki time, and a run still going at midnight is stopped.
+
+The 1 ms shift rule for plug-ins does not fit it, so it has its own
+(`MAX_SHIFT_MS`, measured on onsets instead of the envelope).
+
 ## The fourth seam: dxRevive's Mix as a slider
 
 `mixlaw.py` lets a host move dxRevive's Mix without rendering again. Mix is
