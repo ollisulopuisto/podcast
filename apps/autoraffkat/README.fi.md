@@ -329,7 +329,7 @@ uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github
 ```
 
 Se kuuntelee jokaisen mikin ja valitsee itse mitä korjata, joten säädettävää ei ole. Varaa
-aikaa suunnilleen raidan pituus; ensimmäinen ajo hakee lisäksi yli gigatavun malleja. Se ei
+aikaa raidan pituudesta sen nelinkertaiseen; ensimmäinen ajo hakee lisäksi yli gigatavun malleja. Se ei
 toimi klo 00–07 Suomen aikaa: silloin aloitettu käsittely jatkuu ilman sitä ja kertoo sen, ja
 puoliyöllä kesken oleva mikki jää ennalleen.
 

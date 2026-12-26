@@ -7,6 +7,10 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- The Earshot hint says to allow one to four times the track's length, not about its length: that is what it has taken.
+- Earshotin ohje kehottaa varaamaan aikaa raidan pituudesta sen nelinkertaiseen: sen verran se on vienyt.
+
 ## [2026.12.26.1] - 2026-12-26
 
 ### Added

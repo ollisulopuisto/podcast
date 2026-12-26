@@ -268,7 +268,7 @@ to repair, so it has no parameters and no window. Install it once (Apple silicon
 uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@27f2efec1a04271e66f4e0e2b77b0a1628bec712"
 ```
 
-Allow about as long as each track lasts; the first run also fetches over a gigabyte of
+Allow one to four times each track's length; the first run also fetches over a gigabyte of
 models. It does not run between 00:00 and 07:00 Helsinki time: a mix started then stops
 with a message, and so does one still restoring at midnight. Tracks that were finished
 are in the cache. For speech only, one microphone per file.

@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- README: allow Earshot one to four times each track's length, not about its length.
+
 ## [2026.12.26.1] - 2026-12-26
 
 ### Added
