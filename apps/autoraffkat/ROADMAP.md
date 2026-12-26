@@ -486,6 +486,10 @@ control audit:
 - **Done (2026.12.25.1), a smaller and faster app:** packed from its own dependencies only, the disk
   image in LZMA, imports when first used, a compiled peak envelope. **Not checked:** a real episode
   in the packaged app.
+- **Done (2026.12.26.1), Earshot as a choice beside dxRevive:** off by default, Earshot 26.12.26.1 or
+  later, not between 00:00 and 07:00 Helsinki time. What is open is listed once, in automixer's
+  `ROADMAP.md` ("Earshot in place of dxRevive"). **Not checked:** the hint in the settings by eye, a
+  real episode by ear, Earshot started from the packaged app.
 - **Open, owner's decision:** `--set globals.rhythm=hectic` (CLI and API) changes only the label, not
   the cut; `RHYTHM_PRESET_VALUES` holds the missing values and only a test reads it. Should a preset
   replace values that were set by hand?
