@@ -39,8 +39,11 @@ SPEC = "earshot:route"
 # Before commit 45fcd24 RE-USE made up sounds where the speaker only listened, and
 # Sidon then dropped real short replies: on one 56-minute call 20 real sounds missing
 # and 9.5 s made up, against 5 and 1.0 s after (Earshot's measurement, 2026-12-25).
-MIN_VERSION = (26, 12, 25, 1)
-COMMIT = "6c34cbe37bcb34282c4dbf0843bbfe8dee925ad3"  # v26.12.25.1
+# Before 26.12.26.1 Sidon also put the voice 2.4 ms early (117 samples at 48 kHz, the
+# median of ten voices; 3 samples late since. Earshot's measurement): not heard alone,
+# but past the 1 ms our plug-ins are held to, and other microphones hear the same voice.
+MIN_VERSION = (26, 12, 26, 1)
+COMMIT = "27f2efec1a04271e66f4e0e2b77b0a1628bec712"  # v26.12.26.1
 INSTALL = ('uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ '
            f'git+https://github.com/ollisulopuisto/earshot@{COMMIT}"')
 
@@ -53,8 +56,8 @@ STOP_S = 20.0  # to end its child programs before it is killed
 # How far the result may sit from the input: one picture frame at 25 a second. The
 # plug-ins' rule (1 ms, on the envelope) refused most right results. Measured 2026-12-25 on
 # three synthetic voices whose clean original was at hand: RE-USE does not move the voice,
-# Sidon puts it 2 to 3 ms early. Taking a heavy echo away read as -16 to -45 ms on the
-# envelope and 0 to -25 ms on onsets, against at most 5 ms for real.
+# Sidon put it 2 to 3 ms early (no longer: MIN_VERSION). Taking a heavy echo away read as
+# -16 to -45 ms on the envelope and 0 to -25 ms on onsets, against at most 5 ms for real.
 MAX_SHIFT_MS = 40
 
 # The program ends when our end of its standard input closes, however we ended: a killed

@@ -324,7 +324,7 @@ for a plug-in such as dxRevive. Install it once (Apple silicon Macs), and `Earsh
 among the plug-ins:
 
 ```bash
-uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@6c34cbe37bcb34282c4dbf0843bbfe8dee925ad3"
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@27f2efec1a04271e66f4e0e2b77b0a1628bec712"
 ```
 
 It listens to each microphone and settles on what to repair, so there is nothing to

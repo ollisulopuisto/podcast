@@ -113,11 +113,11 @@ accepted, because Earshot's own can name any plug-in file to load. It is a separ
 install, on Apple silicon Macs:
 
 ```bash
-uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@6c34cbe37bcb34282c4dbf0843bbfe8dee925ad3"
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@27f2efec1a04271e66f4e0e2b77b0a1628bec712"
 ```
 
 It wants one microphone per file, takes the track whole, and refuses a version
-before 26.12.25.1. The first run fetches its models, over a gigabyte. The owner's
+before 26.12.26.1. The first run fetches its models, over a gigabyte. The owner's
 rule about the GPU is kept here, since Earshot does not keep it: no start between
 00:00 and 07:00 Helsinki time, and a run still going at midnight is stopped.
 

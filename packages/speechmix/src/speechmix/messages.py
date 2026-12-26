@@ -42,8 +42,8 @@ FALLBACK: dict[str, str] = {
     ),
     "audio.earshot_missing": "Earshot is not installed. Install it in Terminal: {command}",
     "audio.earshot_old": (
-        "Earshot {version} is too old: before {wanted} it could make up sounds in "
-        "silence and drop short replies. Update it in Terminal: {command}"
+        "Earshot {version} is too old: before {wanted} it could move the voice, make up "
+        "sounds in silence or drop short replies. Update it in Terminal: {command}"
     ),
     "audio.earshot_failed": "Earshot could not restore the audio: {error}",
     "audio.earshot_channels": (

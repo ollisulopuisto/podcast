@@ -267,7 +267,11 @@ on the whole track and runs every time. It is cheap.
   automixer (`speechmix.earshot`), off by default. Run for real on synthetic speech only
   (hiss, telephone band, echo). Open:
   - Nobody has listened to a whole restored episode. Until the owner has, dxRevive stays.
-  - Sidon, which Earshot picks for calls, puts the voice 2 to 3 ms early. Reported to Earshot.
+  - Earshot 26.12.26.1, now required, no longer puts calls 2.4 ms early. By Earshot's own
+    measurement; not run again here yet.
+  - A restored call beside another microphone that hears the same voice has not been tested.
+    Sidon's result cannot be mixed with its own input (half and half loses 2.5 dB, by
+    Earshot's measurement); the chain never does that, it takes the result whole.
   - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
     of tracks is stopped at midnight.
   - autoraffkat does not notice that Earshot was updated: process again by hand. (A plug-in's

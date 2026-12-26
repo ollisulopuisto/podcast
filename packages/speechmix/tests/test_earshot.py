@@ -11,6 +11,7 @@ import sys
 import textwrap
 import time
 import zoneinfo
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -77,7 +78,7 @@ def fake(tmp_path, monkeypatch):
         python=sys.executable, here=str(tmp_path)))
     program.chmod(program.stat().st_mode | stat.S_IXUSR)
     found = SimpleNamespace(folder=tmp_path, program=program, plan={"check": {
-        "schema": 1, "version": "26.12.25.1", "usable": True, "problems": [],
+        "schema": 1, "version": "26.12.26.1", "usable": True, "problems": [],
         "weights": "abc", "missing": [], "download_bytes": 0}})
 
     def plan(**changes):
@@ -168,17 +169,28 @@ def test_not_installed_says_how_to_install_it(fake, monkeypatch):
         chain.load_pool(earshot.SPEC)
 
 
-@pytest.mark.parametrize("version", ["26.12.24.9", "26.12.25", "0.1", "", "rikki"])
-def test_a_version_that_invents_sounds_is_refused(fake, version):
+@pytest.mark.parametrize("version", ["26.12.24.9", "26.12.25.1", "26.12.26", "0.1", "", "rikki"])
+def test_a_version_that_invents_or_moves_sounds_is_refused(fake, version):
     fake.check(version=version)
-    with pytest.raises(chain.ChainError, match=r"26\.12\.25\.1"):
+    with pytest.raises(chain.ChainError, match=r"26\.12\.26\.1"):
         chain.load_pool(earshot.SPEC)
 
 
-@pytest.mark.parametrize("version", ["26.12.25.1", "26.12.25.10", "26.12.26.1", "27.1.2.1"])
+@pytest.mark.parametrize("version", ["26.12.26.1", "26.12.26.10", "26.12.27.1", "27.1.2.1"])
 def test_that_version_and_later_ones_are_taken(fake, version):
     fake.check(version=version)
     assert chain.load_pool(earshot.SPEC) is not None
+
+
+@pytest.mark.parametrize("page", [
+    "packages/speechmix/README.md", "apps/automixer/README.md",
+    "apps/autoraffkat/README.md", "apps/autoraffkat/README.fi.md"])
+def test_every_page_installs_the_version_the_app_asks_for(page):
+    """The line is written out in four places: one left behind installs an Earshot the
+    app then refuses."""
+    text = (Path(__file__).parents[3] / page).read_text(encoding="utf-8")
+    assert [line for line in text.splitlines() if "ollisulopuisto/earshot@" in line] == [
+        earshot.INSTALL]
 
 
 def test_what_it_lacks_is_said(fake):
@@ -209,7 +221,7 @@ def test_a_result_out_of_time_with_the_picture_is_refused(fake, ms):
         chain.load_pool(earshot.SPEC).process(words(), RATE)
 
 
-def test_sidons_three_milliseconds_are_let_through(fake):
+def test_a_few_milliseconds_are_let_through(fake):
     fake.set(late=-3 * RATE // 1000)
     settings = SimpleNamespace(high_pass_hz=0.0, declick=False, rider=False,
                                peak_threshold_db=-12.0, leveler_threshold_db=-18.0)
@@ -344,7 +356,7 @@ def test_the_identity_changes_with_the_version_and_the_weights(fake):
     first = earshot.identity()
     fake.check(weights="def")
     second = earshot.identity()
-    fake.check(version="26.12.26.1")
+    fake.check(version="26.12.26.2")
     assert len({first, second, earshot.identity()}) == 3
 
 

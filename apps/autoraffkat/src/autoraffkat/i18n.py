@@ -373,10 +373,10 @@ CATALOG: dict[str, dict[str, str]] = {
     },
     "audio.earshot_old": {
         "fi": "Earshot {version} on liian vanha: ennen versiota {wanted} se "
-        "saattoi keksiä ääniä hiljaisuuteen ja pudottaa lyhyitä vastauksia. "
+        "saattoi siirtää puhetta, keksiä ääniä hiljaisuuteen tai pudottaa lyhyitä vastauksia. "
         "Päivitä se Päätteessä: {command}",
-        "en": "Earshot {version} is too old: before {wanted} it could make up "
-        "sounds in silence and drop short replies. Update it in Terminal: {command}",
+        "en": "Earshot {version} is too old: before {wanted} it could move the "
+        "voice, make up sounds in silence or drop short replies. Update it in Terminal: {command}",
     },
     "audio.earshot_failed": {
         "fi": "Earshot ei saanut ääntä korjattua: {error}",
