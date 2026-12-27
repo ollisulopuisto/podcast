@@ -5,6 +5,7 @@ import pathlib
 import threading
 import time
 from fractions import Fraction
+from types import SimpleNamespace
 from xml.etree import ElementTree as ET
 
 import pytest
@@ -1812,6 +1813,25 @@ def test_vertical_export_without_measurements_warns(scratch_xml):
         "vertical" in exported["path"]
 
 
+def _rendered(state, limit=300.0):
+    """Odottaa renderöinnin loppuun ja sanoo jos se jäi kesken.
+
+    Kahden minuutin silmukka loppui kerran hiljaa kesken renderöinnin
+    (CI 2026-12-28, koko sarja 347 s, tavallisesti 170-247 s), ja virheeksi jäi
+    puuttuva tiedosto. Raja on sama viisi minuuttia kuin test_camera_mics.py:ssä.
+    """
+    end = time.monotonic() + limit
+    while state.render_progress.get("running"):
+        assert time.monotonic() < end, f"renderöinti yhä kesken: {state.render_progress}"
+        time.sleep(0.1)
+
+
+def test_a_render_that_never_ends_is_named_and_not_a_missing_file():
+    state = SimpleNamespace(render_progress={"running": True, "fraction": 0.4})
+    with pytest.raises(AssertionError, match=r"yhä kesken.*0\.4"):
+        _rendered(state, limit=0.2)
+
+
 @needs_ffmpeg
 def test_measuring_for_vertical_also_measures_the_crowd_shots(scratch_xml, monkeypatch):
     """Pystyvienti tarvitsee laajan ja ryhmäkuvien kaikki kasvot.
@@ -1879,10 +1899,7 @@ def test_render_draws_the_same_cut_as_the_export(scratch_xml, layout):
     assert exp["ok"], exp.get("problems")
     movie = exp["render"]["path"]
     assert movie.endswith(".mp4") and movie[:-4] == exp["path"][:-7]
-    for _ in range(1200):
-        if not state.render_progress.get("running"):
-            break
-        time.sleep(0.1)
+    _rendered(state)
     assert not state.render_progress.get("error"), state.render_progress
     assert pathlib.Path(movie).exists()
 
@@ -1963,10 +1980,7 @@ def test_render_draws_the_gallery_with_everyone_in_their_panel(scratch_xml, vert
     assert first["gallery"] == ["Host", "Guest"]
     exp = client.post("/api/export", json={**payload, "render": True}).json()
     assert exp["ok"], exp.get("problems")
-    for _ in range(1200):
-        if not state.render_progress.get("running"):
-            break
-        time.sleep(0.1)
+    _rendered(state)
     assert not state.render_progress.get("error"), state.render_progress
     movie = exp["render"]["path"]
     w, h = (1080, 1920) if vertical else (1920, 1080)
@@ -2037,10 +2051,7 @@ def test_the_gallery_sits_on_the_chosen_background(scratch_xml, tmp_path, vertic
     assert exp["ok"], exp.get("problems")
     assert _uses(exp["path"], "pysty.png") is vertical
     assert _uses(exp["path"], "vaaka.png") is not vertical
-    for _ in range(1200):
-        if not state.render_progress.get("running"):
-            break
-        time.sleep(0.1)
+    _rendered(state)
     assert not state.render_progress.get("error"), state.render_progress
     w, h = (1080, 1920) if vertical else (1920, 1080)
     first = result["segments"][0]
