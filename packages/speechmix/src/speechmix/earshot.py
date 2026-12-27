@@ -42,8 +42,11 @@ SPEC = "earshot:route"
 # Before 26.12.26.1 Sidon also put the voice 2.4 ms early (117 samples at 48 kHz, the
 # median of ten voices; 3 samples late since. Earshot's measurement): not heard alone,
 # but past the 1 ms our plug-ins are held to, and other microphones hear the same voice.
-MIN_VERSION = (26, 12, 26, 1)
-COMMIT = "27f2efec1a04271e66f4e0e2b77b0a1628bec712"  # v26.12.26.1
+# Before 26.12.27.1 Sidon still left out short replies on calls: 6 lost sounds on one
+# 56-minute call, 1 since (0.08 s), with no more made up (Earshot's measurement, by number
+# only: nobody had listened to it on 2026-12-27).
+MIN_VERSION = (26, 12, 27, 1)
+COMMIT = "745db7fe3602c24c95e66aad192ba027c87bf2a9"  # v26.12.27.1
 INSTALL = ('uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ '
            f'git+https://github.com/ollisulopuisto/earshot@{COMMIT}"')
 

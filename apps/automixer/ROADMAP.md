@@ -266,7 +266,8 @@ on the whole track and runs every time. It is cheap.
   dynamics stay in the chain. Since 2026-12-25 it can be chosen in autoraffkat and
   automixer (`speechmix.earshot`), off by default. Run for real on synthetic speech only
   (hiss, telephone band, echo). Calls come back in time since Earshot 26.12.26.1: 6 samples at
-  48 kHz off, 110 early before (median of three synthetic voices, three bands). Open:
+  48 kHz off, 110 early before (median of three synthetic voices, three bands). Short replies on calls are kept
+  since 26.12.27.1, the version now asked for (by Earshot's measurement; not run or heard here). Open:
   - Nobody has listened to a whole restored episode. Until the owner has, dxRevive stays.
   - Its speed varies, and why is not known. On one Mac (M1 Max), synthetic phone speech took 0.6
     times its length on 2026-12-25 and 2.5 to 4.4 times on 2026-12-26, with Earshot 26.12.25.1 and

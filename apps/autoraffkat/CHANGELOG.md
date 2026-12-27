@@ -8,6 +8,8 @@ and this project adheres to Calendar Versioning (CalVer).
 ## [Unreleased]
 
 ### Changed
+- Earshot 26.12.27.1 or later is needed: on calls it keeps short replies that earlier versions dropped. The README has the new install line.
+- Earshotista tarvitaan versio 26.12.27.1 tai uudempi: se säilyttää puheluissa lyhyet vastaukset, jotka aiemmat versiot pudottivat. Uusi asennusrivi on READMEssä.
 - The Earshot hint says to allow one to four times the track's length, not about its length: that is what it has taken.
 - Earshotin ohje kehottaa varaamaan aikaa raidan pituudesta sen nelinkertaiseen: sen verran se on vienyt.
 
