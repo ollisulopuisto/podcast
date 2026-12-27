@@ -470,6 +470,12 @@ control audit:
 - **Done (2026.12.23.6), the same for the import and trailer pages:** soft buttons, colour only
   on a sync that needs checking, names on the trailer frames, piece actions on the piece in hand,
   joined buttons for a choice of one. Checked in headless Chrome; the packaged app is not checked.
+- **Done (unreleased), Selkeä's Motion, Feedback and Messages:** changed shots flash, undo names what
+  it undid, insert changes are undoable, pressed buttons, Selkeä's times. Checked in headless Chrome in
+  both themes and with reduced motion on a synthetic project. **Not checked:** the packaged app
+  (WebKit), a real episode. **Open:** an Animation setting (full, subtle, off); F6 between panels; a
+  slider drag is many steps in the history, one per movement, so ⌘Z after it goes back a little at a
+  time; clearing a package file is undoable but says nothing on the row.
 - **Done (2026.12.24.1), the local server and plug-ins:** the Host/Origin check is shared with
   podcast-magic (`speechmix.localweb`) and also refuses requests another web page starts, and a
   plug-in is loaded only from the plug-in folders. **Not checked:** the packaged app's own window

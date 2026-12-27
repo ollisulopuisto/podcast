@@ -45,7 +45,7 @@ const context = {
 };
 context.globalThis = context;
 vm.createContext(context);
-for (const file of ['i18n.js', 'shortcuts.js']) {
+for (const file of ['i18n.js', 'shortcuts.js', 'feedback.js']) {
   vm.runInContext(fs.readFileSync(path.join(path.dirname(appPath), file), 'utf8'),
                   context, { filename: file });
 }

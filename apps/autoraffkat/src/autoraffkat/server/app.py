@@ -202,6 +202,10 @@ class AppState:
     # Valitsimella valitut mediatiedostot: tunniste -> polku. Insertti otetaan
     # vastaan tunnisteella, ei asiakkaan lähettämällä polulla.
     picked: dict = field(default_factory=dict)
+    # Poistetut insertit projekteittain: polku -> tunniste -> Insert. Kumous tuo ne
+    # takaisin tunnisteella, joten asiakas ei lähetä tähänkään polkua. Vain istunnon ajan,
+    # kuten historia sivulla.
+    removed_inserts: dict = field(default_factory=dict)
     # Mitattujen reaktiohetkien välimuisti, ks. reaction_marks.
     _marks: object = None
     _marks_key: tuple | None = None
@@ -2154,6 +2158,8 @@ def _state_json(state: AppState) -> dict:
         "generated_available": generated_source_available_cached(),
         "export_dialect": state.settings.export_dialect,
         "angles": [list(a) for a in state.settings.angles],
+        # Historian ensimmäinen kohta syntyy ennen ensimmäistä leikkausta.
+        "insert_ids": [i.id for i in state.settings.inserts],
         # Mitatut oletukset käyttöliittymälle. Se merkitsee poikkeaman
         # suljetulle riville, ja poikkeaman on tultava samasta paikasta kuin
         # arvot itse — JavaScriptiin kirjoitettu kopio ajautuisi erilleen
@@ -2914,13 +2920,34 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             kept = [i for i in state.settings.inserts if i.id != insert_id]
             if len(kept) == len(state.settings.inserts):
                 raise HTTPException(404, t("insert.unknown"))
-            state.settings.inserts = kept
-            try:
-                project.save(state.xml_path, state.settings)
-            except OSError as exc:
-                raise HTTPException(400, str(exc)) from exc
-            fresh = state.compute()
-            fresh.pop("_grid", None)
+            return replace_inserts(kept)
+
+    @app.post("/api/inserts/restore")
+    def restore_inserts(payload: dict):
+        """Kumous ja uudelleen: insertit täsmälleen näiksi tunnisteiksi, tässä järjestyksessä."""
+        ids = payload.get("ids")
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise HTTPException(400, t("insert.unknown"))
+        with state.lock:
+            known = state.removed_inserts.get(state.xml_path, {}) | {
+                i.id: i for i in state.settings.inserts}
+            if any(i not in known for i in ids):
+                raise HTTPException(404, t("insert.unknown"))
+            return replace_inserts([known[i] for i in dict.fromkeys(ids)])
+
+    def replace_inserts(kept: list) -> dict:
+        """Vaihtaa listan, tallettaa sen ja muistaa pois jääneet. Kutsuja pitää lukkoa."""
+        before, left = state.settings.inserts, {i.id for i in kept}
+        state.settings.inserts = kept
+        try:
+            project.save(state.xml_path, state.settings)
+        except OSError as exc:
+            state.settings.inserts = before
+            raise HTTPException(400, str(exc)) from exc
+        state.removed_inserts.setdefault(state.xml_path, {}).update(
+            {i.id: i for i in before if i.id not in left})
+        fresh = state.compute()
+        fresh.pop("_grid", None)
         return {"ok": True, "inserts": fresh.get("inserts", [])}
 
     @app.post("/api/export")
