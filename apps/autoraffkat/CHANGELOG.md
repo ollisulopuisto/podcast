@@ -22,8 +22,8 @@ and this project adheres to Calendar Versioning (CalVer).
 - Muokkaushaarojen valikon nuoli näkyy taas; se puuttui versiosta 2026.12.25.1 alkaen.
 
 ### Changed
-- Earshot 26.12.27.1 or later is needed: on calls it keeps short replies that earlier versions dropped. The README has the new install line.
-- Earshotista tarvitaan versio 26.12.27.1 tai uudempi: se säilyttää puheluissa lyhyet vastaukset, jotka aiemmat versiot pudottivat. Uusi asennusrivi on READMEssä.
+- Earshot 26.12.27.2 or later is needed: on calls it keeps short replies that earlier versions dropped, without putting noises back. The README has the new install line.
+- Earshotista tarvitaan versio 26.12.27.2 tai uudempi: se säilyttää puheluissa lyhyet vastaukset, jotka aiemmat versiot pudottivat, eikä palauta kolahduksia. Uusi asennusrivi on READMEssä.
 - Buttons look pressed while you press them, and the progress bar and the other small movements follow Selkeä's times. With reduced motion, or while the preview plays, a changed shot gets a still outline instead of a flash.
 - Napit näyttävät painetuilta painettaessa, ja edistymispalkki ja muut pienet liikkeet noudattavat Selkeän aikoja. Kun liikettä on vähennetty tai esikatselu pyörii, muuttunut kuva saa välähdyksen sijaan paikallaan olevan kehyksen.
 - The Earshot hint says to allow one to four times the track's length, not about its length: that is what it has taken.
