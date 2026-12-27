@@ -116,6 +116,9 @@ install, on Apple silicon Macs:
 uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@745db7fe3602c24c95e66aad192ba027c87bf2a9"
 ```
 
+An app can do it for the user: `earshot.state()` says `missing`, `old`, `ready` or
+`unsupported`, and `earshot.install()` runs the line above, which also updates.
+
 It wants one microphone per file, takes the track whole, and refuses a version
 before 26.12.27.1. The first run fetches its models, over a gigabyte. The owner's
 rule about the GPU is kept here, since Earshot does not keep it: no start between

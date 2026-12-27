@@ -382,6 +382,24 @@ CATALOG: dict[str, dict[str, str]] = {
         "fi": "Earshot ei saanut ääntä korjattua: {error}",
         "en": "Earshot could not restore the audio: {error}",
     },
+    "audio.earshot_no_uv": {
+        "fi": "Earshotin asennus tarvitsee uv-ohjelman. Asenna se osoitteesta "
+              "https://docs.astral.sh/uv ja kokeile uudestaan.",
+        "en": "Installing Earshot needs uv. Install it from "
+              "https://docs.astral.sh/uv, then try again.",
+    },
+    "audio.earshot_install_failed": {
+        "fi": "Earshotia ei saatu asennettua: {error}",
+        "en": "Earshot was not installed: {error}",
+    },
+    "audio.earshot_installing": {
+        "fi": "Earshotia asennetaan. Kokeile uudestaan, kun se on valmis.",
+        "en": "Earshot is being installed. Try again when it is done.",
+    },
+    "audio.earshot_in_use": {
+        "fi": "Ääntä käsitellään. Asenna Earshot, kun käsittely on valmis.",
+        "en": "Audio is being processed. Install Earshot when it is done.",
+    },
     "audio.earshot_channels": {
         "fi": "Earshot korjaa yhden mikrofonin kerrallaan, ja tämän tiedoston "
         "kanavat eroavat toisistaan.",

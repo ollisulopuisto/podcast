@@ -8,6 +8,8 @@ and this project adheres to Calendar Versioning (CalVer).
 ## [Unreleased]
 
 ### Added
+- **Install or update Earshot with a button** in *Restoration plug-in*, instead of a line in Terminal. The button shows when Earshot is missing or older than the app accepts. It needs uv, takes minutes and runs in the background; it does not start while audio is being processed.
+- **Earshotin voi asentaa tai päivittää napilla** kohdassa *Palautusliitännäinen*, ilman Päätettä. Nappi näkyy, kun Earshot puuttuu tai on vanhempi kuin sovellus hyväksyy. Se tarvitsee uv-ohjelman, kestää minuutteja ja toimii taustalla; se ei käynnisty kesken äänen käsittelyn.
 - **You see what an edit changed.** The shots that changed flash once on the timeline and in the cut list, and a short message says how many there were, with Undo.
 - **Näet mitä muokkaus muutti.** Muuttuneet kuvat välähtävät kerran aikajanalla ja leikkauslistassa, ja lyhyt viesti kertoo montako niitä oli ja tarjoaa kumouksen.
 - **Undo and Redo say what they did**, for example "Undone: camera for 12:04.00–12:09.00", and the cut list scrolls to the first changed shot.

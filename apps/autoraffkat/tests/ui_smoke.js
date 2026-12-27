@@ -252,7 +252,9 @@ const context = {
       .find((r) => String(url).startsWith(r));
     if (!key) throw new Error(`savutesti: tuntematon reitti ${url}`);
     const body = opts && opts.body ? JSON.parse(opts.body) : undefined;
-    return { ok: true, json: async () => routes[key](body), text: async () => '' };
+    /* Palvelin tekee pyydetyn, luki sivu vastauksen tai ei. */
+    const said = routes[key](body);
+    return { ok: true, json: async () => said, text: async () => '' };
   },
   setTimeout: () => 0,
   clearTimeout: () => {},
@@ -1027,6 +1029,34 @@ async function asyncPaths() {
   withPlugin.mix = { progress: {} };
   context.__state = withPlugin;
   vm.runInContext('state = __state;', context);
+  /* Earshotin nappi: puuttuva asennetaan, vanha päivitetään, ja valinta palaa sen jälkeen. */
+  await step('Earshotin asennusnappi', async () => {
+    let said = { state: 'missing', version: '', wanted: '9.9', command: 'uv tool install x', running: false, error: '' };
+    let asked = 0;
+    routes['/api/earshot'] = () => said;
+    routes['/api/earshot/install'] = () => { asked += 1; said = { ...said, running: true }; return { ok: true }; };
+    const draw = () => { const host = context.document.createElement('div'); context.earshotLine(host); return host; };
+    const button = (host) => host.children.flatMap((c) => c.children || []).find((c) => c.tagName === 'BUTTON');
+    context.setLang('en');
+    const chosen = vm.runInContext('state.audio.plugin_path', context);
+    vm.runInContext("state.audio.enabled = true; state.audio.plugin_path = '';", context);
+    await context.loadEarshot();
+    if (button(draw()).textContent !== 'Install Earshot') throw new Error('asennusnappi puuttuu');
+    said = { ...said, state: 'old', version: '1.0' };
+    await context.loadEarshot();
+    if (button(draw()).textContent !== 'Update Earshot') throw new Error('päivitysnappi puuttuu');
+    vm.runInContext('earshotWanted = true;', context);
+    await context.installEarshot();
+    if (asked !== 1) throw new Error('asennusta ei pyydetty');
+    if (!button(draw()).disabled) throw new Error('nappi ei kerro että asennus on kesken');
+    said = { ...said, state: 'ready', version: '9.9', running: false };
+    await context.loadEarshot();
+    if (draw().children.length) throw new Error('valmis Earshot ei tarvitse nappia');
+    if (vm.runInContext('state.audio.plugin_path', context) !== 'earshot:route') throw new Error('valinta ei palannut');
+    context.__chosen = chosen;
+    vm.runInContext('state.audio.plugin_path = __chosen;', context);
+    context.setLang('fi');
+  });
   await step('loadPluginParams', () => context.loadPluginParams('/x/Example.vst3'));
   step('renderAudio (liitännäisen säätimet)', () => context.renderAudio());
   step('liitännäisen säätimien käsittelijät', () => {

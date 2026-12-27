@@ -320,8 +320,9 @@ same name in another plug-in would land on the wrong control.
 ### Earshot
 
 [Earshot](https://github.com/ollisulopuisto/earshot) is an open restorer that can stand in
-for a plug-in such as dxRevive. Install it once (Apple silicon Macs), and `Earshot` appears
-among the plug-ins:
+for a plug-in such as dxRevive. Press **Install Earshot** under *Sound → More settings → Restoration
+plug-in* (Apple silicon Macs; it needs [uv](https://docs.astral.sh/uv)), or run the same line in Terminal. The
+button says **Update Earshot** when yours is older than the app accepts. Earshot never updates by itself:
 
 ```bash
 uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@745db7fe3602c24c95e66aad192ba027c87bf2a9"

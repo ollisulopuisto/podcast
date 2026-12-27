@@ -163,6 +163,8 @@ let mixConfirm = false;
 let pluginList = null;          // haetaan kerran, samat koko koneella
 /* Earshot on ohjelma eikä liitännäinen, mutta samassa paikassa ketjua. */
 const EARSHOT = 'earshot:route';
+let earshotState = null;        // /api/earshot, tai null ennen ensimmäistä vastausta
+let earshotWanted = false;      // valittiin, mutta puuttui tai oli vanha: palautetaan asennuksen jälkeen
 let pluginParams = {};          // polku -> säätimet, tai 'loading' / 'error'
 
 const $ = (id) => document.getElementById(id);
@@ -2034,6 +2036,8 @@ function renderAudio() {
       plug.append(plugInput);
       body.append(plug);
       loadPlugins();
+      earshotLine(body);
+      if (!earshotState) loadEarshot();
       if (!audio.plugin_path) return;
       if (audio.plugin_path === EARSHOT) {
         /* Ei säätimiä, ei ikkunaa eikä paloja: se valitsee itse. Kysely
@@ -2511,6 +2515,58 @@ async function loadPlugins() {
     .map((p) => `<option value="${p.name.replace(/"/g, '&quot;')}">`).join('');
 }
 
+/* Asennus- tai päivitysnappi, kun Earshot puuttuu tai on vanhempi kuin sovellus hyväksyy.
+   Valmiista ei sanota mitään. */
+function earshotLine(host) {
+  const now = earshotState;
+  if (!now || !['missing', 'old', 'installing'].includes(now.state)) return;
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const line = make('div', { className: 'earshot-line' });
+  line.append(make('p', { className: 'muted small', textContent: now.running ? T('earshot.installing')
+    : T(now.state === 'old' ? 'earshot.old' : 'earshot.missing', { version: now.version, wanted: now.wanted }) }));
+  const button = make('button', { type: 'button', className: 'soft',
+    textContent: T(now.state === 'old' ? 'earshot.update' : 'earshot.install') });
+  button.addEventListener('click', installEarshot);
+  if (now.running) setBusy(button, true, T('earshot.busy'));
+  line.append(button);
+  if (now.error) line.append(make('p', { className: 'error small', textContent: now.error }));
+  host.append(line);
+}
+
+async function loadEarshot() {
+  const before = earshotState;
+  try {
+    const answer = await fetch('/api/earshot');
+    if (!answer.ok) return;
+    earshotState = await answer.json();
+  } catch (err) {
+    if (before && before.running) setTimeout(loadEarshot, 2000);   // yksi hukkunut kysely ei ole loppu
+    return;
+  }
+  if (earshotState.running) setTimeout(loadEarshot, 2000);
+  if (earshotState.state === 'ready' && before && before.state !== 'ready') {
+    pluginList = null; delete pluginParams[EARSHOT];
+    if (earshotWanted && !state.audio.plugin_path) {
+      state.audio.plugin_path = EARSHOT; schedule(0);
+    }
+    earshotWanted = false;
+    banner('');
+    showToast(T('earshot.ready', { version: earshotState.version }));
+  }
+  if (JSON.stringify(before) !== JSON.stringify(earshotState)) renderAudio();
+}
+
+async function installEarshot() {
+  try {
+    const answer = await fetch('/api/earshot/install', { method: 'POST' });
+    if (!answer.ok) { banner((await answer.json()).detail || T('app.unknownError'), true); return; }
+  } catch (err) {
+    banner(T('app.noServer', { error: err.message }), true);
+    return;
+  }
+  await loadEarshot();
+}
+
 function pluginName(path) {
   if (!path) return '';
   if (path === EARSHOT) return 'Earshot';
@@ -2539,6 +2595,7 @@ async function loadPluginParams(path) {
     if (!response.ok) {
       /* Palvelin on jo tyhjentänyt valinnan projektista; sama täällä, ettei
          seuraava tallennus kirjoita sitä takaisin. */
+      if (path === EARSHOT) { earshotWanted = true; loadEarshot(); }
       if (state.audio.plugin_path === path) {
         state.audio.plugin_path = '';
         state.audio.plugin_state = '';

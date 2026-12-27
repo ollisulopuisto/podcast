@@ -1018,3 +1018,8 @@ tr.shot-flash.still td:last-child::after { border-right-width: 2px; }
   tr.shot-flash td::after, .bar-flash i.shot-flash, .toast, .leave-strip, .gap-closing { animation: none; }
   .toast.leaving { transition: none; }
 }
+
+/* Earshotin asennus tai päivitys liitännäiskentän alla. */
+.earshot-line { margin: 10px 0; }
+.earshot-line button { margin: 8px 0; }
+.earshot-line .error { color: var(--danger-text); overflow-wrap: anywhere; }

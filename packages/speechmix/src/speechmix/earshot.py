@@ -19,6 +19,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -49,6 +50,10 @@ MIN_VERSION = (26, 12, 27, 1)
 COMMIT = "745db7fe3602c24c95e66aad192ba027c87bf2a9"  # v26.12.27.1
 INSTALL = ('uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ '
            f'git+https://github.com/ollisulopuisto/earshot@{COMMIT}"')
+
+# Where uv puts itself: its own installer, cargo, Homebrew on Apple silicon and on Intel.
+UV_FOLDERS = ("~/.local/bin", "~/.cargo/bin", "/opt/homebrew/bin", "/usr/local/bin")
+INSTALL_S = 3600.0  # a slow line, not a measurement: PyTorch is hundreds of megabytes
 
 # The owner's rule: no GPU work from midnight to seven, Helsinki time. Earshot does not
 # keep it, so whoever starts Earshot does.
@@ -113,15 +118,9 @@ def _version(text: str) -> tuple[int, ...]:
 
 def check() -> dict:
     """What the installed Earshot says of itself; refuses one that cannot be used."""
-    path = program()
-    if not path:
+    found = _ask()
+    if found is None:
         raise ChainError(t("audio.earshot_missing", command=INSTALL))
-    try:
-        said = subprocess.run([path, "check", "--engine", "route", "--json"],
-                              capture_output=True, text=True, timeout=120, check=False)
-        found = json.loads(said.stdout.strip().splitlines()[-1])
-    except (OSError, subprocess.TimeoutExpired, ValueError, IndexError) as exc:
-        raise ChainError(t("audio.earshot_missing", command=INSTALL)) from exc
     if _version(str(found.get("version", ""))) < MIN_VERSION:
         raise ChainError(t("audio.earshot_old", version=found.get("version") or "?",
                            wanted=".".join(map(str, MIN_VERSION)), command=INSTALL))
@@ -129,6 +128,64 @@ def check() -> dict:
         raise ChainError(t("audio.earshot_failed",
                            error="; ".join(map(str, found.get("problems") or ["?"]))))
     return found
+
+
+def _ask() -> dict | None:
+    """The installed Earshot's own report, or None when there is none that answers."""
+    path = program()
+    if not path:
+        return None
+    try:
+        said = subprocess.run([path, "check", "--engine", "route", "--json"],
+                              capture_output=True, text=True, timeout=120, check=False)
+        return dict(json.loads(said.stdout.strip().splitlines()[-1]))
+    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, IndexError):
+        return None
+
+
+def state() -> dict:
+    """For an app's button: ``unsupported``, ``missing``, ``old`` or ``ready``. One that
+    lacks a part of itself counts as missing, since installing it again is the cure."""
+    found = _ask() if supported() else None
+    version = str(found.get("version") or "") if found else ""
+    if not supported():
+        name = "unsupported"
+    elif found and _version(version) < MIN_VERSION:
+        name = "old"
+    else:
+        name = "ready" if found and found.get("usable") else "missing"
+    return {"state": name, "version": version,
+            "wanted": ".".join(map(str, MIN_VERSION)), "command": INSTALL}
+
+
+def installer() -> str | None:
+    """uv, also for an app started from Finder, which has no shell's PATH."""
+    for folder in UV_FOLDERS:
+        own = Path(folder).expanduser() / "uv"
+        if os.access(own, os.X_OK):
+            return str(own)
+    return shutil.which("uv")
+
+
+def install() -> dict:
+    """Runs the README's own line and says what is installed after it. The same line
+    updates: uv replaces a tool whose commit differs (tried with uv 0.14.0). Takes
+    minutes, since PyTorch comes with it; do not call it while a track is restored."""
+    uv = installer()
+    if not uv:
+        raise ChainError(t("audio.earshot_no_uv"))
+    try:
+        # From the home folder: uv reads settings from the folder it is started in.
+        done = subprocess.run([uv, *shlex.split(INSTALL)[1:]], capture_output=True, text=True,
+                              timeout=INSTALL_S, check=False, cwd=Path.home(),
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ChainError(t("audio.earshot_install_failed", error=exc)) from exc
+    if done.returncode:
+        lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
+        raise ChainError(t("audio.earshot_install_failed",
+                           error=" ".join(lines[-3:]) or f"uv {done.returncode}"))
+    return check()
 
 
 def identity() -> str:
