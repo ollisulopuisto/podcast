@@ -395,7 +395,7 @@ def test_the_state_says_what_the_user_can_do(fake, monkeypatch):
     assert earshot.state()["state"] == "ready"
     fake.check(version="26.12.26.1")
     assert earshot.state() == {
-        "state": "old", "version": "26.12.26.1", "wanted": "26.12.27.1", "command": earshot.INSTALL}
+        "state": "old", "version": "26.12.26.1", "wanted": "26.12.27.2", "command": earshot.INSTALL}
     monkeypatch.setattr(earshot, "program", lambda: None)
     assert earshot.state()["state"] == "missing"
     monkeypatch.setattr(earshot, "supported", lambda: False)
@@ -409,7 +409,7 @@ def test_a_broken_earshot_can_be_installed_again(fake, monkeypatch):
 
 def test_installing_runs_exactly_the_line_the_readme_shows(fake, uv):
     said = uv()
-    assert earshot.install()["version"] == "26.12.27.1"
+    assert earshot.install()["version"] == "26.12.27.2"
     assert said.read_text().splitlines() == [
         "tool", "install", "--python", "3.13",
         f"earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@{earshot.COMMIT}"]

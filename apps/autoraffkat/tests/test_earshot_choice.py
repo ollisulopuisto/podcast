@@ -81,8 +81,8 @@ def test_the_page_names_the_stage_in_both_languages_and_hides_what_it_lacks():
 # -- asennus- ja päivitysnappi
 
 
-OLD = {"state": "old", "version": "26.12.26.1", "wanted": "26.12.27.1", "command": earshot.INSTALL}
-READY = {**OLD, "state": "ready", "version": "26.12.27.1"}
+OLD = {"state": "old", "version": "26.12.26.1", "wanted": "26.12.27.2", "command": earshot.INSTALL}
+READY = {**OLD, "state": "ready", "version": "26.12.27.2"}
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def test_the_button_updates_it_and_the_page_hears_when_it_is_done(page, monkeypa
     def install():
         go.wait(5)
         now["state"] = dict(READY)
-        return {"version": "26.12.27.1"}
+        return {"version": "26.12.27.2"}
 
     monkeypatch.setattr(earshot, "install", install)
     assert client.get("/api/earshot").json() == {**OLD, "running": False, "error": ""}
