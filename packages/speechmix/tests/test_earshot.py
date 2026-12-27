@@ -78,7 +78,7 @@ def fake(tmp_path, monkeypatch):
         python=sys.executable, here=str(tmp_path)))
     program.chmod(program.stat().st_mode | stat.S_IXUSR)
     found = SimpleNamespace(folder=tmp_path, program=program, plan={"check": {
-        "schema": 1, "version": "26.12.27.1", "usable": True, "problems": [],
+        "schema": 1, "version": "26.12.27.2", "usable": True, "problems": [],
         "weights": "abc", "missing": [], "download_bytes": 0}})
 
     def plan(**changes):
@@ -169,14 +169,14 @@ def test_not_installed_says_how_to_install_it(fake, monkeypatch):
         chain.load_pool(earshot.SPEC)
 
 
-@pytest.mark.parametrize("version", ["26.12.24.9", "26.12.26.1", "26.12.27", "0.1", "", "rikki"])
+@pytest.mark.parametrize("version", ["26.12.24.9", "26.12.27.1", "26.12.27", "0.1", "", "rikki"])
 def test_a_version_that_invents_moves_or_loses_sounds_is_refused(fake, version):
     fake.check(version=version)
-    with pytest.raises(chain.ChainError, match=r"26\.12\.27\.1"):
+    with pytest.raises(chain.ChainError, match=r"26\.12\.27\.2"):
         chain.load_pool(earshot.SPEC)
 
 
-@pytest.mark.parametrize("version", ["26.12.27.1", "26.12.27.10", "26.12.28.1", "27.1.2.1"])
+@pytest.mark.parametrize("version", ["26.12.27.2", "26.12.27.10", "26.12.28.1", "27.1.2.1"])
 def test_that_version_and_later_ones_are_taken(fake, version):
     fake.check(version=version)
     assert chain.load_pool(earshot.SPEC) is not None
@@ -356,7 +356,7 @@ def test_the_identity_changes_with_the_version_and_the_weights(fake):
     first = earshot.identity()
     fake.check(weights="def")
     second = earshot.identity()
-    fake.check(version="26.12.27.2")
+    fake.check(version="26.12.27.3")
     assert len({first, second, earshot.identity()}) == 3
 
 

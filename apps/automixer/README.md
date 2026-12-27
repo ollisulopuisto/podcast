@@ -265,7 +265,7 @@ for dxRevive: `--speech-plugins earshot`. It listens to each track and settles o
 to repair, so it has no parameters and no window. Install it once (Apple silicon):
 
 ```bash
-uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@745db7fe3602c24c95e66aad192ba027c87bf2a9"
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@947c8765e7680fb818b74dfdcd70868b416aa4db"
 ```
 
 Allow one to four times each track's length; the first run also fetches over a gigabyte of
