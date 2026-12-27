@@ -117,6 +117,7 @@
   </div>
   <div class="timeline-wrap">
     <canvas id="bar" height="120"></canvas>
+    <div id="bar-flash" class="bar-flash" aria-hidden="true"></div>
     <i id="playhead" class="playhead hidden" aria-hidden="true"></i>
     <div id="lane-labels" class="lane-labels" aria-hidden="true"></div>
     <div id="range-overlay" class="range-overlay hidden" aria-hidden="true">
@@ -209,12 +210,16 @@
 <dialog id="command-palette" class="palette"></dialog>
 <dialog id="shortcut-sheet" class="sheet" aria-labelledby="shortcut-title"></dialog>
 
+<!-- Mitä tapahtui, ja Kumoa (feedback.js). Aina sivulla, jotta ruudunlukija kuulee viestin. -->
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
 <script src="/static/accent.js"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/shortcuts.js"></script>
 <script src="/static/sync_timeline.js"></script>
 <script src="/static/native_menu.js"></script>
 <script src="/static/shell.js"></script>
+<script src="/static/feedback.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/player.js"></script>
 </body>

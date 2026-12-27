@@ -7,7 +7,21 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- **You see what an edit changed.** The shots that changed flash once on the timeline and in the cut list, and a short message says how many there were, with Undo.
+- **Näet mitä muokkaus muutti.** Muuttuneet kuvat välähtävät kerran aikajanalla ja leikkauslistassa, ja lyhyt viesti kertoo montako niitä oli ja tarjoaa kumouksen.
+- **Undo and Redo say what they did**, for example "Undone: camera for 12:04.00–12:09.00", and the cut list scrolls to the first changed shot.
+- **Kumoa ja Tee uudelleen kertovat mitä tekivät**, esimerkiksi ”Kumottu: kamera kohdassa 12:04.00–12:09.00”, ja leikkauslista vierii ensimmäiseen muuttuneeseen kuvaan.
+- **Adding and removing an insert can be undone** (⌘Z), until the app is closed. A removed insert says so on its own row first.
+- **Insertin lisäyksen ja poiston voi kumota** (⌘Z), kunnes sovellus suljetaan. Poistettu insertti kertoo sen ensin omalla rivillään.
+
+### Fixed
+- The arrow of the edit branches menu is back; it had been missing since 2026.12.25.1.
+- Muokkaushaarojen valikon nuoli näkyy taas; se puuttui versiosta 2026.12.25.1 alkaen.
+
 ### Changed
+- Buttons look pressed while you press them, and the progress bar and the other small movements follow Selkeä's times. With reduced motion, or while the preview plays, a changed shot gets a still outline instead of a flash.
+- Napit näyttävät painetuilta painettaessa, ja edistymispalkki ja muut pienet liikkeet noudattavat Selkeän aikoja. Kun liikettä on vähennetty tai esikatselu pyörii, muuttunut kuva saa välähdyksen sijaan paikallaan olevan kehyksen.
 - The Earshot hint says to allow one to four times the track's length, not about its length: that is what it has taken.
 - Earshotin ohje kehottaa varaamaan aikaa raidan pituudesta sen nelinkertaiseen: sen verran se on vienyt.
 

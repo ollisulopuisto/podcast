@@ -226,3 +226,55 @@ def test_an_unknown_token_is_refused(loaded):
 
     assert res.status_code == 400
     assert state.settings.inserts == []
+
+
+def test_a_removed_insert_can_be_brought_back_where_it_was(loaded):
+    from autoraffkat import project
+
+    client, state, image, _ = loaded
+    for when in (1.0, 2.0, 3.0):
+        assert _add(client, image, time=when).status_code == 200
+    before = [i.to_json() for i in state.settings.inserts]
+    ids = [i["id"] for i in before]
+    client.delete(f"/api/inserts/{ids[1]}")
+
+    res = client.post("/api/inserts/restore", json={"ids": ids})
+
+    assert res.status_code == 200, res.text
+    assert [r["id"] for r in res.json()["inserts"]] == ids
+    assert [i.to_json() for i in project.load(state.xml_path).inserts] == before
+
+
+def test_undoing_an_added_insert_takes_it_away_and_redo_brings_it_back(loaded):
+    client, state, image, _ = loaded
+    ident = _add(client, image).json()["id"]
+
+    assert client.post("/api/inserts/restore", json={"ids": []}).status_code == 200
+    assert state.settings.inserts == []
+    assert client.post("/api/inserts/restore", json={"ids": [ident]}).status_code == 200
+    assert [i.id for i in state.settings.inserts] == [ident]
+
+
+@pytest.mark.parametrize("ids", [["arvattu"], "arvattu", None, [{}]])
+def test_an_unknown_insert_is_not_restored_and_nothing_changes(loaded, ids):
+    client, state, image, _ = loaded
+    ident = _add(client, image).json()["id"]
+
+    assert client.post("/api/inserts/restore", json={"ids": ids}).status_code in (400, 404)
+    assert [i.id for i in state.settings.inserts] == [ident]
+
+
+def test_a_removed_insert_is_not_offered_to_another_project(loaded):
+    client, state, image, _ = loaded
+    ident = _add(client, image).json()["id"]
+    client.delete(f"/api/inserts/{ident}")
+    state.xml_path = state.xml_path + ".toinen"
+
+    assert client.post("/api/inserts/restore", json={"ids": [ident]}).status_code == 404
+
+
+def test_the_page_knows_the_inserts_before_the_first_cut(loaded):
+    client, _, image, _ = loaded
+    ident = _add(client, image).json()["id"]
+
+    assert client.get("/api/state").json()["insert_ids"] == [ident]

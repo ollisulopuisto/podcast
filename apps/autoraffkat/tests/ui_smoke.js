@@ -274,7 +274,7 @@ const context = {
 context.globalThis = context;
 vm.createContext(context);
 
-for (const name of ['i18n.js', 'shortcuts.js', 'sync_timeline.js', 'native_menu.js', 'app.js', 'player.js']) {
+for (const name of ['i18n.js', 'shortcuts.js', 'sync_timeline.js', 'native_menu.js', 'feedback.js', 'app.js', 'player.js']) {
   vm.runInContext(fs.readFileSync(path.join(staticDir, name), 'utf8'), context,
                   { filename: name });
 }
@@ -952,6 +952,70 @@ async function asyncPaths() {
         throw new Error('paketin muutos ei palautunut peruutuksessa');
       }
     })()`, context);
+  });
+  /* Muutos kerrotaan: montako kuvaa muuttui, mitä kumottiin, ja insertin poisto
+     kuuluu samaan historiaan. */
+  await step('muutos kerrotaan', async () => {
+    const toastText = () => (registry.get('toasts').children[0] || { children: [{}] }).children[0].textContent;
+    const seg = (start, end, angle) => ({ start, end, duration: end - start, angle, label: angle,
+                                          manual: false, gallery: [] });
+    const base = JSON.parse(JSON.stringify(latest));
+    let server = { ...base, ok: true, segments: [seg(0, 4, 'WIDE'), seg(4, 9, 'WIDE')], inserts: [] };
+    routes['/api/settings'] = () => server;
+    context.setLang('en');
+    await context.send();
+    context.hideToast();
+    vm.runInContext('state.globals.min_shot += 1; schedule(0);', context);
+    server = { ...server, segments: [seg(0, 4, 'WIDE'), seg(4, 9, 'CLOSE_A')] };
+    await context.send();
+    if (toastText() !== '1 shot changed') throw new Error(`muutos: ${toastText()}`);
+    if (!vm.runInContext("cutRows[1].classList.contains('shot-flash') && !cutRows[0].classList.contains('shot-flash')", context)) {
+      throw new Error('väärä rivi välähti');
+    }
+    const settled = context.currentHistory().head;
+    context.moveHistory('undo');
+    if (toastText() !== 'Undone: Shortest shot') throw new Error(`kumous: ${toastText()}`);
+    context.moveHistory('redo');
+    if (toastText() !== 'Redone: Shortest shot') throw new Error(`uudestaan: ${toastText()}`);
+    if (context.currentHistory().head !== settled) throw new Error('redo ei palannut');
+    /* Uusi muokkaus piilottaa vanhan viestin: sen Kumoa osuisi väärään muutokseen. */
+    vm.runInContext('state.globals.min_shot += 1; schedule(0);', context);
+    if (registry.get('toasts').children.length) throw new Error('vanha viesti jäi');
+
+    vm.runInContext('state.angles = []; schedule(0); setAngle(latest.program.start + 4, latest.program.start + 9, "WIDE");', context);
+    context.moveHistory('undo');
+    if (toastText() !== 'Undone: camera for 0:04.00–0:09.00') throw new Error(`kamera: ${toastText()}`);
+
+    /* Insertti: lisäys ja poisto ovat historiassa, ja kumous pyytää palvelinta. */
+    const row = { id: 'i1', kind: 'image', path: '/x/kuva.png', time: 2, duration: 3, status: 'kept', start: 1, end: 2 };
+    let inserts = [row]; let restored = null;
+    routes['/api/inserts'] = () => ({ ok: true, inserts });
+    routes['/api/inserts/restore'] = (body) => { restored = body.ids; return { ok: true, inserts: [row] }; };
+    await context.insertCall('/api/inserts', { method: 'POST' });
+    const line = context.document.createElement('div');
+    inserts = [];
+    await context.removeInsert(row, line, 1);
+    if (toastText() !== 'Insert kuva.png removed') throw new Error(`poisto: ${toastText()}`);
+    if (!line.classList.contains('leaving')) throw new Error('rivi ei sanonut mitään');
+    server = { ...server, inserts: [row] };
+    context.moveHistory('undo');
+    await vm.runInContext('settingsWrites', context);
+    if (JSON.stringify(restored) !== '["i1"]') throw new Error(`palautus: ${JSON.stringify(restored)}`);
+    if (JSON.stringify(vm.runInContext('state.insert_ids', context)) !== '["i1"]') throw new Error('tunnisteet');
+
+    /* Kielto: rivi palaa ja virhe näkyy, historia ei kasva. */
+    const size = context.currentHistory().nodes.length;
+    const fetchBefore = context.fetch;
+    context.fetch = async () => ({ ok: false, json: async () => ({ detail: 'ei onnistu' }) });
+    await context.removeInsert(row, context.document.createElement('div'), 1);
+    context.fetch = fetchBefore;
+    if (registry.get('banner').textContent !== 'ei onnistu') throw new Error('kielto ei näkynyt');
+    if (context.currentHistory().nodes.length !== size) throw new Error('kielto jäi historiaan');
+    if (vm.runInContext('leavingInserts.length', context)) throw new Error('kielletty rivi jäi lähteväksi');
+    context.finishLeaving();
+    context.endToast();
+    routes['/api/settings'] = () => latest;
+    context.setLang('fi');
   });
   /* Liitännäisen säätimet piirtyvät vasta kun palvelin on kertonut mitä
      liitännäisessä on, eli asynkronisen kierroksen jälkeen. Ilman tätä
