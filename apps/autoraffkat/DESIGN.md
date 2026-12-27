@@ -606,6 +606,13 @@ The branch menu selects a tip; Undo reaches its ancestors. Redo follows the last
 visited child. Keyboard shortcuts are Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z, including
 settings inputs. Each source XML has its own tree in the same window.
 
+Inserts are in the tree as their ids. Undo asks the server for exactly those ids
+(`/api/inserts/restore`); the server keeps removed inserts per project for the
+session, so the page never sends a path. After every edit the page compares the
+new cut with the one on screen (`static/feedback.js`), flashes the shots that
+differ and says how many. The message's Undo returns to the tree node the old
+cut came from, and the message goes when a newer edit is made.
+
 The tree lasts only until that window closes, refreshes or crashes. Existing
 settings saves remain separate; unsent debounce edits can be lost on a crash.
 No cross-restart recovery promise is added. Snapshots exclude preview pan/zoom,

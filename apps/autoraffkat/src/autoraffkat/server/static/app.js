@@ -145,6 +145,11 @@ let pictureRow = null;           // esikatselun kuvarivin y-alue napautusta vart
 let latest = null;              // viimeisin laskettu tulos
 let lastInserts = '[]';        // viimeksi piirretty insertlista
 let lastSeats = '{}';           // viimeksi piirretyt istujat
+let cutRows = [];               // leikkauslistan kuvarivit järjestyksessä
+let shown = null;               // ruudulla oleva leikkaus ja historian kohta josta se laskettiin
+let followFlash = false;        // seuraava välähdys vieritetään näkyviin (kumous)
+const insertNames = new Map();  // insertin tunniste → tiedoston nimi viestejä varten
+let leavingInserts = [];        // poistetut rivit joiden nauha on vielä päällä
 let pending = null;             // ajastin
 let progressTimer = null;
 let speechTimer = null;
@@ -1610,22 +1615,80 @@ function noteGeneratedAvailability(data) {
    kutsujaan, koska ankkuri lasketaan palvelimella leikkausta vasten. */
 const insertDraft = { kind: 'image', path: '', token: '', time: 0, duration: 3 };
 
-async function insertCall(url, options) {
+/* Samassa jonossa asetusten kanssa: muuten ennen lisäystä lähtenyt asetuspyyntö
+   voisi vastata sen jälkeen ja pyyhkiä insertin ruudulta. Palauttaa onnistuiko. */
+function insertCall(url, options) {
+  const call = settingsWrites.catch(() => {}).then(() => insertRequest(url, options));
+  settingsWrites = call;
+  return call;
+}
+
+async function insertRequest(url, options) {
+  const projectPath = state.xml_path;
   try {
     const res = await fetch(url, options);
     const data = await res.json();
-    if (!res.ok) { banner(data.detail || T('app.unknownError'), true); return; }
-    latest = { ...(latest || {}), inserts: data.inserts || [] };
-    lastInserts = JSON.stringify(data.inserts || []);
+    if (state.xml_path !== projectPath) return false;
+    if (!res.ok) { banner(data.detail || T('app.unknownError'), true); return false; }
+    noteInserts(data.inserts || []);
     renderInserts();
+    return true;
   } catch (err) {
     banner(T('app.noServer', { error: err.message }), true);
+    return false;
   }
+}
+
+/* Palvelimen lista on totuus. Muuttunut lista on oma kohtansa historiassa, joten
+   lisäyksen ja poiston voi kumota; kumous itse on jo siirtänyt historian. */
+function noteInserts(rows) {
+  latest = { ...(latest || {}), inserts: rows };
+  lastInserts = JSON.stringify(rows);
+  rows.forEach((row) => insertNames.set(row.id, row.path.split(/[\\/]/).pop()));
+  state.insert_ids = rows.map((row) => row.id);
+  const h = currentHistory(), from = h.head;
+  h.commit(editSnapshot());
+  if (h.head !== from) {
+    hideToast();
+    if (shown && shown.head === from) shown.head = h.head;
+    renderHistory();
+  }
+}
+
+/* Rivi sanoo heti mitä sille kävi; palvelimen kielto palauttaa sen. */
+async function removeInsert(row, line, index) {
+  insertNames.set(row.id, row.path.split(/[\\/]/).pop());
+  coverLeaving(line, T('inserts.removed'));
+  const leaving = { line, index, height: line.getBoundingClientRect().height };
+  leavingInserts.push(leaving);
+  setTimeout(() => {
+    leaving.done = true;
+    if (leavingInserts.includes(leaving) && leavingInserts.every((l) => l.done)) finishLeaving();
+  }, STRIP_MS + WIPE_MS);
+  const from = currentHistory().head;
+  const ok = await insertCall(`/api/inserts/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
+  if (!ok) { leavingInserts = []; renderInserts(); return; }
+  showToast(T('did.removed', { name: insertNames.get(row.id) }),
+            { label: T('history.undo'), run: () => moveHistory('goto', from) });
+}
+
+/* Aukko sulkeutuu: alemmat rivit liukuvat paikoilleen poistetun tilalle. */
+function finishLeaving() {
+  const gone = leavingInserts;
+  leavingInserts = [];
+  renderInserts();
+  if (!gone.length || motionStill()) return;
+  const gap = gone.reduce((sum, l) => sum + l.height, 0);
+  const first = Math.min(...gone.map((l) => l.index));
+  [...$('inserts-panel').children].slice(first).forEach((el) => {
+    el.style.setProperty('--gap', `${gap}px`);
+    el.classList.add('gap-closing');
+  });
 }
 
 function renderInserts() {
   const host = $('inserts-panel');
-  if (!host) return;
+  if (!host || leavingInserts.length) return;   // nauha kesken: finishLeaving piirtää
   host.textContent = '';
   const make = (tag, props) => Object.assign(document.createElement(tag), props || {});
   host.append(make('p', { className: 'hint', textContent: T('inserts.intro') }));
@@ -1639,8 +1702,9 @@ function renderInserts() {
       T('inserts.span', { a: Number(row.start).toFixed(1), b: Number(row.end).toFixed(1) });
     const remove = make('button', { type: 'button', className: 'ghost small',
                                     textContent: T('inserts.remove') });
-    remove.addEventListener('click', () =>
-      insertCall(`/api/inserts/${encodeURIComponent(row.id)}`, { method: 'DELETE' }));
+    remove.addEventListener('click', () => {
+      if (!line.classList.contains('leaving')) removeInsert(row, line, [...host.children].indexOf(line));
+    });
     line.append(
       make('span', { className: 'insert-kind', textContent: T(`inserts.${row.kind}`) }),
       make('span', { className: 'insert-path', textContent: row.path, title: row.path }),
@@ -2395,7 +2459,7 @@ function progressBar(fraction) {
     const percent = Math.min(100, Math.max(0, Math.round(fraction * 100)));
     fill.className = 'progress-fill';
     fill.setAttribute('aria-valuenow', String(percent));
-    fill.style.width = `${Math.min(100, Math.max(1, percent))}%`;
+    fill.style.transform = `translateX(${Math.max(1, percent) - 100}%)`;
   } else {
     fill.className = 'progress-fill indeterminate';
   }
@@ -2818,6 +2882,7 @@ function setPreviewWindow(next) {
    tarkka loitonnettaessa — molemmissa oikeassa kohdassa, mikä on ainoa asia
    jolla on väliä ennen kuin tarkka versio saapuu. */
 function nudgeBar() {
+  endFlash();                          // kehykset ovat vanhan ikkunan kohdilla
   const canvas = $('bar');
   if (!barCache || !canvas || !latest || !latest.program) return;
   const full = latest.program;
@@ -3260,6 +3325,7 @@ function renderCuts() {
   renderAnglePicker();
   const body = document.querySelector('#cut-table tbody');
   body.textContent = '';
+  cutRows = [];
   if (!latest || !latest.ok) { $('cut-summary').textContent = ''; return; }
   const start = latest.program.start;
   /* Reaktiokuvat sekaan aikajärjestyksessä mutta **numeroimatta**: ne eivät
@@ -3316,6 +3382,7 @@ function renderCuts() {
       `<td><span class="swatch" style="background:${shotColor(index)}"></span>`
       + `${esc(shotLabel(seg.label))}</td>`;
     body.append(tr);
+    cutRows.push(tr);
   });
   const counts = Object.entries(latest.counts)
     .map(([k, v]) => `${shotLabel(k)} ${v}`).join(' · ');
@@ -3386,7 +3453,7 @@ class SessionHistory {
 const sessionHistories = new Map();
 function editSnapshot() {
   const { tracks, globals, audio, package: pkg, angles } = payload();
-  return { tracks, globals, audio, package: pkg, angles };
+  return { tracks, globals, audio, package: pkg, angles, inserts: state.insert_ids || [] };
 }
 function currentHistory() {
   const key = state.xml_path || '';
@@ -3413,20 +3480,90 @@ function moveHistory(action, id) {
   if (!state) return;
   const h = currentHistory();
   h.commit(editSnapshot());
+  const from = h.head;
   if (action === 'goto') h.goto(Number(id)); else h[action]();
   const restored = JSON.parse(h.nodes[h.head].value);
+  const inserts = restored.inserts || [];
+  const moveInserts = JSON.stringify(inserts) !== JSON.stringify(state.insert_ids || []);
   state.tracks.forEach((track) => { if (restored.tracks[track.key]) track.config = restored.tracks[track.key]; });
   state.globals = restored.globals; state.audio = restored.audio;
   state.angles = restored.angles || [];
   if (restored.package) state.package = restored.package;
+  leavingInserts = [];
   renderHeader(); renderTracks(); renderGlobals(); renderPackage(); renderInserts();
+  if (h.head !== from) sayMoved(h, from);
+  if (moveInserts) {
+    state.insert_ids = inserts;
+    insertCall('/api/inserts/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: inserts }) }).then((ok) => {
+      /* Kielto: takaisin siihen mitä palvelimella on. */
+      if (!ok && latest) noteInserts(latest.inserts || []);
+    });
+  }
+  followFlash = h.head !== from;
   clearTimeout(pending); send();
+}
+
+function editNames() {
+  const specs = { globals: [GLOBAL_KNOBS, LONGTAKE_KNOBS, OVERLAP_KNOBS],
+                  audio: [AUDIO_KNOBS, DECLICK_KNOBS, DUCK_KNOBS, SILENCE_KNOBS, ROOM_KNOBS] };
+  const zero = latest && latest.program ? latest.program.start : 0;
+  return {
+    time: (seconds) => fmtTime(seconds - zero),
+    track: (key) => { const t = state.tracks.find((m) => m.key === key); return (t && t.name) || key; },
+    insert: (key) => insertNames.get(key) || '',
+    setting: (group, key) => {
+      const spec = (specs[group] || []).flatMap((list) => list()).find((s) => s.key === key);
+      return spec ? spec.label : '';
+    },
+  };
+}
+
+/* Mitä kumottiin tai palautettiin, ja vastakkainen teko. Haaran vaihto ei ole kumpikaan. */
+function sayMoved(h, from) {
+  const above = (id, of) => { for (let n = of; n !== null; n = h.nodes[n].parent) if (n === id) return true; return false; };
+  const what = describeEdit(JSON.parse(h.nodes[from].value), JSON.parse(h.nodes[h.head].value), editNames());
+  const back = () => moveHistory('goto', from);
+  if (above(h.head, from)) showToast(T('did.undone', { what }), { label: T('history.redo'), run: back });
+  else if (above(from, h.head)) showToast(T('did.redone', { what }), { label: T('history.undo'), run: back });
+  else showToast(T('did.moved', { n: h.head }));
+}
+
+/* Uusi leikkaus ruudulle: mitkä kuvat muuttuivat muokkauksesta. Mittauksen valmistuminen
+   tai näkymän zoomaus ei ole muokkaus, joten siitä ei sanota mitään. */
+function noteCut(segments) {
+  const head = currentHistory().head, path = state.xml_path, before = shown;
+  shown = { path, head, segments };
+  const follow = followFlash;
+  followFlash = false;
+  if (!before || before.path !== path || before.head === head) return;
+  const changed = changedShots(before.segments, segments);
+  if (!changed.length) return;
+  const full = latest.program, preview = latest.preview || {};
+  const start = preview.view_start ?? full.start;
+  const span = Math.max(0.001, (preview.view_end ?? full.start + full.duration) - start);
+  const part = (t) => Math.max(0, Math.min(1, (t - start) / span));
+  const spans = joinedSpans(changed.map((i) => segments[i]))
+    .map((s) => ({ left: part(s.start), width: part(s.end) - part(s.start) })).filter((s) => s.width > 0);
+  flashChanged(changed.map((i) => cutRows[i]), pictureRow ? spans : [], pictureRow);
+  if (follow) {
+    const row = cutRows[changed[0]];
+    if (row.scrollIntoView) setTimeout(() => row.scrollIntoView({ block: 'nearest' }), 0);
+    return;                                  // kumouksen viesti on jo ruudulla
+  }
+  showToast(changed.length === 1 ? T('did.shot') : T('did.shots', { n: changed.length }),
+            { label: T('history.undo'), run: () => moveHistory('goto', before.head) });
 }
 
 /* Niputus: säätimen liike ei lähetä pyyntöä heti. Roolin vaihto kutsutaan
    viiveellä 0, koska se on kertaklikkaus eikä raahaus. */
 function schedule(delay = DEBOUNCE_MS) {
-  if (state) { currentHistory().commit(editSnapshot()); renderHistory(); }
+  if (state) {
+    const h = currentHistory(), from = h.head;
+    h.commit(editSnapshot());
+    if (h.head !== from) hideToast();        // vanhan viestin Kumoa osuisi väärään muutokseen
+    renderHistory();
+  }
   settingsRevision++; // Any older response is already stale, even before the debounce fires.
   clearTimeout(pending);
   pending = setTimeout(send, delay);
@@ -3488,9 +3625,9 @@ async function sendSettings(body, revision, projectPath) {
     if (data.ok) {
       banner((data.notices || []).join('\n'));
       drawBar(); renderRuler(); renderLegend(); renderCuts(); renderProgramRange();
+      noteCut(data.segments || []);
       if (typeof refreshPlayer === 'function') refreshPlayer();
-      const insertsNow = JSON.stringify(data.inserts || []);
-      if (insertsNow !== lastInserts) { lastInserts = insertsNow; renderInserts(); }
+      if (JSON.stringify(data.inserts || []) !== lastInserts) { noteInserts(data.inserts || []); renderInserts(); }
       refreshReactionCount();
     } else {
       banner((data.problems || [T('app.unknownError')]).join('\n'));

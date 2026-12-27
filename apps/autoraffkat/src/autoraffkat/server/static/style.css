@@ -122,7 +122,7 @@ p { margin: 0; }
   border-radius: 6px;
   color: var(--text);
   background-color: var(--panel);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b93a1' d='m2 4 4 4 4-4z'/%3E%3C/svg%3E");
+  background-image: url("/static/icon-chevron.svg");
   background-repeat: no-repeat;
   background-position: right 9px center;
   font: inherit;
@@ -138,6 +138,9 @@ button {
   color: var(--text);
   cursor: pointer;
 }
+button, .arow-open, .tr-piece {
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard); }
 button:hover { border-color: var(--border-strong); }
 button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--text-on-accent-fill);
                  font-weight: 600; }
@@ -152,6 +155,10 @@ button.ghost { background: transparent; }
 /* Sulkeva ✕: reuna vasta osoitettaessa. */
 button.quiet { border-color: transparent; }
 button.quiet:hover { background: var(--surface-hover); }
+/* Painettuna. Täytetyillä napeilla on jo täyttö, joten niillä sen kertoo reuna. */
+button:active:not(:disabled), .arow-open:active { background: var(--surface-active); }
+button.primary:active:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--text); }
+.soft:active:not(:disabled) { border-color: var(--text); }
 button:disabled { cursor: default; opacity: .65; }
 button:disabled:hover { border-color: var(--line); }
 kbd { font: inherit; opacity: .6; margin-left: 4px; }
@@ -176,6 +183,7 @@ button.busy::before {
 @keyframes spin { to { transform: rotate(360deg); } }
 /* Liike pois jos käyttäjä on sen kieltänyt; kehä jää näkyviin merkiksi. */
 @media (prefers-reduced-motion: reduce) {
+  button, .arow-open, .tr-piece { transition: none; }
   button.busy::before { animation: none; border-top-color: currentColor; opacity: .5; }
 }
 
@@ -195,7 +203,7 @@ button.busy::before {
   height: 100%;
   border-radius: 4px;
   background: var(--accent);
-  transition: width .4s ease;
+  transition: transform var(--dur-slow) var(--ease-standard);
 }
 /* Ilman osuutta: liike kertoo että jokin käy, vaikka määrää ei tiedetä. */
 .progress-fill.indeterminate {
@@ -203,8 +211,9 @@ button.busy::before {
   animation: slide 1.4s ease-in-out infinite;
 }
 @keyframes slide {
-  0% { margin-left: -35%; }
-  100% { margin-left: 100%; }
+  /* Osuudet palan omasta leveydestä (35 %): 286 % on koko palkki. */
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(286%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .progress-fill { transition: none; }
@@ -398,7 +407,7 @@ input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 90px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line);
          font-size: 13px; }
-th { position: sticky; top: 0; background: var(--surface-lane); color: var(--muted);
+th { position: sticky; top: 0; z-index: 1; background: var(--surface-lane); color: var(--muted);
      font-weight: 600; font-size: 12px; }
 tbody tr:last-child td { border-bottom: 0; }
 td .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px;
@@ -524,7 +533,7 @@ button.small:hover { opacity: 1; }
 
 .arow-chev {
   width: 14px; text-align: center; color: var(--muted); font-size: 12px;
-  transition: transform .15s ease;
+  transition: transform var(--dur-base) var(--ease-standard);
 }
 .arow.open .arow-chev { transform: rotate(90deg); }
 
@@ -963,3 +972,49 @@ tr.shot.manual td:first-child { color: var(--accent-text); font-weight: 600; }
 .cuts > summary h2::before { content: "▸ "; }
 .cuts[open] > summary h2::before { content: "▾ "; }
 .cuts:not([open]) > summary { margin-bottom: 0; }
+
+/* ------------------------------------------------------------ mitä tapahtui */
+/* Muuttunut kuva välähtää kerran listassa ja palkissa. */
+.bar-flash { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.bar-flash i { position: absolute; border-radius: 2px; }
+tr.shot-flash td { position: relative; }
+tr.shot-flash td::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+tr.shot-flash td::after, .bar-flash i.shot-flash {
+  background: var(--accent); opacity: 0; animation: shot-flash var(--dur-flash) var(--ease-exit); }
+.bar-flash i.shot-flash { border: 2px solid var(--text); box-sizing: border-box; }
+@keyframes shot-flash { from { opacity: .55; } to { opacity: 0; } }
+/* Ilman liikettä sama kehyksenä, joka on paikallaan ja poistuu. */
+tr.shot-flash.still td::after { animation: none; opacity: 1; background: none; border: solid var(--accent); border-width: 2px 0; }
+tr.shot-flash.still td:first-child::after { border-left-width: 2px; }
+tr.shot-flash.still td:last-child::after { border-right-width: 2px; }
+.bar-flash i.shot-flash.still { animation: none; opacity: 1; background: none; }
+
+.toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30;
+          max-width: calc(100vw - 32px); }
+.toast { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 6px;
+         background: var(--surface-raised); box-shadow: var(--shadow-raised);
+         animation: toast-in var(--dur-base) var(--ease-standard); }
+.toast span { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.toast button { flex: none; }
+.toast.leaving { opacity: 0; transition: opacity var(--dur-base) var(--ease-exit); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Poistettu rivi: nauha sanoo sen, sitten vino reuna vetää nauhan vasemmalle. */
+.insert-row.leaving { position: relative; }
+.insert-row.leaving > :not(.leave-strip) { visibility: hidden; }
+.leave-strip { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+               background: color-mix(in srgb, var(--danger) 38%, var(--surface-panel)); border-radius: 6px;
+               animation: leave-thrown 280ms cubic-bezier(0.65, 0, 0.35, 1) 540ms both; }
+.leave-strip b { font-weight: 600; }
+.leave-strip i { width: 16px; height: 16px; background: currentColor;
+  mask: url("/static/icon-bin.svg") center / contain no-repeat; }
+@keyframes leave-thrown {
+  from { clip-path: polygon(0 0, calc(100% + 56px) 0, 100% 100%, 0 100%); }
+  to { clip-path: polygon(-56px 0, 0 0, -56px 100%, -56px 100%); }
+}
+.gap-closing { animation: gap-closing 200ms var(--ease-standard); }
+@keyframes gap-closing { from { transform: translateY(var(--gap)); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  tr.shot-flash td::after, .bar-flash i.shot-flash, .toast, .leave-strip, .gap-closing { animation: none; }
+  .toast.leaving { transition: none; }
+}
