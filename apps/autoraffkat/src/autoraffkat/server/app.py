@@ -9,6 +9,7 @@ ffmpegiä.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import json
 import os
 import re
@@ -206,6 +207,8 @@ class AppState:
     # takaisin tunnisteella, joten asiakas ei lähetä tähänkään polkua. Vain istunnon ajan,
     # kuten historia sivulla.
     removed_inserts: dict = field(default_factory=dict)
+    # Earshotin asennus taustalla: kestää minuutteja, joten sivu kysyy missä mennään.
+    earshot_job: dict = field(default_factory=lambda: {"running": False, "error": ""})
     # Mitattujen reaktiohetkien välimuisti, ks. reaction_marks.
     _marks: object = None
     _marks_key: tuple | None = None
@@ -2341,6 +2344,35 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             raise HTTPException(400, str(exc)) from exc
         return {"params": specs, "total": total}
 
+    @app.get("/api/earshot")
+    def earshot_state():
+        """Puuttuuko Earshot tai onko se vanha, ja onko asennus kesken."""
+        job = dict(state.earshot_job)
+        # Kesken asennuksen ohjelma on puolikas, joten siltä ei kysytä mitään.
+        return ({"state": "installing"} if job["running"] else earshot.state()) | job
+
+    @app.post("/api/earshot/install")
+    def install_earshot():
+        """Asentaa tai päivittää Earshotin samalla rivillä joka on READMEssä."""
+        with state.lock:
+            if state.mix_progress.get("running"):
+                raise HTTPException(409, t("audio.earshot_in_use"))
+            if state.earshot_job["running"]:
+                raise HTTPException(409, t("audio.earshot_installing"))
+            state.earshot_job = {"running": True, "error": ""}
+
+        def work():
+            error = ""
+            try:
+                earshot.install()
+            except Exception as exc:  # säikeen virhe näkyisi vain ikuisena odotuksena
+                error = str(exc)
+            state.earshot_job = {"running": False, "error": error}
+
+        # Kieli on ContextVarissa, jota uusi säie ei peri.
+        threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+        return {"ok": True}
+
     @app.post("/api/plugin-editor")
     def plugin_editor():
         """Avaa liitännäisen oman ikkunan ja tallettaa sen jättämän tilan.
@@ -3272,6 +3304,9 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
         with state.lock:
             if payload:
                 state.apply(payload)
+            if (state.earshot_job["running"]
+                    and state.settings.audio.plugin_path == earshot.SPEC):
+                raise HTTPException(409, t("audio.earshot_installing"))
             state.settings.audio.enabled = True
             project.save(state.xml_path, state.settings)
         threading.Thread(target=state.run_mix, args=(force,), daemon=True).start()

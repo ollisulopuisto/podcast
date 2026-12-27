@@ -46,6 +46,10 @@ FALLBACK: dict[str, str] = {
         "sounds in silence or drop short replies. Update it in Terminal: {command}"
     ),
     "audio.earshot_failed": "Earshot could not restore the audio: {error}",
+    "audio.earshot_no_uv": (
+        "Installing Earshot needs uv. Install it from https://docs.astral.sh/uv, then try again."
+    ),
+    "audio.earshot_install_failed": "Earshot was not installed: {error}",
     "audio.earshot_channels": (
         "Earshot restores one microphone at a time, and this file's channels differ."
     ),

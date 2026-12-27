@@ -321,8 +321,10 @@ liitännäisessä osuisi väärään säätimeen.
 ### Earshot
 
 [Earshot](https://github.com/ollisulopuisto/earshot) on avoin palautusohjelma, jota voi käyttää
-esimerkiksi dxReviven sijasta. Asenna se kerran (Apple silicon -Mac), niin `Earshot`
-ilmestyy liitännäisten joukkoon:
+esimerkiksi dxReviven sijasta. Paina **Asenna Earshot** kohdassa *Ääni → Lisäasetukset → Palautusliitännäinen*
+(Apple silicon -Mac; tarvitsee [uv](https://docs.astral.sh/uv)-ohjelman), tai aja sama rivi Päätteessä.
+Napissa lukee **Päivitä Earshot**, kun omasi on vanhempi kuin sovellus hyväksyy. Earshot ei koskaan
+päivity itsestään:
 
 ```bash
 uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@947c8765e7680fb818b74dfdcd70868b416aa4db"

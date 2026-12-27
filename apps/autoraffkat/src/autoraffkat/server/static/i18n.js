@@ -459,6 +459,13 @@ const STRINGS = {
     'audio.enable': 'Käsittele mikit',
     'audio.plugin': 'Liitännäinen',
     'audio.pluginHint': 'esim. dxRevive — tyhjä = ei liitännäistä',
+    'earshot.missing': 'Earshot on avoin ohjelma, joka korjaa puheesta kohinaa, kaikua ja huonoja yhteyksiä. Se asennetaan erikseen: lataus on satoja megatavuja ja ensimmäinen käyttö lataa yli gigatavun lisää.',
+    'earshot.old': 'Earshot {version} on vanha: tarvitaan {wanted} tai uudempi.',
+    'earshot.installing': 'Earshotia asennetaan. Siihen menee minuutteja; voit jatkaa muuta.',
+    'earshot.install': 'Asenna Earshot',
+    'earshot.update': 'Päivitä Earshot',
+    'earshot.busy': 'Asennetaan…',
+    'earshot.ready': 'Earshot {version} on asennettu',
     'audio.earshotHint': 'Earshot kuuntelee raidan ja valitsee itse mitä '
       + 'korjata. Varaa aikaa raidan pituudesta sen nelinkertaiseen. Se ei toimi '
       + 'klo 00–07 Suomen aikaa.',
@@ -1156,6 +1163,13 @@ const STRINGS = {
     'audio.enable': 'Process microphones',
     'audio.plugin': 'Plug-in',
     'audio.pluginHint': 'e.g. dxRevive — empty = no plug-in',
+    'earshot.missing': 'Earshot is an open program that repairs noise, echo and poor lines in speech. It is installed separately: the download is hundreds of megabytes, and the first use fetches over a gigabyte more.',
+    'earshot.old': 'Earshot {version} is old: {wanted} or later is needed.',
+    'earshot.installing': 'Installing Earshot. It takes minutes; you can go on meanwhile.',
+    'earshot.install': 'Install Earshot',
+    'earshot.update': 'Update Earshot',
+    'earshot.busy': 'Installing…',
+    'earshot.ready': 'Earshot {version} is installed',
     'audio.earshotHint': 'Earshot listens to the track and decides what to '
       + 'repair. Allow one to four times the track’s length. It does not run '
       + 'between 00:00 and 07:00 Helsinki time.',

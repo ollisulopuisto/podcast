@@ -371,3 +371,78 @@ def test_a_mac_app_finds_it_without_the_shells_path(tmp_path, monkeypatch):
     assert earshot.program() == str(own)
     monkeypatch.setattr(earshot, "supported", lambda: False)
     assert earshot.program() is None
+
+
+# -- installing and updating it for the user -----------------------------
+
+
+@pytest.fixture
+def uv(tmp_path, monkeypatch):
+    """A stand-in for uv that writes down what it was asked."""
+    path = tmp_path / "uv"
+    said = tmp_path / "uv.txt"
+
+    def make(fails=""):
+        path.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {said}\n" + (
+            f"echo 'Resolving' >&2; echo '{fails}' >&2; exit 2\n" if fails else "exit 0\n"))
+        path.chmod(0o755)
+        monkeypatch.setattr(earshot, "installer", lambda: str(path))
+        return said
+    return make
+
+
+def test_the_state_says_what_the_user_can_do(fake, monkeypatch):
+    assert earshot.state()["state"] == "ready"
+    fake.check(version="26.12.26.1")
+    assert earshot.state() == {
+        "state": "old", "version": "26.12.26.1", "wanted": "26.12.27.2", "command": earshot.INSTALL}
+    monkeypatch.setattr(earshot, "program", lambda: None)
+    assert earshot.state()["state"] == "missing"
+    monkeypatch.setattr(earshot, "supported", lambda: False)
+    assert earshot.state()["state"] == "unsupported"
+
+
+def test_a_broken_earshot_can_be_installed_again(fake, monkeypatch):
+    monkeypatch.setattr(earshot, "program", lambda: "/usr/bin/false")
+    assert earshot.state()["state"] == "missing"
+
+
+def test_installing_runs_exactly_the_line_the_readme_shows(fake, uv):
+    said = uv()
+    assert earshot.install()["version"] == "26.12.27.2"
+    assert said.read_text().splitlines() == [
+        "tool", "install", "--python", "3.13",
+        f"earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@{earshot.COMMIT}"]
+
+
+def test_a_failed_install_says_uvs_reason(fake, uv):
+    uv(fails="error: no network")
+    with pytest.raises(chain.ChainError, match="no network"):
+        earshot.install()
+
+
+def test_an_install_that_left_the_old_one_is_not_called_done(fake, uv):
+    uv()
+    fake.check(version="26.12.26.1")
+    with pytest.raises(chain.ChainError, match="too old"):
+        earshot.install()
+
+
+def test_without_uv_it_says_so(monkeypatch):
+    monkeypatch.setattr(earshot, "supported", lambda: True)
+    monkeypatch.setattr(earshot, "installer", lambda: None)
+    with pytest.raises(chain.ChainError, match=r"docs\.astral\.sh/uv"):
+        earshot.install()
+
+
+def test_uv_is_found_without_the_shells_path(tmp_path, monkeypatch):
+    """An app started from Finder has only the system's own folders on its path."""
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(earshot, "UV_FOLDERS", ("~/.local/bin",))
+    assert earshot.installer() is None
+    own = tmp_path / ".local" / "bin" / "uv"
+    own.parent.mkdir(parents=True)
+    own.write_text("#!/bin/sh\n")
+    own.chmod(0o755)
+    assert earshot.installer() == str(own)
