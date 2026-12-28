@@ -262,7 +262,7 @@ on the whole track and runs every time. It is cheap.
 - Export the music files without fades burned in, so automixer's bed
   behaviour (`automixer-beds`, `nhsx.musicbed`) can be matched against the
   by-ear fades on identical material.
-- **Done (unreleased), finished tracks at the speech level** (owner's rule, 2026-12-28): one gain
+- **Done (2026.12.28.3), finished tracks at the speech level** (owner's rule, 2026-12-28): one gain
   per track, clip differences kept. **Not checked:** by ear, or with a real session. **Waiting on
   kuulas:** `clip_gains` in `tracks.json`.
 - **Earshot in place of dxRevive** — the long-term goal for the plug-in slot. Level and
@@ -283,7 +283,7 @@ on the whole track and runs every time. It is cheap.
   - **Done (2026.12.28.2), once for all voices:** `--speech-plugins-on-bus`, off by default. **Not
     checked:** with Earshot itself, or by ear against a run per track. It hears the speech after
     our compression, which Earshot was not measured on.
-  - **Done (unreleased), tagged tracks share a run:** `--track-plugin TRACK=PLUGIN[#RUN]`, the
+  - **Done (2026.12.28.3), tagged tracks share a run:** `--track-plugin TRACK=PLUGIN[#RUN]`, the
     owner's idea (2026-12-28): tracks with the same tag are a bus, summed before the levelling.
     For kuulas folders and Hindenburg sessions. **Not checked:** with Earshot itself, by ear, or
     how one leveller treats several people. **Open:** the terminal interface and plain files.
