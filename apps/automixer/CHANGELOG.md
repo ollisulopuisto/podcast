@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- **Tag tracks with a plug-in, and those that share it are run as one:** `--track-plugin "Olli=earshot" --track-plugin "Tuija=earshot"`. The tracks are summed before the levelling and the plug-in runs once on them; a track tagged alone, or with `#2`, gets its own run. For kuulas folders and Hindenburg sessions, on the command line.
+
 ### Changed
 - **A finished (MASTERED) track is brought to the speech with one gain.** Its clips keep their levels against each other, and a clip you turned down stays down. If its peaks leave no room it stays quieter, with a warning. From a kuulas folder this needs a kuulas that writes the clips' gains; until then the level is not changed.
 
