@@ -7,6 +7,11 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.28.4] - 2026-12-28
+
+### Fixed
+- A finished track from kuulas no longer gives a warning that its fader is not applied. It is already in the exported file.
+
 ## [2026.12.28.3] - 2026-12-28
 
 ### Added

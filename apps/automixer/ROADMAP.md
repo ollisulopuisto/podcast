@@ -263,8 +263,9 @@ on the whole track and runs every time. It is cheap.
   behaviour (`automixer-beds`, `nhsx.musicbed`) can be matched against the
   by-ear fades on identical material.
 - **Done (2026.12.28.3), finished tracks at the speech level** (owner's rule, 2026-12-28): one gain
-  per track, clip differences kept. **Not checked:** by ear, or with a real session. **Waiting on
-  kuulas:** `clip_gains` in `tracks.json`.
+  per track, clip differences kept. A kuulas export of
+  made-up audio went through with its clip differences kept (kuulas's session, 2026-12-28).
+  **Not checked:** by ear, or with a real session.
 - **Earshot in place of dxRevive** — the long-term goal for the plug-in slot. Level and
   dynamics stay in the chain. Since 2026-12-25 it can be chosen in autoraffkat and
   automixer (`speechmix.earshot`), off by default. Run for real on synthetic speech only
