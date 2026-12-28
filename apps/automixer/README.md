@@ -190,7 +190,7 @@ as `episode automixer.wav`. Plain audio files work as before.
 - `tracks`: Positional arguments for audio files, or one `.nhsx` session (auto-detected if `--speech`/--music` not used).
 - `--speech`: Explicitly specify speech tracks.
 - `--music`: Explicitly specify music tracks.
-- A track named `... MASTERED.wav` (in a Hindenburg session or a kuulas `tracks.json` folder) is finished audio: stereo, mixed as it is with no chain, ducking or bed fitting; only the final loudness step and limiter touch the sum. Not accepted in a plain file list.
+- A track named `... MASTERED.wav` (in a Hindenburg session or a kuulas `tracks.json` folder) is finished audio: stereo, mixed with no chain, ducking or bed fitting. Its clips keep their levels against each other, and the whole track gets one gain that brings it to the speech. A clip you turned down stays down: the level is measured as if every clip's own gain were zero. If the peaks leave no room, the track stays quieter and a warning says by how much. Drawn volume curves are kept but not undone for the measurement. A kuulas folder has to say the clips' gains, `"clip_gains": [{"start_frame", "frames", "gain_db"}]` on the track (all gain already in the file); without it, or without speech, the level is not changed. Not accepted in a plain file list.
 - `--output`, `-o`: Output filename (default: `final_mix.wav`).
 - `--target-lufs`: Target loudness (default: `-16.0`).
 - `--ad-spot`: Ad spot time in seconds.

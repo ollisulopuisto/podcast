@@ -21,6 +21,7 @@ puhujat levitetään automaattisesti.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import soundfile as sf
@@ -78,6 +79,24 @@ def default_output(path: str | Path) -> str:
     manifest = manifest_path(path)
     folder = manifest.parent if manifest is not None else Path(path)
     return str(folder / f"{file_part(edit_name(path))} automixer.wav")
+
+
+def _clip_gains(name: str, given) -> list[tuple[int, int, float]]:
+    """``clip_gains`` luettelosta: ``(alku, pituus, dB)`` klippiä kohti.
+
+    Vahvistus jonka käyttäjä on klipille antanut ja joka on jo tiedostossa. Ilman sitä
+    hiljaiseksi käännettyä klippiä ei erota hiljaisesta (``stems_mix.as_is_change``).
+    """
+    good = isinstance(given, list) and all(
+        isinstance(g, dict)
+        and all(type(g.get(k)) is int and g[k] >= 0 for k in ("start_frame", "frames"))
+        and type(g.get("gain_db")) in (int, float) and math.isfinite(g["gain_db"])
+        for g in given
+    )
+    if not good:
+        raise StemError(
+            f'{name}: "clip_gains" must be a list of start_frame, frames and gain_db')
+    return [(g["start_frame"], g["frames"], float(g["gain_db"])) for g in given]
 
 
 def load(path, _workdir=None, rate: int = RATE) -> Loaded:
@@ -168,7 +187,10 @@ def load(path, _workdir=None, rate: int = RATE) -> Loaded:
                 f"{name}: gain_db {gain:+.1f} is the track fader and is not applied "
                 "(as in a session)"
             )
-        loaded.tracks.append({"name": name, "path": str(audio), "type": kind})
+        track = {"name": name, "path": str(audio), "type": kind}
+        if kind == "mastered" and "clip_gains" in entry:
+            track["clip_gains"] = _clip_gains(name, entry["clip_gains"])
+        loaded.tracks.append(track)
 
     if not loaded.tracks:
         raise StemError(f"{manifest}: no audible tracks")
