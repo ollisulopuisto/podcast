@@ -1033,10 +1033,13 @@ async function asyncPaths() {
   await step('Earshotin asennusnappi', async () => {
     let said = { state: 'missing', version: '', wanted: '9.9', command: 'uv tool install x', running: false, error: '' };
     let asked = 0;
+    let stopped = 0;
     routes['/api/earshot'] = () => said;
+    routes['/api/earshot/cancel'] = () => { stopped += 1; said = { ...said, running: false }; return { ok: true }; };
     routes['/api/earshot/install'] = () => { asked += 1; said = { ...said, running: true }; return { ok: true }; };
     const draw = () => { const host = context.document.createElement('div'); context.earshotLine(host); return host; };
-    const button = (host) => host.children.flatMap((c) => c.children || []).find((c) => c.tagName === 'BUTTON');
+    const buttons = (host) => host.children.flatMap((c) => c.children || []).filter((c) => c.tagName === 'BUTTON');
+    const button = (host) => buttons(host)[0];
     context.setLang('en');
     const chosen = vm.runInContext('state.audio.plugin_path', context);
     vm.runInContext("state.audio.enabled = true; state.audio.plugin_path = '';", context);
@@ -1049,6 +1052,12 @@ async function asyncPaths() {
     await context.installEarshot();
     if (asked !== 1) throw new Error('asennusta ei pyydetty');
     if (!button(draw()).disabled) throw new Error('nappi ei kerro että asennus on kesken');
+    if ((buttons(draw())[1] || {}).textContent !== 'Cancel') throw new Error('asennusta ei voi perua');
+    await context.cancelEarshot();
+    if (stopped !== 1 || buttons(draw()).length !== 1) throw new Error('peruutus ei mennyt perille');
+    vm.runInContext("earshotState = { ...earshotState, state: 'outdated', version: '1.0', needed: '0.9' };", context);
+    const line = draw().children[0].children;
+    if (!line[0].textContent.includes('9.9') || line[1].textContent !== 'Update Earshot') throw new Error('valinnaista päivitystä ei tarjota');
     said = { ...said, state: 'ready', version: '9.9', running: false };
     await context.loadEarshot();
     if (draw().children.length) throw new Error('valmis Earshot ei tarvitse nappia');

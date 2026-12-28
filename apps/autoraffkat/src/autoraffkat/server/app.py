@@ -209,6 +209,7 @@ class AppState:
     removed_inserts: dict = field(default_factory=dict)
     # Earshotin asennus taustalla: kestää minuutteja, joten sivu kysyy missä mennään.
     earshot_job: dict = field(default_factory=lambda: {"running": False, "error": ""})
+    earshot_stop: threading.Event = field(default_factory=threading.Event)
     # Mitattujen reaktiohetkien välimuisti, ks. reaction_marks.
     _marks: object = None
     _marks_key: tuple | None = None
@@ -2360,17 +2361,26 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
             if state.earshot_job["running"]:
                 raise HTTPException(409, t("audio.earshot_installing"))
             state.earshot_job = {"running": True, "error": ""}
+            stop = state.earshot_stop = threading.Event()
 
         def work():
             error = ""
             try:
-                earshot.install()
+                earshot.install(cancelled=stop.is_set)
+            except earshot.InstallCancelled:
+                pass  # käyttäjä perui: tila kertoo mitä koneella on
             except Exception as exc:  # säikeen virhe näkyisi vain ikuisena odotuksena
                 error = str(exc)
             state.earshot_job = {"running": False, "error": error}
 
         # Kieli on ContextVarissa, jota uusi säie ei peri.
         threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+        return {"ok": True}
+
+    @app.post("/api/earshot/cancel")
+    def cancel_earshot():
+        """Lopettaa asennuksen. Ladattaessa peruttu päivitys jättää vanhan ennalleen."""
+        state.earshot_stop.set()
         return {"ok": True}
 
     @app.post("/api/plugin-editor")

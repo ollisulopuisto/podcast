@@ -81,7 +81,8 @@ def test_the_page_names_the_stage_in_both_languages_and_hides_what_it_lacks():
 # -- asennus- ja päivitysnappi
 
 
-OLD = {"state": "old", "version": "26.12.26.1", "wanted": "26.12.27.2", "command": earshot.INSTALL}
+OLD = {"state": "old", "version": "26.12.26.1", "needed": "26.12.27.2", "wanted": "26.12.27.2",
+       "command": earshot.INSTALL}
 READY = {**OLD, "state": "ready", "version": "26.12.27.2"}
 
 
@@ -106,7 +107,7 @@ def test_the_button_updates_it_and_the_page_hears_when_it_is_done(page, monkeypa
     client, _, now = page
     go = threading.Event()
 
-    def install():
+    def install(cancelled):
         go.wait(5)
         now["state"] = dict(READY)
         return {"version": "26.12.27.2"}
@@ -124,7 +125,7 @@ def test_the_button_updates_it_and_the_page_hears_when_it_is_done(page, monkeypa
 def test_a_failed_update_says_why_and_can_be_tried_again(page, monkeypatch, error):
     client, _, _ = page
 
-    def install():
+    def install(cancelled):
         raise error
 
     monkeypatch.setattr(earshot, "install", install)
@@ -133,10 +134,29 @@ def test_a_failed_update_says_why_and_can_be_tried_again(page, monkeypatch, erro
     assert client.post("/api/earshot/install").status_code == 200
 
 
+def test_an_install_can_be_cancelled_and_nothing_is_called_an_error(page, monkeypatch):
+    client, _, _ = page
+
+    def install(cancelled):
+        for _ in range(500):
+            if cancelled():
+                raise earshot.InstallCancelled
+            time.sleep(0.01)
+        pytest.fail("peruutus ei tullut perille")
+
+    monkeypatch.setattr(earshot, "install", install)
+    assert client.post("/api/earshot/cancel").json() == {"ok": True}, "ei kesken: ei virhettä"
+    for _ in range(2):  # edellisen peruutus ei saa perua seuraavaa ennen kuin sitä pyydetään
+        client.post("/api/earshot/install")
+        assert client.get("/api/earshot").json()["running"] is True
+        client.post("/api/earshot/cancel")
+        assert _done(client) == {**OLD, "running": False, "error": ""}
+
+
 def test_it_is_not_replaced_under_a_running_mix_nor_a_mix_started_under_it(
         page, monkeypatch, scratch_xml):
     client, state, _ = page
-    monkeypatch.setattr(earshot, "install", lambda: pytest.fail("asennettiin kesken käsittelyn"))
+    monkeypatch.setattr(earshot, "install", lambda **_: pytest.fail("asennettiin kesken käsittelyn"))
     state.mix_progress["running"] = True
     assert client.post("/api/earshot/install").status_code == 409
     state.mix_progress["running"] = False

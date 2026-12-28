@@ -26,7 +26,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zoneinfo
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -47,7 +49,9 @@ SPEC = "earshot:route"
 # 56-minute call, 1 since (0.08 s), with no more made up (Earshot's measurement).
 # 26.12.27.1 put noises back with them: the owner heard three among ten sounds.
 MIN_VERSION = (26, 12, 27, 2)
-COMMIT = "947c8765e7680fb818b74dfdcd70868b416aa4db"  # v26.12.27.2
+# The one to install, and its version. Above MIN_VERSION the update is offered, not required.
+VERSION = (26, 12, 27, 2)
+COMMIT = "947c8765e7680fb818b74dfdcd70868b416aa4db"
 INSTALL = ('uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ '
            f'git+https://github.com/ollisulopuisto/earshot@{COMMIT}"')
 
@@ -84,6 +88,10 @@ exit $code
 """
 
 
+class InstallCancelled(ChainError):
+    """The user stopped the install: nothing to show as an error."""
+
+
 def supported() -> bool:
     """Apple Macs: the models it was measured with run nowhere else."""
     return (sys.platform, platform.machine()) == ("darwin", "arm64")
@@ -116,6 +124,10 @@ def _version(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text))
 
 
+def _dotted(version: tuple[int, ...]) -> str:
+    return ".".join(map(str, version))
+
+
 def check() -> dict:
     """What the installed Earshot says of itself; refuses one that cannot be used."""
     found = _ask()
@@ -123,7 +135,7 @@ def check() -> dict:
         raise ChainError(t("audio.earshot_missing", command=INSTALL))
     if _version(str(found.get("version", ""))) < MIN_VERSION:
         raise ChainError(t("audio.earshot_old", version=found.get("version") or "?",
-                           wanted=".".join(map(str, MIN_VERSION)), command=INSTALL))
+                           wanted=_dotted(MIN_VERSION), command=INSTALL))
     if not found.get("usable"):
         raise ChainError(t("audio.earshot_failed",
                            error="; ".join(map(str, found.get("problems") or ["?"]))))
@@ -143,19 +155,46 @@ def _ask() -> dict | None:
         return None
 
 
-def state() -> dict:
-    """For an app's button: ``unsupported``, ``missing``, ``old`` or ``ready``. One that
-    lacks a part of itself counts as missing, since installing it again is the cure."""
-    found = _ask() if supported() else None
-    version = str(found.get("version") or "") if found else ""
+def installed(path: str) -> dict:
+    """``version`` and ``commit`` of the Earshot at ``path``, from what uv and pip write
+    beside it; empty when they do not say. Does not start it, which loads PyTorch."""
+    found = {"version": "", "commit": ""}
+    try:
+        root = Path(path).resolve().parent.parent
+        info = list(root.glob("lib/python*/site-packages/earshot-*.dist-info"))
+        if len(info) == 1:
+            found["version"] = info[0].name.removeprefix("earshot-").removesuffix(".dist-info")
+            origin = json.loads((info[0] / "direct_url.json").read_text(encoding="utf-8"))
+            found["commit"] = str(origin["vcs_info"]["commit_id"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return found
+
+
+def state(start: bool = True) -> dict:
+    """For an app's button. ``unsupported``: not on this computer. ``missing``. ``old``:
+    refused by :func:`check`. ``outdated``: works, and a newer one is recommended.
+    ``ready``. ``unknown``: installed some other way, so nothing is claimed of it.
+
+    One that looks current is started once to see that it works; one that does not counts
+    as missing, since installing it again is the cure. ``start=False`` trusts its files."""
+    path = program()
+    found = installed(path) if path else {"version": "", "commit": ""}
+    version = _version(found["version"])
     if not supported():
         name = "unsupported"
-    elif found and _version(version) < MIN_VERSION:
+    elif not path:
+        name = "missing"
+    elif not version:
+        name = "unknown"
+    elif version < MIN_VERSION:
         name = "old"
+    elif version < VERSION and found["commit"] != COMMIT:
+        name = "outdated"
     else:
-        name = "ready" if found and found.get("usable") else "missing"
-    return {"state": name, "version": version,
-            "wanted": ".".join(map(str, MIN_VERSION)), "command": INSTALL}
+        name = "ready" if not start or (_ask() or {}).get("usable") else "missing"
+    return {"state": name, "version": found["version"], "needed": _dotted(MIN_VERSION),
+            "wanted": _dotted(VERSION), "command": INSTALL}
 
 
 def installer() -> str | None:
@@ -167,25 +206,74 @@ def installer() -> str | None:
     return shutil.which("uv")
 
 
-def install() -> dict:
+def install(cancelled: Callable[[], bool] = lambda: False,
+            heard: Callable[[str], None] | None = None) -> dict:
     """Runs the README's own line and says what is installed after it. The same line
     updates: uv replaces a tool whose commit differs (tried with uv 0.14.0). Takes
-    minutes, since PyTorch comes with it; do not call it while a track is restored."""
+    minutes, since PyTorch comes with it; do not call it while a track is restored.
+
+    ``cancelled`` is asked a few times a second, and ``InstallCancelled`` raised when it
+    says so. Stopped while uv downloads or builds, the old one stays as it was (tried
+    with uv 0.14.0). ``heard`` gets uv's lines, from another thread."""
     uv = installer()
     if not uv:
         raise ChainError(t("audio.earshot_no_uv"))
+    if cancelled():
+        raise InstallCancelled
+    lines: list[str] = []
+
+    def listen(pipe) -> None:
+        for line in pipe:
+            if line.strip():
+                lines.append(line.strip())
+                if heard:
+                    heard(line.strip())
+
     try:
         # From the home folder: uv reads settings from the folder it is started in.
-        done = subprocess.run([uv, *shlex.split(INSTALL)[1:]], capture_output=True, text=True,
-                              timeout=INSTALL_S, check=False, cwd=Path.home(),
-                              stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        child = subprocess.Popen([uv, *shlex.split(INSTALL)[1:]], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                 encoding="utf-8", errors="replace", cwd=Path.home(),
+                                 start_new_session=True)
+    except OSError as exc:
         raise ChainError(t("audio.earshot_install_failed", error=exc)) from exc
-    if done.returncode:
-        lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
+    listener = threading.Thread(target=listen, args=(child.stdout,), daemon=True)
+    listener.start()
+    until = time.monotonic() + INSTALL_S
+    try:
+        while child.poll() is None:
+            if cancelled():
+                raise InstallCancelled
+            if time.monotonic() > until:
+                raise ChainError(t("audio.earshot_install_failed", error=f"{INSTALL_S:.0f} s"))
+            time.sleep(0.2)
+    finally:
+        _end_group(child)
+        listener.join(STOP_S)
+    if child.returncode:
         raise ChainError(t("audio.earshot_install_failed",
-                           error=" ".join(lines[-3:]) or f"uv {done.returncode}"))
-    return check()
+                           error=" ".join(lines[-3:]) or f"uv {child.returncode}"))
+    found = check()
+    if state(start=False)["state"] == "outdated":  # uv put the new one somewhere else
+        raise ChainError(t("audio.earshot_install_failed",
+                           error=f"{program()}: {found['version']}"))
+    return found
+
+
+def _end_group(child: subprocess.Popen) -> None:
+    """Ends uv with the git and the builds it has started."""
+    if child.poll() is not None:
+        return
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(child.pid, how)
+            child.wait(STOP_S)
+            return
+        except ProcessLookupError:
+            child.wait()
+            return
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def identity() -> str:
