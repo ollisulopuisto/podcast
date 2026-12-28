@@ -259,6 +259,14 @@ a value the option lists the installed plug-ins. An ambiguous or unknown name
 asks you to pick from a numbered list in a terminal, and stops with the list
 otherwise. The check runs before anything is analysed.
 
+### **On every track, or once for all voices**
+Speech plug-ins run on every track. With `--speech-plugins-on-bus` (a checkbox in the
+**Plugins** tab) they run once on all voices together, before the music is added: one run
+instead of one per microphone. In return the voices sit in the middle instead of slightly
+apart, everyone gets the same treatment, and per-track parameters are not used. The tracks
+are levelled and the silent microphones closed first. With one microphone there is no
+difference. Compare the two by ear before you settle on it.
+
 ### **Earshot**
 [Earshot](https://github.com/ollisulopuisto/earshot) is an open restorer that can stand in
 for dxRevive: `--speech-plugins earshot`. It listens to each track and settles on what

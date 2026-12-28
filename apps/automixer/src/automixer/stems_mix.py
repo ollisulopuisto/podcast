@@ -26,7 +26,18 @@ import threading
 from dataclasses import asdict
 from types import SimpleNamespace
 
-from speechmix import blocks, chain, delivery, envelopes, masks, panning, programme, stems
+from speechmix import (
+    blocks,
+    chain,
+    delivery,
+    earshot,
+    envelopes,
+    masks,
+    panning,
+    programme,
+    stems,
+)
+from speechmix.messages import t as translate
 from speechmix.timeline import Span, Track
 
 from . import events as live
@@ -338,6 +349,82 @@ def _deliver(output: str, target: str, chapters, kbps: int | None) -> None:
               **({"error": made.error} if made.error else {}))
 
 
+def _sum_to_mono(jobs: list[dict], target: str, ducks: dict) -> None:
+    """Käsitellyt puheraidat yhteen, vaimennuksineen, monona ja minuutti kerrallaan."""
+    import numpy as np
+    from pedalboard.io import AudioFile
+
+    handles = [AudioFile(job["target"]) for job in jobs]
+    try:
+        rates = {int(h.samplerate) for h in handles}
+        if len(rates) > 1:
+            raise stems.StemError(
+                f"the speech tracks have different sample rates ({sorted(rates)}): "
+                "one run for all voices needs one rate"
+            )
+        rate, frames = rates.pop(), max(h.frames for h in handles)
+        with AudioFile(target, "w", rate, 1, bit_depth=32) as out:
+            for low in range(0, frames, 60 * rate):
+                high = min(frames, low + 60 * rate)
+                total = np.zeros(high - low, dtype=np.float32)
+                for job, handle in zip(jobs, handles, strict=True):
+                    count = min(high, handle.frames) - low
+                    if count <= 0:
+                        continue
+                    block = np.atleast_2d(handle.read(count)).mean(axis=0)
+                    gain = stems.envelope_block(job, ducks, low, low + count, rate)
+                    total[:count] += (block * gain).astype(np.float32)
+                out.write(total[None, :])
+    finally:
+        for handle in handles:
+            handle.close()
+
+
+def _through_bus(path: str, plugin_path: str, params: dict, state: str,
+                 caching: bool, progress) -> None:
+    """Liitännäinen kerran puheväylälle, tiedosto paikallaan.
+
+    Ketjun **jälkeen**: raidat on silloin tasattu ja hiljaiset mikit kiinni, joten
+    hiljaista vierasta ei pidetä kohinana eikä kaikkien mikkien kohina kerry summaan.
+    Vastapaino: liitännäinen kuulee kompressoidun puheen, ja äänet jäävät keskelle.
+    Kumpaakaan ei ole kuunneltu raidoittain ajettua vasten (2026-12-28).
+
+    Tulos on välimuistissa kuten raidatkin: tunnin jakso on Earshotille 1–4 tuntia.
+    """
+    import numpy as np
+    from pedalboard.io import AudioFile
+
+    entry = stem_cache.key({
+        "bus": stem_cache.audio_digest(path), "id": stem_cache.plugin_digest(plugin_path),
+        "params": params, "state": stem_cache.key({"s": state}) if state else "",
+    }) if caching else ""
+    if entry and stem_cache.has(entry) and stem_cache.fetch(entry, path) is not None:
+        _log("  speech bus: from the cache, plug-in not run")
+        progress(1.0)
+        return
+    with AudioFile(path) as handle:
+        rate, before = int(handle.samplerate), handle.read(handle.frames)
+    progress(0.0)
+    pool = chain.load_pool(plugin_path, params, chain.worker_count(0), state or None)
+    try:
+        if hasattr(pool, "progress"):
+            pool.progress = progress
+        after = chain.apply_plugin(pool, before, rate)
+    finally:
+        if hasattr(pool, "close"):
+            pool.close()
+    if plugin_path != earshot.SPEC:  # Earshot mittaa siirtymänsä itse, omalla rajallaan
+        lag = chain.lag_samples(before[0], after[0], rate)
+        if abs(lag) > int(rate * stems.MAX_LAG_MS / 1000):
+            raise stems.StemError(translate(
+                "audio.plugin_shifted", samples=lag, ms=lag / rate * 1000, name="speech bus"))
+    with AudioFile(path, "w", rate, 1, bit_depth=32) as out:
+        out.write(np.ascontiguousarray(after[:1], dtype=np.float32))
+    if entry:
+        stem_cache.store(entry, path, {"gain_db": 0.0})
+    progress(1.0)
+
+
 def mix(
     session_path: str,
     output: str,
@@ -346,6 +433,7 @@ def mix(
     plugin_params: dict | None = None,
     plugin_state: str = "",
     track_params: dict | None = None,
+    speech_plugins_on_bus: bool = False,
     high_pass: bool = True,
     declick: bool = True,
     declick_sensitivity: float = 0.5,
@@ -374,6 +462,9 @@ def mix(
     ``progress(prosentti, viesti)`` saa kokonaisluvun 0–100 ja lyhyen viestin;
     prosentit nousevat eivätkä laske. Keskeytys: nosta poikkeus takaisinkutsusta,
     työhakemisto siivotaan.
+
+    ``speech_plugins_on_bus``: liitännäinen ajetaan kerran kaikkien puheraitojen
+    summalle (``_through_bus``) eikä joka raidalle. Yhdellä mikillä ei eroa.
 
     ``bed_under_speech_db``: musiikkipohjan kovin hetki näin monta dB käsitellyn
     puheen **suhteen** (negatiivinen = hiljempaa); ``None`` on
@@ -506,6 +597,16 @@ def mix(
         solos = masks.solo_masks(grid) if (grid is not None and debleed) else {}
         speaking = masks.speech_masks(grid) if grid is not None else None
 
+        on_bus = bool(plugin_path) and speech_plugins_on_bus and len(speech) > 1
+        each_plugin = "" if on_bus else plugin_path  # mitä ajetaan joka raidalle
+        if on_bus:
+            chain.require_installed(plugin_path)  # nyt eikä raitojen jälkeen
+            if track_params:
+                note = "one run for all voices: per-track parameters are not used"
+                _log(f"! {note}")
+                live.emit("warning", message=note)
+        tracks_end = 30 if on_bus else 75  # väylällä liitännäisen aika on raitojen jälkeen
+
         pans = panning.spread(len(speech))
         jobs = []
         for number, t in enumerate(speech):
@@ -534,14 +635,14 @@ def mix(
         shares: dict[str, float] = {}  # raidan osuus valmiina, 1 = valmis
 
         def plugin_for(name: str):
-            if not plugin_path:
+            if not each_plugin:
                 return None
             params = params_for(name)
             key = tuple(sorted(params.items()))
             with pools_lock:
                 if key not in pools:
                     pools[key] = chain.load_pool(
-                        plugin_path, params, chain.worker_count(0), plugin_state or None
+                        each_plugin, params, chain.worker_count(0), plugin_state or None
                     )
                 return pools[key]
 
@@ -549,7 +650,7 @@ def mix(
 
         caching = stem_cache.enabled(cache)
         inputs = {j["key"]: stem_cache.audio_digest(j["source"]) for j in jobs} if caching else {}
-        plugin_id = stem_cache.plugin_digest(plugin_path) if caching else ""
+        plugin_id = stem_cache.plugin_digest(each_plugin) if caching else ""
 
         def cache_key(job) -> str:
             # Ks. ``stem_cache``: vain se mistä tämän raidan ketjun tulos riippuu.
@@ -568,8 +669,9 @@ def mix(
                 "solo": stem_cache.mask_digest(solos.get(job["speaker"])) if mixing_in else None,
                 "plugin": {
                     "id": plugin_id,
-                    "params": params_for(job["name"]) if plugin_path else None,
-                    "state": stem_cache.key({"s": plugin_state}) if plugin_state else "",
+                    "params": params_for(job["name"]) if each_plugin else None,
+                    "state": (stem_cache.key({"s": plugin_state})
+                              if plugin_state and not on_bus else ""),
                 },
             })
 
@@ -604,7 +706,7 @@ def mix(
             # one stage that is switched off per track (``stems.process_stem``).
             trail = live.StageTrail(
                 job["name"],
-                ["read", "debleed", *(chain.STAGES_PLUGIN if plugin_path else chain.STAGES_PLAIN),
+                ["read", "debleed", *(chain.STAGES_PLUGIN if each_plugin else chain.STAGES_PLAIN),
                  "duck", "write"],
                 skipped=set() if (debleed and job.get("speech") and partners) else {"debleed"},
             )
@@ -614,7 +716,8 @@ def mix(
                 if name == "restoring":  # prosentti Earshotin sisältä, ei valmis vaihe
                     with pools_lock:
                         shares[who] = share
-                        tick(15 + 60 * sum(shares.values()) / len(jobs), f"{who} restoring")
+                        tick(15 + (tracks_end - 15) * sum(shares.values()) / len(jobs),
+                             f"{who} restoring")
                     return
                 _log(f"  {who}: {name}")
                 trail.reached(name)
@@ -655,13 +758,12 @@ def mix(
                 result.gains[job["key"]] = gain
                 with pools_lock:
                     shares[job["name"]] = 1.0
-                    tick(15 + 60 * sum(shares.values()) / len(jobs), f"{job['name']} processed")
+                    tick(15 + (tracks_end - 15) * sum(shares.values()) / len(jobs),
+                         f"{job['name']} processed")
         finally:
             for pool in pools.values():
                 if hasattr(pool, "close"):
                     pool.close()
-        if caching:
-            stem_cache.prune()
 
         # Puhujien keskinäinen taso. Ketju nosti jokaisen samalle tasolle; raja
         # palauttaa osan erosta, jonka käyttäjä halusi jättää.
@@ -687,6 +789,43 @@ def mix(
                 )
                 + f" ({limit}, tolerance {balance_tolerance:.1f} dB)"
             )
+
+        ducks = {}
+        if mic_duck and grid is not None:
+            duck = SimpleNamespace(**{
+                name: getattr(masks, f"DUCK_{name.upper()}")
+                for name in ("db", "fade", "release", "hold", "lookahead",
+                             "min_open", "min_closed", "dominance_db")
+            }, duck=True)
+            if mic_duck_db is not None:
+                duck.db = float(mic_duck_db)
+            duck.duck_db = duck.db
+            for name in ("fade", "release", "hold", "lookahead", "min_open",
+                         "min_closed", "dominance_db"):
+                setattr(duck, f"duck_{name}", getattr(duck, name))
+            ducks = envelopes.duck_envelopes(grid, duck, 0.0)
+
+        extra = programme.shared_backoff(result.backoffs)
+        microphones = list(jobs)  # raidat; ``jobs`` on se mikä soi
+        if on_bus:
+            bus = os.path.join(workdir, "speech bus.wav")
+            _sum_to_mono(microphones, bus, ducks)
+            _through_bus(
+                bus, plugin_path, dict(plugin_params or {}), plugin_state, caching,
+                lambda share: tick(tracks_end + (75 - tracks_end) * share, "speech bus: plug-in"),
+            )
+            # Vaimennus on jo summassa, ja peruutus on kaikilla sama.
+            extra = {"speech bus": min(extra.values(), default=0.0)}
+            ducks = {}
+            jobs = [{
+                "key": "speech bus", "name": "speech bus", "speaker": "",
+                "track": placed(bus, "speech bus"), "source": bus, "target": bus,
+                "speech": True, "mono": True, "pan": 0.0, "pan_law": SPEECH_PAN_LAW,
+                "bit_depth": 32,
+            }]
+        voices = len(jobs)
+        if caching:
+            stem_cache.prune()
 
         ducked_by = {t["name"]: t.get("ducked") for t in music}
         for number, t in enumerate(music):
@@ -715,40 +854,24 @@ def mix(
                 "finished": True, "bit_depth": 32,
             })
 
-        ducks = {}
-        if mic_duck and grid is not None:
-            duck = SimpleNamespace(**{
-                name: getattr(masks, f"DUCK_{name.upper()}")
-                for name in ("db", "fade", "release", "hold", "lookahead",
-                             "min_open", "min_closed", "dominance_db")
-            }, duck=True)
-            if mic_duck_db is not None:
-                duck.db = float(mic_duck_db)
-            duck.duck_db = duck.db
-            for name in ("fade", "release", "hold", "lookahead", "min_open",
-                         "min_closed", "dominance_db"):
-                setattr(duck, f"duck_{name}", getattr(duck, name))
-            ducks = envelopes.duck_envelopes(grid, duck, 0.0)
-
         deliver = SimpleNamespace(
             target_lufs=target_lufs,
             program_peak_db=programme.PROGRAM_PEAK_DB,
             program_limit_budget_db=programme.PROGRAM_LIMIT_BUDGET_LU,
         )
-        extra = programme.shared_backoff(result.backoffs)
 
         # Pohjat käsitellyn puheen tasolle: kovin hetki ``BED_UNDER_SPEECH_DB``
         # puheen alla. Mitataan ketjun jälkeen, koska vain se pysyy
         # masteroinnin läpi — molemmat nostetaan samalla.
-        speech_jobs = jobs[: len(speech)]
-        music_jobs = jobs[len(speech):len(speech) + len(music)]
+        speech_jobs = jobs[:voices]
+        music_jobs = jobs[voices:voices + len(music)]
         if speech_jobs and music_jobs:
             gate = stems.anyone_speaking(grid, 0.0)
             spoken_level, _ = _loudness(speech_jobs, gate)
             if keep_music_level:
                 # Sama mittaus raakana: stemit sellaisina kuin ne tulivat.
                 raw_level, _ = _loudness(
-                    [dict(job, target=job["source"]) for job in speech_jobs], gate
+                    [dict(job, target=job["source"]) for job in microphones], gate
                 )
                 if spoken_level is not None and raw_level is not None:
                     change = keep_change(spoken_level, raw_level)
@@ -780,14 +903,14 @@ def mix(
             stems.Source(job["target"], [(0.0, seconds, 0.0)],
                          duck=ducks.get(job["speaker"]), pan=job["pan"],
                          pan_law=job["pan_law"])
-            for job in jobs[: len(speech)]
+            for job in jobs[:voices]
         ] + [
             stems.Source(job["target"], [(0.0, seconds, 0.0)], stereo=True,
                          ducked=ducked_by.get(job["key"]), carve_db=CARVE_DB)
-            for job in jobs[len(speech):len(speech) + len(music)]
+            for job in jobs[voices:voices + len(music)]
         ] + [
             stems.Source(job["target"], [(0.0, seconds, 0.0)], stereo=True)
-            for job in jobs[len(speech) + len(music):]
+            for job in jobs[voices + len(music):]
         ]
         tick(92, "writing the mix")
         _log("writing the mix")

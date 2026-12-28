@@ -126,6 +126,7 @@ class Mixer:
         from automixer.domain import room, shared
         from automixer.domain.bus import Bus
         from automixer.domain.processor import (
+            CentredProcessor,
             DuckingProcessor,
             GainProcessor,
             MicDuckProcessor,
@@ -283,11 +284,22 @@ class Mixer:
                     f"{len(speech_track_list)} microphones close under others"
                 )
 
+        # Väylällä kerran kaikille, ketjun ja panoroinnin jälkeen: ks.
+        # ``stems_mix._through_bus``. Yhdellä mikillä väylä on se raita.
+        on_bus = bool(speech_cfg.get("plugins_on_bus")) and len(speech_track_list) > 1
+        if on_bus:
+            if self.config.get("track_params") and speech_cfg.get("processors"):
+                update_progress(
+                    22, "  ! one run for all voices: per-track parameters are not used")
+            for p_cfg in speech_cfg.get("processors", []):
+                if p_cfg["type"] == "plugin":
+                    speech_bus.add_processor(CentredProcessor(self._create_processor(p_cfg)))
+
         for t in speech_track_list:
             # External plugins first: clean up before you amplify. Same order
             # as the shared chain's own, which runs its plug-in slot ahead of
             # everything else for the same reason.
-            for p_cfg in speech_cfg.get("processors", []):
+            for p_cfg in [] if on_bus else speech_cfg.get("processors", []):
                 if p_cfg["type"] == "plugin":
                     own = dict(p_cfg, params=track_plugin_params(
                         p_cfg, t.name, self.config.get("track_params", {})))
@@ -366,7 +378,7 @@ class Mixer:
         update_progress(30, "Applying spatial separation...")
         for t, pan in zip(speech_track_list, speaker_pans(len(speech_track_list)),
                           strict=True):
-            t.pan = pan
+            t.pan = 0.0 if on_bus else pan
 
         # 4. Bus Processing
         # Ad spot logic needs to be aware of the preview window
@@ -838,6 +850,12 @@ def main():
         "(dxRevive). Without a value, lists the installed plug-ins",
     )
     parser.add_argument(
+        "--speech-plugins-on-bus", action="store_true",
+        help="Run the speech plug-ins once on all voices together, before the music, "
+        "instead of on every track. Faster with several microphones; the voices then "
+        "sit in the middle and get one treatment",
+    )
+    parser.add_argument(
         "--music-plugins", nargs="*",
         help="Music bus plug-ins, same forms as --speech-plugins",
     )
@@ -1039,6 +1057,7 @@ def main():
                 "mic_duck_enabled": args.speech_mic_duck,
                 "mic_duck_db": args.mic_duck_db,
                 "processors": speech_processors,
+                "plugins_on_bus": args.speech_plugins_on_bus,
             },
             "music": {
                 "level_lufs": None if sessions else -30.0,
@@ -1135,6 +1154,7 @@ def _mix_session(args, path: str, loader=None) -> None:
         plugin_params=params,
         plugin_state=load_plugin_state(args.plugin_state) if args.plugin_state else "",
         track_params=parse_track_params(args.track_params),
+        speech_plugins_on_bus=args.speech_plugins_on_bus,
         high_pass=args.speech_hp,
         declick=args.speech_desmack,
         declick_sensitivity=args.speech_desmack_sensitivity,

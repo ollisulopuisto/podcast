@@ -295,6 +295,10 @@ class AutomixerApp(TrackRoleActions, KeysHelp, App):
                     Input(placeholder="🔍 Search plugins...", id="plugin_search"),
                     Label("Add to SPEECH tracks:"),
                     SelectionList(id="speech_plugin_list"),
+                    Checkbox(
+                        "Run once on all voices together (speech bus), not on every track",
+                        id="speech_plugins_on_bus",
+                    ),
                     Label("Add to MUSIC bus:"),
                     SelectionList(id="music_plugin_list"),
                     Label("Parameters (Optional):"),
@@ -595,6 +599,7 @@ class AutomixerApp(TrackRoleActions, KeysHelp, App):
         s_bus["peak_enabled"] = self.query_one("#speech_peak_enable", Checkbox).value
         s_bus["lev_enabled"] = self.query_one("#speech_lev_enable", Checkbox).value
         s_bus["plugin_paths"] = list(self.selected_speech_plugins)
+        s_bus["plugins_on_bus"] = self.query_one("#speech_plugins_on_bus", Checkbox).value
         m_bus = self.config["buses"]["music"]
         m_bus["carve_enabled"] = self.query_one("#music_carve_enable", Checkbox).value
         m_bus["carve_strength"] = float(

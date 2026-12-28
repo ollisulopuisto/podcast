@@ -349,6 +349,23 @@ class ExternalPluginProcessor(Processor):
         return mx.array(done[0] if mono else done.T)
 
 
+class CentredProcessor(Processor):
+    """Monoprosessori puheväylälle, jonka kaikki raidat ovat keskellä.
+
+    Väylän summa on stereo, ja keskelle panoroitu mono on kummassakin kanavassa
+    sama −3 dB:n vakioteholla (``Bus.process``). Se puretaan monoksi, koska
+    Earshot ottaa yhden kanavan, ja palautetaan samalla tasolla.
+    """
+
+    def __init__(self, inner: Processor):
+        self.inner = inner
+
+    def process(self, signal: mx.array, sr: int, progress_callback=None) -> mx.array:
+        root = float(np.sqrt(2.0))
+        mono = self.inner.process(signal[:, 0] * root, sr, progress_callback)
+        return mx.stack([mono / root, mono / root], axis=-1)
+
+
 class SpeechChainProcessor(Processor):
     """Koko puheketju kerralla, jaetusta kirjastosta.
 
