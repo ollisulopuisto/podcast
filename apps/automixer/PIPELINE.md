@@ -84,6 +84,10 @@ one person's chain does cannot reach another's.
    measured, and a second limiter in front of ours would quietly undo the
    ceiling guarantee with nothing to say so.
 
+   Tracks tagged with the same plug-in (`--track-plugin`) are summed here, after
+   their own bleed removal, matched in level and ducked, and it runs once on the
+   sum (`stems_mix._shared_run`). From there on they are one track.
+
    With `--speech-plugins-on-bus` this step is left out here and runs once on
    the mono sum of all speech tracks, after their chains, balance and
    microphone ducking and before mastering (`stems_mix._through_bus`). The

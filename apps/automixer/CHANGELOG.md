@@ -8,6 +8,9 @@ and this project adheres to Calendar Versioning (CalVer).
 ## [Unreleased]
 
 ### Added
+- **Tag tracks with a plug-in, and those that share it are run as one:** `--track-plugin "Olli=earshot" --track-plugin "Tuija=earshot"`. The tracks are summed before the levelling and the plug-in runs once on them; a track tagged alone, or with `#2`, gets its own run. For kuulas folders and Hindenburg sessions, on the command line.
+
+### Added
 - **Speech plug-ins can run once on all voices together** instead of on every track: `--speech-plugins-on-bus`, or the checkbox in the Plugins tab. With several microphones Earshot then runs once instead of once per microphone. The voices sit in the middle and get one treatment. Off by default.
 
 ## [2026.12.28.1] - 2026-12-28
