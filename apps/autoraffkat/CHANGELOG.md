@@ -13,6 +13,10 @@ and this project adheres to Calendar Versioning (CalVer).
 - A newer Earshot can be offered without refusing the one you have. Nothing is offered yet: 26.12.27.2 is still the newest this app knows.
 - Uudempaa Earshotia voidaan tarjota hylkäämättä nykyistä. Vielä ei tarjota mitään: 26.12.27.2 on yhä uusin, jonka sovellus tuntee.
 
+### Fixed
+- **Tracks are processed again after Earshot is updated.** autoraffkat did not notice the update, and the old results stayed in use. Tracks made with Earshot before this version are processed once more.
+- **Raidat käsitellään uudelleen, kun Earshot on päivitetty.** autoraffkat ei huomannut päivitystä, ja vanhat tulokset jäivät käyttöön. Ennen tätä versiota Earshotilla tehdyt raidat käsitellään kerran uudelleen.
+
 ### Changed
 - An Earshot installed some other way than with uv or pip is left alone: the button does not offer to replace it.
 - Muulla tavalla kuin uv:lla tai pipillä asennettu Earshot jätetään rauhaan: nappi ei tarjoudu korvaamaan sitä.

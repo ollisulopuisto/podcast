@@ -279,8 +279,8 @@ on the whole track and runs every time. It is cheap.
     Earshot's measurement); the chain never does that, it takes the result whole.
   - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
     of tracks is stopped at midnight.
-  - autoraffkat does not notice that Earshot was updated: process again by hand. (A plug-in's
-    update is not noticed either. automixer's cache does notice Earshot's.)
+  - Both apps process again after Earshot is updated: automixer's cache and autoraffkat's
+    stamp have its version and commit.
   - Not checked: Earshot started from the signed, packaged apps; kuulas.
 - Music beds exported from Ableton without fades, so the plateau and the
   fade shape can be matched to the user's own instead of baked-in ones.

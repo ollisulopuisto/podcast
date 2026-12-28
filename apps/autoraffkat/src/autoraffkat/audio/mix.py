@@ -34,7 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
-from speechmix import chain, envelopes, programme, stems
+from speechmix import chain, earshot, envelopes, programme, stems
 from speechmix import timeline as timeline_lib
 from speechmix.binaries import get_binary_path
 from speechmix.chain import ChainError
@@ -127,6 +127,8 @@ def fingerprint(job: dict, settings: AudioSettings) -> str:
         plugin_stamp = os.path.getmtime(plugin_path) if plugin_path else 0.0
     except OSError:
         plugin_stamp = 0.0
+    if plugin_path == earshot.SPEC:  # ei polku: versio luetaan asennuksesta käynnistämättä
+        plugin_stamp = earshot.installed(earshot.program() or "")
     try:
         st = os.stat(job["source"])
         source = [os.path.abspath(job["source"]), st.st_size, st.st_mtime_ns]

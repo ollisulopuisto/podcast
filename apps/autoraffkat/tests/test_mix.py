@@ -249,6 +249,31 @@ def test_every_setting_changes_the_fingerprint(tmp_path, monkeypatch):
         assert mix.fingerprint(job, changed) != before, name
 
 
+def test_an_updated_earshot_makes_its_old_results_stale(tmp_path, monkeypatch):
+    """Sivu lupaa päivityksen jälkeen uuden käsittelyn. Earshotilla ei ole polkua
+    jonka muokkausaika kertoisi siitä: ``earshot:route`` ei ole tiedosto."""
+    from speechmix import earshot
+
+    monkeypatch.setattr(mix, "stamp_dir", lambda: tmp_path)
+    monkeypatch.setattr(earshot, "program", lambda: "/x/bin/earshot")
+    now = {"version": "26.12.27.2", "commit": "a"}
+    monkeypatch.setattr(earshot, "installed", lambda path: dict(now))
+    source, target = tmp_path / "a.wav", tmp_path / "a [mix].wav"
+    source.write_bytes(b"x")
+    target.write_bytes(b"y")
+    job = {"source": str(source), "target": str(target), "target_lufs": -20.0,
+           "gain_db": 0.0, "speech": True, "weight": 1.0}
+    with_it, without = AudioSettings(plugin_path=earshot.SPEC), AudioSettings()
+    plain = mix.fingerprint(job, without)
+    mix.write_stamp(job, with_it)
+    assert mix.is_fresh(job, with_it)
+    now["version"] = "26.12.30.1"
+    assert not mix.is_fresh(job, with_it)
+    now.update(version="26.12.27.2", commit="b")
+    assert not mix.is_fresh(job, with_it), "sama numero, toinen koodi"
+    assert mix.fingerprint(job, without) == plain, "muita Earshot ei koske"
+
+
 def test_is_fresh_notices_a_settings_change(tmp_path, monkeypatch):
     """Muokkausaika ei tiedä liitännäisen vaihdosta mitään.
 
