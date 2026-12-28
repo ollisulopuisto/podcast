@@ -277,10 +277,11 @@ on the whole track and runs every time. It is cheap.
   - A restored call beside another microphone that hears the same voice has not been tested.
     Sidon's result cannot be mixed with its own input (half and half loses 2.5 dB, by
     Earshot's measurement); the chain never does that, it takes the result whole.
-  - **Done (unreleased), once for all voices:** `--speech-plugins-on-bus`, off by default. **Not
+  - **Done (2026.12.28.2), once for all voices:** `--speech-plugins-on-bus`, off by default. **Not
     checked:** with Earshot itself, or by ear against a run per track. It hears the speech after
-    our compression, which Earshot was not measured on. Asked for by kuulas and not decided:
-    groups of tracks that share a run.
+    our compression, which Earshot was not measured on. The
+    owner's idea (2026-12-28), not built: buses you make yourself, with chosen tracks, and an
+    effect on the bus at a chosen stage. This flag is one fixed case of it.
   - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
     of tracks is stopped at midnight.
   - Both apps process again after Earshot is updated: automixer's cache and autoraffkat's
