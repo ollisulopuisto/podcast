@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.28.2] - 2026-12-28
+
 ### Added
 - **An Earshot install can be cancelled.** Cancelled while it downloads, an update leaves the old Earshot working.
 - **Earshotin asennuksen voi perua.** Latauksen aikana peruttu päivitys jättää vanhan Earshotin toimimaan.
