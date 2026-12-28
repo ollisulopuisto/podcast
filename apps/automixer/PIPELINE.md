@@ -84,6 +84,11 @@ one person's chain does cannot reach another's.
    measured, and a second limiter in front of ours would quietly undo the
    ceiling guarantee with nothing to say so.
 
+   With `--speech-plugins-on-bus` this step is left out here and runs once on
+   the mono sum of all speech tracks, after their chains, balance and
+   microphone ducking and before mastering (`stems_mix._through_bus`). The
+   plug-in then hears compressed speech, and the voices stay in the middle.
+
 3. **The shared speech chain** (`speechmix.chain.process`) — one call
    1. **High-pass**, 80 Hz, 4th order.
    2. **De-click**, calibrated on findings per second. Lip smacks are a few a

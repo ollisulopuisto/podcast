@@ -7,6 +7,9 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- **Speech plug-ins can run once on all voices together** instead of on every track: `--speech-plugins-on-bus`, or the checkbox in the Plugins tab. With several microphones Earshot then runs once instead of once per microphone. The voices sit in the middle and get one treatment. Off by default.
+
 ## [2026.12.28.1] - 2026-12-28
 
 ### Changed
