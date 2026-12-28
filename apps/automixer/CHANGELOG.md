@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.28.3] - 2026-12-28
+
 ### Added
 - **Tag tracks with a plug-in, and those that share it are run as one:** `--track-plugin "Olli=earshot" --track-plugin "Tuija=earshot"`. The tracks are summed before the levelling and the plug-in runs once on them; a track tagged alone, or with `#2`, gets its own run. For kuulas folders and Hindenburg sessions, on the command line.
 
