@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.28.1] - 2026-12-28
+
 ### Added
 - **Install or update Earshot with a button** in *Restoration plug-in*, instead of a line in Terminal. The button shows when Earshot is missing or older than the app accepts. It needs uv, takes minutes and runs in the background; it does not start while audio is being processed.
 - **Earshotin voi asentaa tai päivittää napilla** kohdassa *Palautusliitännäinen*, ilman Päätettä. Nappi näkyy, kun Earshot puuttuu tai on vanhempi kuin sovellus hyväksyy. Se tarvitsee uv-ohjelman, kestää minuutteja ja toimii taustalla; se ei käynnisty kesken äänen käsittelyn.

@@ -470,7 +470,7 @@ control audit:
 - **Done (2026.12.23.6), the same for the import and trailer pages:** soft buttons, colour only
   on a sync that needs checking, names on the trailer frames, piece actions on the piece in hand,
   joined buttons for a choice of one. Checked in headless Chrome; the packaged app is not checked.
-- **Done (unreleased), Selkeä's Motion, Feedback and Messages:** changed shots flash, undo names what
+- **Done (2026.12.28.1), Selkeä's Motion, Feedback and Messages:** changed shots flash, undo names what
   it undid, insert changes are undoable, pressed buttons, Selkeä's times. Checked in headless Chrome in
   both themes and with reduced motion on a synthetic project. **Not checked:** the packaged app
   (WebKit), a real episode. **Open:** an Animation setting (full, subtle, off); F6 between panels; a
@@ -496,7 +496,7 @@ control audit:
   later, not between 00:00 and 07:00 Helsinki time. What is open is listed once, in automixer's
   `ROADMAP.md` ("Earshot in place of dxRevive"). **Not checked:** the hint in the settings by eye, a
   real episode by ear, Earshot started from the packaged app.
-- **Done (unreleased), a button that installs or updates Earshot** (`speechmix.earshot.state` and `install`,
+- **Done (2026.12.28.1), a button that installs or updates Earshot** (`speechmix.earshot.state` and `install`,
   the README's own line). Tried with a stand-in for uv, and uv itself with a tiny tool that it moved from one
   commit to the next. **Not checked:** the real download, from the page or from the packaged app.
 - **Open, owner's decision:** `--set globals.rhythm=hectic` (CLI and API) changes only the label, not
