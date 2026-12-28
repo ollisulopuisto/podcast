@@ -158,3 +158,13 @@ def test_a_session_keeps_the_clip_gain_and_tells_it(tmp_path):
     assert _lufs(audio, (1, 7)) - _lufs(audio, (10, 16)) == pytest.approx(9.0, abs=0.1)
     assert _lufs(audio, (1, 7)) == pytest.approx(-16.0, abs=0.2), "the fader is not applied"
     assert [round(g, 3) for _, _, g in track["clip_gains"]] == [0.0, -9.0]
+
+
+@pytest.mark.parametrize(("tell", "said"), [(True, False), (False, True)])
+def test_the_fader_is_not_called_unapplied_when_it_is_in_the_file(tmp_path, tell, said):
+    """kuulas, 2026-12-28: its stems for automixer have the fader in them, and clip_gains
+    says so. The note claimed that it was not applied."""
+    folder = _folder(tmp_path)
+    _add(folder, (FIRST, _clip(-20), -3.0), tell=tell)
+    _edit(folder, lambda d: d["tracks"][-1].update(gain_db=-3.0))
+    assert any("klipit: gain_db" in note for note in stem_folder.load(folder).notes) is said

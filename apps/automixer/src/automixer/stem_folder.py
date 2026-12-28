@@ -182,7 +182,7 @@ def load(path, _workdir=None, rate: int = RATE) -> Loaded:
                 f"{name}: a {kind} stem must be stereo, the file has {info.channels} channel(s)"
             )
         gain = entry.get("gain_db") or 0.0
-        if gain:
+        if gain and "clip_gains" not in entry:  # muuten fader on jo tiedostossa
             loaded.notes.append(
                 f"{name}: gain_db {gain:+.1f} is the track fader and is not applied "
                 "(as in a session)"
