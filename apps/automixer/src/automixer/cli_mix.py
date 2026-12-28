@@ -660,6 +660,45 @@ def _resolve_plugin_args(args, parser) -> None:
                 print(f"  {flag}: {pick['name']}  ({pick['path']})")
             resolved.append(pick["path"])
         setattr(args, dest, resolved)
+    if getattr(args, "track_plugin", None):
+        args.track_plugin = _resolve_track_plugins(args, parser)
+
+
+def _resolve_track_plugins(args, parser) -> list[dict]:
+    """``RAITA=LIITÄNNÄINEN[#AJO]`` -> ``stems_mix.mix``in ``track_plugins``.
+
+    Yksi raita lippua kohti ja jako viimeisestä ``=``:stä, koska raidan nimessä voi
+    olla mitä tahansa, myös pilkku tai yhtäsuuruusmerkki.
+    """
+    from speechmix import chain, earshot
+
+    if args.speech_plugins_on_bus:
+        parser.error("--track-plugin and --speech-plugins-on-bus exclude each other")
+    installed, paths = chain.plugins(), {}
+    asked = parse_plugin_params(args.plugin_params)
+    tags = []
+    for text in args.track_plugin:
+        track, _, wanted = text.rpartition("=")
+        name, _, run = wanted.partition("#")
+        track, name = track.strip(), name.strip()
+        if not track or not name:
+            parser.error(f"--track-plugin: '{text}' is not TRACK=PLUGIN or TRACK=PLUGIN#RUN")
+        if name not in paths:
+            found = chain.find_plugin(name, installed)
+            if len(found) != 1:
+                parser.error(
+                    f"--track-plugin: '{name}' "
+                    + ("matches several plug-ins" if found else "is not an installed plug-in"))
+            paths[name] = found[0]["path"]
+            print(f"  --track-plugin: {found[0]['name']}  ({found[0]['path']})")
+        path = paths[name]
+        params = next((values for key, values in asked.items()
+                       if key in os.path.basename(path).lower()), {})
+        tags.append({"track": track, "plugin": path, "run": run.strip(), "params": params})
+    used = {tag["plugin"] for tag in tags} | set(args.speech_plugins or [])
+    if args.plugin_state and len(used - {earshot.SPEC}) > 1:
+        parser.error("--track-plugin: --plugin-state is for one plug-in, and there are several")
+    return tags
 
 
 def main():
@@ -856,6 +895,13 @@ def main():
         "sit in the middle and get one treatment",
     )
     parser.add_argument(
+        "--track-plugin", action="append", metavar="TRACK=PLUGIN[#RUN]",
+        help="Tag one speech track with a plug-in; repeat for more. Tracks with the same "
+        "plug-in are summed and it runs once on them, before the levelling; from there on "
+        "they are one voice. Add #2 to give a track a run of its own. For a session or a "
+        "kuulas folder. Other tracks get --speech-plugins, if any",
+    )
+    parser.add_argument(
         "--music-plugins", nargs="*",
         help="Music bus plug-ins, same forms as --speech-plugins",
     )
@@ -971,6 +1017,8 @@ def main():
             return
         _mix_session(args, sessions[0])
         return
+    if args.track_plugin:
+        parser.error("--track-plugin works with a kuulas folder or a Hindenburg session")
     if args.output is None:
         args.output = "final_mix.wav"
 
@@ -1155,6 +1203,7 @@ def _mix_session(args, path: str, loader=None) -> None:
         plugin_state=load_plugin_state(args.plugin_state) if args.plugin_state else "",
         track_params=parse_track_params(args.track_params),
         speech_plugins_on_bus=args.speech_plugins_on_bus,
+        track_plugins=args.track_plugin or (),
         high_pass=args.speech_hp,
         declick=args.speech_desmack,
         declick_sensitivity=args.speech_desmack_sensitivity,

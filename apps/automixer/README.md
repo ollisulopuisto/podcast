@@ -267,6 +267,20 @@ apart, everyone gets the same treatment, and per-track parameters are not used. 
 are levelled and the silent microphones closed first. With one microphone there is no
 difference. Compare the two by ear before you settle on it.
 
+To choose the tracks, tag them. Tracks with the same plug-in are summed and it runs once
+on them; a track tagged alone gets its own run, and the rest get none (or
+`--speech-plugins`, if given):
+
+```bash
+automixer "export folder" --track-plugin "Olli=earshot" --track-plugin "Tuija=earshot" \
+  --track-plugin "Antto=earshot#2"        # #2: a run of its own
+```
+
+Here the plug-in runs before the levelling, as on a single track, and the summed tracks
+are one voice from there on: one level, one place in the stereo picture. Mic bleed is
+removed and the voices are brought to the same level first (`--balance-speakers-max-db`
+limits that). For a kuulas folder or a Hindenburg session, on the command line.
+
 ### **Earshot**
 [Earshot](https://github.com/ollisulopuisto/earshot) is an open restorer that can stand in
 for dxRevive: `--speech-plugins earshot`. It listens to each track and settles on what

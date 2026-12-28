@@ -279,9 +279,11 @@ on the whole track and runs every time. It is cheap.
     Earshot's measurement); the chain never does that, it takes the result whole.
   - **Done (2026.12.28.2), once for all voices:** `--speech-plugins-on-bus`, off by default. **Not
     checked:** with Earshot itself, or by ear against a run per track. It hears the speech after
-    our compression, which Earshot was not measured on. The
-    owner's idea (2026-12-28), not built: buses you make yourself, with chosen tracks, and an
-    effect on the bus at a chosen stage. This flag is one fixed case of it.
+    our compression, which Earshot was not measured on.
+  - **Done (unreleased), tagged tracks share a run:** `--track-plugin TRACK=PLUGIN[#RUN]`, the
+    owner's idea (2026-12-28): tracks with the same tag are a bus, summed before the levelling.
+    For kuulas folders and Hindenburg sessions. **Not checked:** with Earshot itself, by ear, or
+    how one leveller treats several people. **Open:** the terminal interface and plain files.
   - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
     of tracks is stopped at midnight.
   - Both apps process again after Earshot is updated: automixer's cache and autoraffkat's
