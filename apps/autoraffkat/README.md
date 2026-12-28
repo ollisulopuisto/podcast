@@ -322,7 +322,9 @@ same name in another plug-in would land on the wrong control.
 [Earshot](https://github.com/ollisulopuisto/earshot) is an open restorer that can stand in
 for a plug-in such as dxRevive. Press **Install Earshot** under *Sound → More settings → Restoration
 plug-in* (Apple silicon Macs; it needs [uv](https://docs.astral.sh/uv)), or run the same line in Terminal. The
-button says **Update Earshot** when yours is older than the app accepts. Earshot never updates by itself:
+button says **Update Earshot** when yours is older than the app accepts, or works but a newer one is
+recommended; after an update, tracks are processed again. An install can be cancelled. Earshot never
+updates by itself:
 
 ```bash
 uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@947c8765e7680fb818b74dfdcd70868b416aa4db"

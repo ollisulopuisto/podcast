@@ -7,6 +7,16 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Added
+- **An Earshot install can be cancelled.** Cancelled while it downloads, an update leaves the old Earshot working.
+- **Earshotin asennuksen voi perua.** Latauksen aikana peruttu päivitys jättää vanhan Earshotin toimimaan.
+- A newer Earshot can be offered without refusing the one you have. Nothing is offered yet: 26.12.27.2 is still the newest this app knows.
+- Uudempaa Earshotia voidaan tarjota hylkäämättä nykyistä. Vielä ei tarjota mitään: 26.12.27.2 on yhä uusin, jonka sovellus tuntee.
+
+### Changed
+- An Earshot installed some other way than with uv or pip is left alone: the button does not offer to replace it.
+- Muulla tavalla kuin uv:lla tai pipillä asennettu Earshot jätetään rauhaan: nappi ei tarjoudu korvaamaan sitä.
+
 ## [2026.12.28.1] - 2026-12-28
 
 ### Added

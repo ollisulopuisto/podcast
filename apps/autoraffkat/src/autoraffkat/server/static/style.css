@@ -1021,5 +1021,5 @@ tr.shot-flash.still td:last-child::after { border-right-width: 2px; }
 
 /* Earshotin asennus tai päivitys liitännäiskentän alla. */
 .earshot-line { margin: 10px 0; }
-.earshot-line button { margin: 8px 0; }
+.earshot-line button { margin: 8px 8px 8px 0; }
 .earshot-line .error { color: var(--danger-text); overflow-wrap: anywhere; }

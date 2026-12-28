@@ -499,6 +499,11 @@ control audit:
 - **Done (2026.12.28.1), a button that installs or updates Earshot** (`speechmix.earshot.state` and `install`,
   the README's own line). Tried with a stand-in for uv, and uv itself with a tiny tool that it moved from one
   commit to the next. **Not checked:** the real download, from the page or from the packaged app.
+- **Done (unreleased), optional Earshot updates and cancelling:** `VERSION` beside `MIN_VERSION`, the state read
+  from the installed files, `install(cancelled=…)`. The states and the reading come from kuulas's
+  `earshot_setup.py`. uv 0.14.0 stopped while building left the old tool working (tried with a tiny tool).
+  **Not checked:** stopping it while it replaces files, the last seconds, which may leave Earshot to be
+  installed again; the real download.
 - **Open, owner's decision:** `--set globals.rhythm=hectic` (CLI and API) changes only the label, not
   the cut; `RHYTHM_PRESET_VALUES` holds the missing values and only a test reads it. Should a preset
   replace values that were set by hand?

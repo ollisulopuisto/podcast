@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -73,7 +74,9 @@ FAKE = """
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     """An installed Earshot that halves the level, at noon."""
-    program = tmp_path / "earshot"
+    program = tmp_path / "tool" / "bin" / "earshot"
+    program.parent.mkdir(parents=True)
+    packages = tmp_path / "tool" / "lib" / "python3.13" / "site-packages"
     program.write_text(textwrap.dedent(FAKE).lstrip().format(
         python=sys.executable, here=str(tmp_path)))
     program.chmod(program.stat().st_mode | stat.S_IXUSR)
@@ -85,12 +88,21 @@ def fake(tmp_path, monkeypatch):
         found.plan.update(changes)
         (tmp_path / "plan.json").write_text(json.dumps(found.plan))
 
+    def metadata(version, commit="0" * 40):
+        """What pip and uv write beside a program; None for one put there by hand."""
+        shutil.rmtree(packages, ignore_errors=True)
+        if version:
+            info = packages / f"earshot-{version}.dist-info"
+            info.mkdir(parents=True)
+            (info / "direct_url.json").write_text(json.dumps({"vcs_info": {"commit_id": commit}}))
+
     def check(**changes):
         found.plan["check"].update(changes)
         plan()
+        metadata(found.plan["check"]["version"])
 
-    found.set, found.check = plan, check
-    plan()
+    found.set, found.check, found.metadata = plan, check, metadata
+    check()
     monkeypatch.setattr(earshot, "supported", lambda: True)
     monkeypatch.setattr(earshot, "program", lambda: str(program))
     monkeypatch.setattr(earshot, "now", lambda: NOON)
@@ -395,15 +407,56 @@ def test_the_state_says_what_the_user_can_do(fake, monkeypatch):
     assert earshot.state()["state"] == "ready"
     fake.check(version="26.12.26.1")
     assert earshot.state() == {
-        "state": "old", "version": "26.12.26.1", "wanted": "26.12.27.2", "command": earshot.INSTALL}
+        "state": "old", "version": "26.12.26.1", "needed": "26.12.27.2",
+        "wanted": "26.12.27.2", "command": earshot.INSTALL}
     monkeypatch.setattr(earshot, "program", lambda: None)
     assert earshot.state()["state"] == "missing"
     monkeypatch.setattr(earshot, "supported", lambda: False)
     assert earshot.state()["state"] == "unsupported"
 
 
-def test_a_broken_earshot_can_be_installed_again(fake, monkeypatch):
-    monkeypatch.setattr(earshot, "program", lambda: "/usr/bin/false")
+def test_a_newer_recommended_version_is_offered_and_the_older_one_still_works(fake, monkeypatch):
+    monkeypatch.setattr(earshot, "VERSION", (26, 12, 30, 1))
+    said = earshot.state()
+    assert (said["state"], said["version"], said["wanted"]) == ("outdated", "26.12.27.2", "26.12.30.1")
+    assert earshot.check()["version"] == "26.12.27.2", "a mix is not refused"
+    fake.check(version="26.12.26.1")
+    assert earshot.state()["state"] == "old"
+    fake.check(version="27.1.1.1")
+    assert earshot.state()["state"] == "ready", "one newer than ours is left alone"
+
+
+def test_the_recommended_commit_is_current_whatever_it_calls_itself(fake, monkeypatch):
+    monkeypatch.setattr(earshot, "VERSION", (26, 12, 30, 1))
+    fake.metadata("26.12.27.2", earshot.COMMIT)
+    assert earshot.state()["state"] == "ready"
+
+
+def test_the_recommended_version_is_never_below_the_needed_one():
+    assert earshot.VERSION >= earshot.MIN_VERSION
+
+
+def test_only_one_that_looks_current_is_started_to_see_that_it_works(fake, monkeypatch):
+    """Starting it loads PyTorch, so what its files tell is not asked from it."""
+    calls = fake.folder / "calls.txt"
+    fake.check(version="26.12.26.1")
+    earshot.state()
+    fake.check(version="26.12.27.2")
+    assert earshot.state(start=False)["state"] == "ready"
+    assert not calls.exists()
+    earshot.state()
+    assert calls.exists()
+
+
+def test_one_installed_by_hand_is_not_judged(fake):
+    fake.metadata(None)
+    said = earshot.state()
+    assert (said["state"], said["version"]) == ("unknown", "")
+    assert not (fake.folder / "calls.txt").exists()
+
+
+def test_a_broken_earshot_can_be_installed_again(fake):
+    fake.check(usable=False, problems=["no torch"])
     assert earshot.state()["state"] == "missing"
 
 
@@ -413,6 +466,49 @@ def test_installing_runs_exactly_the_line_the_readme_shows(fake, uv):
     assert said.read_text().splitlines() == [
         "tool", "install", "--python", "3.13",
         f"earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@{earshot.COMMIT}"]
+
+
+def test_a_cancelled_install_ends_uv_and_what_uv_started(fake, uv, tmp_path):
+    uv()
+    ready, pid = tmp_path / "ready", tmp_path / "child"
+    Path(earshot.installer()).write_text(
+        f"#!/bin/sh\nsleep 60 &\necho $! > {pid}\ntouch {ready}\nwait\n")
+    before = time.monotonic()
+    with pytest.raises(earshot.InstallCancelled):
+        earshot.install(cancelled=ready.exists)
+    assert time.monotonic() - before < 15
+    child = int(pid.read_text())
+    for _ in range(100):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("what uv had started went on")
+
+
+def test_an_install_cancelled_before_it_began_starts_nothing(fake, uv):
+    said = uv()
+    with pytest.raises(earshot.InstallCancelled):
+        earshot.install(cancelled=lambda: True)
+    assert not said.exists()
+
+
+def test_the_host_hears_what_uv_says(fake, uv):
+    uv(fails="error: no network")
+    heard = []
+    with pytest.raises(chain.ChainError):
+        earshot.install(heard=heard.append)
+    assert heard == ["Resolving", "error: no network"]
+
+
+def test_an_install_that_never_ends_is_stopped(fake, uv, monkeypatch):
+    uv()
+    Path(earshot.installer()).write_text("#!/bin/sh\nsleep 60\n")
+    monkeypatch.setattr(earshot, "INSTALL_S", 0.3)
+    with pytest.raises(chain.ChainError, match="not installed"):
+        earshot.install()
 
 
 def test_a_failed_install_says_uvs_reason(fake, uv):
