@@ -7,6 +7,8 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+## [2026.12.28.1] - 2026-12-28
+
 ### Changed
 - Earshot 26.12.27.2 or later is needed: on calls it keeps short replies that earlier versions dropped, without putting noises back. The README has the new install line.
 - README: allow Earshot one to four times each track's length, not about its length.
