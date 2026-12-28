@@ -7,6 +7,12 @@ and this project adheres to Calendar Versioning (CalVer).
 
 ## [Unreleased]
 
+### Changed
+- **A finished (MASTERED) track is brought to the speech with one gain.** Its clips keep their levels against each other, and a clip you turned down stays down. If its peaks leave no room it stays quieter, with a warning. From a kuulas folder this needs a kuulas that writes the clips' gains; until then the level is not changed.
+
+### Fixed
+- A finished clip turned down in a Hindenburg session played at its full level.
+
 ## [2026.12.28.2] - 2026-12-28
 
 ### Added

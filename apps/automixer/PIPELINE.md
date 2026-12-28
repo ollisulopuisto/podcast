@@ -154,10 +154,15 @@ samples out.
 
 Finished audio (a stem whose name has `MASTERED`, or `"kind": "mastered"` in a
 kuulas `tracks.json`; stereo). It skips sections 1 and 2 entirely: no gate,
-restoration, levelling, ducking, carving or bed fitting. It enters the sum as it
-is and is never taken for music, even when stereo. It is in the sum, so section
-3 still measures it and limits it with everything else; the one shared
-normalisation gain applies to it too.
+restoration, levelling, ducking, carving or bed fitting. It is never taken for
+music, even when stereo.
+
+It gets one constant gain (`stems_mix.as_is_change`): the target minus the
+track's loudness, measured with each clip's own gain undone, so clips keep their
+differences and one turned down by hand stays down. The gain stops 0.1 dB short
+of the ceiling at the track's highest true peak. The programme's lift and rides do
+not touch it; the limiter's curve does, where the sum with other tracks is over
+the ceiling. No gain without speech, or when a folder does not give `clip_gains`.
 
 ## 3. Master
 

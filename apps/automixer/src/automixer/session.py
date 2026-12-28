@@ -21,6 +21,7 @@ raidoista.
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from dataclasses import dataclass, field
@@ -181,6 +182,7 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
         mastered = _is_mastered(track)
         out = np.zeros((n, 2 if music or mastered else 1), dtype=np.float32)
         depth = np.zeros(n, dtype=np.float32)
+        clip_gains = []
         for clip in clips:
             try:
                 audio = _slice(clip.path, clip.file_offset, clip.length, rate)
@@ -190,9 +192,13 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
             env = envelope(len(audio) / rate, rate, clip.ramps, clip.fade_in,
                            clip.fade_out)[: len(audio)]
             if mastered:
-                # Valmis ääni: oma taso, ei sovitusta eikä vaimennuskäyrää.
+                # Valmis ääni: ei sovitusta eikä vaimennuskäyrää, mutta alueen oma
+                # taso pysyy (ilman raidan faderia, kuten puheella).
                 audio = audio if audio.shape[1] == 2 else np.repeat(audio[:, :1], 2, axis=1)
-                gain = 1.0
+                gain = clip.gain / clip.track_gain if clip.track_gain else clip.gain
+                if gain > 0.0:
+                    clip_gains.append((int(round(clip.start * rate)), len(audio),
+                                       20.0 * math.log10(gain)))
             elif music:
                 audio = audio if audio.shape[1] == 2 else np.repeat(audio[:, :1], 2, axis=1)
                 audio = audio * np.float32(_music_scale(audio, env, rate, meter))
@@ -220,6 +226,8 @@ def load(path, workdir, rate: int = 48000) -> Loaded:
             "path": str(target),
             "type": "mastered" if mastered else "music" if music else "speech",
         }
+        if mastered:
+            entry["clip_gains"] = clip_gains
         if music:
             # Vaimennus tasanteesta, dB, 20 Hz:n välein (``Source.ducked``).
             step = rate // DEPTH_HZ

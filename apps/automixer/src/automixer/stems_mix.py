@@ -227,6 +227,49 @@ def _loudness(jobs: list[dict], gate=None) -> tuple[float | None, float | None]:
     return meter.value(keep=keep), loud
 
 
+#: Väli kattoon, dB, jottei katon käyrä koske As Is -raitaan pyöristyksen takia.
+AS_IS_PEAK_MARGIN_DB = 0.1
+
+
+def as_is_change(path: str, clip_gains, target_lufs: float) -> tuple[float, float, float] | None:
+    """Valmiin raidan yksi vahvistus: ``(mitattu LUFS, muutos dB, vajaa dB)``.
+
+    Omistajan sääntö (2026-12-28): klippien keskinäiset tasot säilyvät ja koko raita
+    tuodaan puheen tasolle, mutta käsin hiljennetty klippi pysyy hiljaisena. Siksi taso
+    mitataan niin kuin klippien vahvistukset olisivat nollassa, ja muutos tehdään
+    raitaan sellaisena kuin se on. Muutos jää vajaaksi jos huiput osuisivat kattoon:
+    rajoitin muuttaisi muutakin kuin tason. ``None``: raita on hiljaa.
+    """
+    import numpy as np
+    from pedalboard.io import AudioFile
+
+    from speechmix.meter import IntegratedMeter
+
+    with AudioFile(path) as handle:
+        rate, frames = int(handle.samplerate), handle.frames
+        meter, peak = IntegratedMeter(rate), 0.0
+        position, step = 0, 60 * rate
+        while position < frames:
+            block = np.atleast_2d(handle.read(min(step, frames - position)))
+            count = block.shape[-1]
+            peak = max(peak, chain.true_peak(block))
+            undo = np.full(count, np.inf, dtype=np.float32)
+            for start, length, gain in clip_gains:
+                low, high = max(0, start - position), min(count, start + length - position)
+                if low < high:  # päällekkäin: kovempi klippi määrää
+                    undo[low:high] = np.minimum(undo[low:high], 10.0 ** (-gain / 20.0))
+            undo[np.isinf(undo)] = 1.0
+            meter.add(block * undo)
+            position += count
+    level = meter.value()
+    if level is None or not math.isfinite(level) or peak <= 0.0:
+        return None
+    wanted = target_lufs - level
+    room = programme.PROGRAM_PEAK_DB - AS_IS_PEAK_MARGIN_DB - 20.0 * math.log10(peak)
+    change = min(wanted, room)
+    return level, round(change, 2), round(wanted - change, 2)
+
+
 def own_voice(lanes) -> dict:
     """Puhuja -> milloin **oma** ääni: aktiivinen ja enintään
     ``masks.DUCK_DOMINANCE_DB`` kovimman alla. Toisen puhujan vuoto on
@@ -840,7 +883,7 @@ def mix(
             })
 
         for number, t in enumerate(mastered, start=len(music)):
-            # Valmis ääni: kulkee summaan sellaisenaan omalla tasollaan. Ei
+            # Valmis ääni: kulkee summaan yhdellä vahvistuksella (``as_is_change``). Ei
             # puheketjua, ei sovitusta puheeseen, ei vaimennusta eikä
             # keskikaistan leikkausta (``ducked``/``carve_db`` jätetään pois).
             # Mukana ``programme``, joten loppumiksauksen mittaus ja katto
@@ -853,6 +896,23 @@ def mix(
                 "speech": False, "programme": True, "stereo": True,
                 "finished": True, "bit_depth": 32,
             })
+
+            if not voices:
+                continue  # ei puhetta johon tasata
+            if "clip_gains" not in t:
+                _log(f"as is {t['name']}: level not changed, tracks.json has no clip_gains")
+                continue
+            found = as_is_change(t["path"], t["clip_gains"], target_lufs)
+            if found is None:
+                continue
+            level, change, short = found
+            extra[t["name"]] = change
+            _log(f"as is {t['name']}: {level:.1f} LUFS → {change:+.1f} dB, one gain")
+            live.emit("as_is", track=t["name"], lufs=level, change_db=change, short_db=short)
+            if short:
+                note = f"{t['name']}: {short:.1f} dB under the speech, its peaks leave no more room"
+                _log(f"! {note}")
+                live.emit("warning", message=note)
 
         deliver = SimpleNamespace(
             target_lufs=target_lufs,
