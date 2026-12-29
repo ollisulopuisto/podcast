@@ -262,7 +262,8 @@ def _row(word, start, end, ctc_start=None, ctc_end=None):
 # --- Torchin kytkentä ---------------------------------------------------------
 
 
-def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),), cuda=False):
+def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),), cuda=False, mps=False, mps_breaks=False
+):
     """Valekirjastot: kaikki muu kuin neuroverkko on oikeaa koodia.
 
     Palauttaa listan laitteista, joille malli ja ääni siirrettiin."""
@@ -294,6 +295,9 @@ def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),), cuda=False):
 
     torch.inference_mode = lambda: _Mode()
     torch.cuda = types.SimpleNamespace(is_available=lambda: cuda)
+    torch.backends = types.SimpleNamespace(
+        mps=types.SimpleNamespace(is_available=lambda: mps)
+    )
 
     class Span:
         def __init__(self, start, end):
@@ -311,13 +315,21 @@ def _fake_libraries(monkeypatch, frames=50, spans=((5, 10),), cuda=False):
 
                 def to(self, device):
                     moved.append(("model", device))
+                    self.device = device
                     return self
 
                 def __call__(self, waveform):
+                    if mps_breaks and self.device == "mps":
+                        raise RuntimeError("MPS backend out of memory")
+
                     class Emission:
                         shape = (1, frames, 28)
 
                         def __getitem__(self, i):
+                            return self
+
+                        def cpu(self):
+                            moved.append(("emission", "cpu"))
                             return self
 
                         def size(self, axis):
@@ -354,6 +366,65 @@ def test_without_a_gpu_the_aligner_stays_on_the_cpu(monkeypatch):
     moved = _fake_libraries(monkeypatch, cuda=False)
     align.make_aligner()(np.zeros(RATE, dtype=np.float32), ["niin"])
     assert moved == [("model", "cpu"), ("audio", "cpu")]
+
+
+@pytest.mark.parametrize(
+    ("cuda", "mps", "expected"),
+    [(False, True, "mps"), (True, True, "cuda"), (False, False, "cpu")],
+)
+def test_the_best_device_is_chosen_unasked(monkeypatch, cuda, mps, expected):
+    monkeypatch.delenv(align.DEVICE_VAR, raising=False)
+    moved = _fake_libraries(monkeypatch, cuda=cuda, mps=mps)
+    align.make_aligner()(np.zeros(RATE, dtype=np.float32), ["niin"])
+    assert moved[:2] == [("model", expected), ("audio", expected)]
+
+
+def test_the_processor_can_be_asked_for_on_a_mac(monkeypatch):
+    monkeypatch.setenv(align.DEVICE_VAR, "cpu")
+    moved = _fake_libraries(monkeypatch, mps=True)
+    align.make_aligner()(np.zeros(RATE, dtype=np.float32), ["niin"])
+    assert moved == [("model", "cpu"), ("audio", "cpu")]
+
+
+def test_a_mac_gpu_that_fails_hands_over_to_the_processor_for_good(monkeypatch):
+    """Muuten ``align_words`` nielisi virheen ryhmä kerrallaan, ja koko litterointi
+    jäisi hiljaa ilman kohdistusta koneella, jossa suoritin olisi riittänyt."""
+    monkeypatch.delenv(align.DEVICE_VAR, raising=False)
+    moved = _fake_libraries(monkeypatch, mps=True, mps_breaks=True)
+    aligner = align.make_aligner()
+    with pytest.warns(RuntimeWarning, match="out of memory"):
+        assert len(aligner(np.zeros(RATE, dtype=np.float32), ["niin"])) == 1
+    del moved[:]
+    assert len(aligner(np.zeros(RATE, dtype=np.float32), ["niin"])) == 1
+    assert moved == [("audio", "cpu")]
+
+
+def test_an_asked_for_mac_gpu_that_fails_is_an_error(monkeypatch):
+    _fake_libraries(monkeypatch, mps=True, mps_breaks=True)
+    aligner = align.make_aligner(device="mps")
+    with pytest.raises(RuntimeError, match="out of memory"):
+        aligner(np.zeros(RATE, dtype=np.float32), ["niin"])
+
+
+@pytest.mark.parametrize("asked_by", ["argument", "environment"])
+def test_the_mac_gpu_runs_the_model_and_the_processor_the_alignment(monkeypatch, asked_by):
+    """torchaudion ``forced_align``illa on toteutus vain suorittimelle ja CUDAlle."""
+    moved = _fake_libraries(monkeypatch, mps=True)
+    monkeypatch.delenv(align.DEVICE_VAR, raising=False)
+    if asked_by == "environment":
+        monkeypatch.setenv(align.DEVICE_VAR, "mps")
+        aligner = align.make_aligner()
+    else:
+        aligner = align.make_aligner(device="mps")
+    aligner(np.zeros(RATE, dtype=np.float32), ["niin"])
+    assert moved == [("model", "mps"), ("audio", "mps"), ("emission", "cpu")]
+
+
+@pytest.mark.parametrize("device", ["mps", "cuda", "metal"])
+def test_a_device_that_is_not_there_is_an_error_not_a_quiet_change(monkeypatch, device):
+    _fake_libraries(monkeypatch)
+    with pytest.raises(align.AlignerUnavailable, match=device):
+        align.make_aligner(device=device)
 
 
 def test_the_torchaudio_aligner_turns_frames_into_seconds(monkeypatch):
