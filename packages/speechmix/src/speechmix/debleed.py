@@ -81,6 +81,11 @@ MIN_SPEECH_KEPT = 0.99
 # ei ole vähennys vaan mittausvirhe, eikä siitä kannata maksaa.
 MIN_REDUCTION_DB = 0.5
 
+# Suljettu mikki: lohko jonka huippu jää tämän alle. Leikkausohjelma (kuulas'n
+# Auto-Silence) vie suljetut kohdat nollina, ja 16 bitin dither jää tästä alle.
+CLOSED_PEAK = 2.0**-14
+CLOSED_BLOCK_S = 0.01
+
 
 # Kuinka pitkissä paloissa korrelaatiot lasketaan.
 #
@@ -264,6 +269,18 @@ def _correlation(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.dot(a, b) / np.sqrt(np.dot(a, a) * np.dot(b, b)))
 
 
+def closed(target: np.ndarray, rate: int) -> list[tuple[int, int]]:
+    """Näytevälit joissa mikki on kiinni. Yksittäinen nolla ei ole suljettu mikki."""
+    block = max(1, int(CLOSED_BLOCK_S * rate))
+    starts = np.arange(0, len(target), block)
+    if not len(starts):
+        return []
+    peak = np.maximum(np.maximum.reduceat(target, starts), -np.minimum.reduceat(target, starts))
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], peak < CLOSED_PEAK, [0]])))
+    return [(int(a) * block, min(int(b) * block, len(target)))
+            for a, b in zip(edges[::2], edges[1::2], strict=True)]
+
+
 def remove(
     target: np.ndarray,
     source: np.ndarray,
@@ -278,6 +295,10 @@ def remove(
     kohdat joissa vain lähde puhuu (estimointiin) ja joissa vain kohde
     puhuu (tarkistukseen).
 
+    Kohdat joissa ``target`` on suljettu jäävät ennalleen eikä niistä opita:
+    siellä ei ole vuotoa. Vähennys toi niihin toisen puhujan käänteisenä, 6 dB
+    alle vuodon kun mikki oli kiinni puolet toisen puheesta (2026-12-29).
+
     Palauttaa ``(tulos, tiedot)``. Jos suodin ei kelpaa, tulos on
     alkuperäinen ja ``tiedot["reason"]`` kertoo miksi — vähennystä ei
     tehdä puolittain eikä hiljaa.
@@ -290,6 +311,17 @@ def remove(
     if seconds < MIN_SOLO_SECONDS:
         info["reason"] = "too_little"
         return target, info
+    shut = closed(target, rate)
+    if shut:
+        solo_source = solo_source.copy()
+        for a, b in shut:
+            solo_source[a:b] = False
+        seconds = float(solo_source.sum()) / max(rate, 1)
+        info["solo_seconds"] = seconds
+        if seconds < MIN_SOLO_SECONDS:
+            # Kokonaan kiinni: vuotoa ei ole. Osin auki: siitä ei opi tarpeeksi.
+            info["reason"] = "too_little" if seconds else "no_path"
+            return target, info
 
     filt = path(target, source, solo_source, taps)
     if not np.any(filt):
@@ -300,6 +332,8 @@ def remove(
     # vähemmän.
     cleaned = leak(source, filt, len(target))
     np.subtract(target, cleaned, out=cleaned)
+    for a, b in shut:
+        cleaned[a:b] = target[a:b]
 
     before = _level(target, solo_source)
     after = _level(cleaned, solo_source)

@@ -293,6 +293,11 @@ on the whole track and runs every time. It is cheap.
     It says itself whether it takes the times, so nothing changes until `VERSION` and `COMMIT`
     name one that does. Not told: the shared runs (`--track-plugin`, `--speech-plugins-on-bus`).
     **Not checked:** by ear, or on a whole episode.
+  - **Built 2026-12-29:** de-bleed leaves digital silence (kuulas's Auto-Silence) as it is and
+    does not learn from it. It used to put the other speaker there, inverted: with the
+    microphone closed for half of their speech, 6 dB under the bleed, in made-up noise, where
+    the open parts also kept half of their bleed (3 dB off, now 42). A microphone open for
+    under 20 s of the other's solo speech now gets no de-bleed. **Not checked:** a real export.
   - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
     of tracks is stopped at midnight.
   - Both apps process again after Earshot is updated: automixer's cache and autoraffkat's
