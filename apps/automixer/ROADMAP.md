@@ -288,6 +288,11 @@ on the whole track and runs every time. It is cheap.
     owner's idea (2026-12-28): tracks with the same tag are a bus, summed before the levelling.
     For kuulas folders and Hindenburg sessions. **Not checked:** with Earshot itself, by ear, or
     how one leveller treats several people. **Open:** the terminal interface and plain files.
+  - **Built, waits for an Earshot release:** Earshot is told when the owner of each microphone
+    speaks (`restore --speech`), from the same mask as the level rider, and restores only that.
+    It says itself whether it takes the times, so nothing changes until `VERSION` and `COMMIT`
+    name one that does. Not told: the shared runs (`--track-plugin`, `--speech-plugins-on-bus`).
+    **Not checked:** by ear, or on a whole episode.
   - A run is refused at night but not planned around it: a mix started at 23:30 with an hour
     of tracks is stopped at midnight.
   - Both apps process again after Earshot is updated: automixer's cache and autoraffkat's

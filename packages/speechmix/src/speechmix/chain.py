@@ -2189,7 +2189,13 @@ def process(
                 # valmista.
                 plugin.progress = lambda share: stage(
                     "restoring", share * weights["plugin"])
-            audio = apply_plugin(plugin, audio, rate)
+            if isinstance(plugin, earshot.Restorer):
+                plugin.turns = earshot.turns(speaking, RIDER_BLOCK_S)
+            try:
+                audio = apply_plugin(plugin, audio, rate)
+            finally:
+                if isinstance(plugin, earshot.Restorer):
+                    plugin.turns = None  # sama olio palvelee seuraavaakin raitaa
         if audio.shape[1] != frames:
             raise ChainError(
                 t("audio.plugin_length", before=frames, after=audio.shape[1])

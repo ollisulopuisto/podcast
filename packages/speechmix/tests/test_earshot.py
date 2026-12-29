@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from autoraffkat.model import AudioSettings
 from speechmix import chain, earshot, editor
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Earshot runs on Apple Macs only")
@@ -43,6 +44,8 @@ FAKE = """
     (here / "seen.json").write_text(json.dumps(dict(
         shape=audio.shape, rate=rate, peak=float(abs(audio).max()), folder=os.path.dirname(args[1]),
         mode=oct(os.stat(os.path.dirname(args[1])).st_mode & 0o777))))
+    if "--speech" in args:
+        (here / "told.json").write_text(pathlib.Path(args[args.index("--speech") + 1]).read_text())
     print("PROGRESS 0 listening", flush=True)
     print("PROGRESS 40 restoring", flush=True)
     if plan.get("hang"):
@@ -542,3 +545,47 @@ def test_uv_is_found_without_the_shells_path(tmp_path, monkeypatch):
     own.write_text("#!/bin/sh\n")
     own.chmod(0o755)
     assert earshot.installer() == str(own)
+
+
+# When the owner of the microphone speaks
+
+def _blocks(*spans, seconds=4.0):
+    own = np.zeros(int(seconds / chain.RIDER_BLOCK_S), dtype=bool)
+    for a, b in spans:
+        own[round(a / chain.RIDER_BLOCK_S):round(b / chain.RIDER_BLOCK_S)] = True
+    return own
+
+
+def _through_the_chain(speaking, seconds=4.0):
+    pool = chain.load_pool(earshot.SPEC)
+    chain.process(tone(seconds), RATE, AudioSettings(), 0.0, True, -20.0, pool, speaking=speaking)
+    return pool
+
+
+def _told(fake):
+    call = json.loads((fake.folder / "calls.txt").read_text().splitlines()[-1])
+    return json.loads((fake.folder / "told.json").read_text()) if "--speech" in call else None
+
+
+def test_it_is_told_when_the_owner_speaks(fake):
+    """It then restores only that, and never takes somebody else's bleed for the owner."""
+    fake.check(takes=["speech"])
+    pool = _through_the_chain(_blocks((0.5, 1.2), (3.0, 4.0)))
+    assert np.allclose(_told(fake)["speech"], [[0.5, 1.2], [3.0, 4.0]])
+    pool.process(tone(), RATE)  # the next track has its own times or none
+    assert _told(fake) is None
+
+
+@pytest.mark.parametrize("takes", [None, []])
+def test_an_earshot_that_does_not_know_the_times_is_not_given_them(fake, takes):
+    fake.check(**({} if takes is None else {"takes": takes}))
+    _through_the_chain(_blocks((0.5, 1.2)))
+    assert _told(fake) is None
+
+
+@pytest.mark.parametrize("speaking", [None, _blocks()])
+def test_with_no_times_to_go_by_it_restores_everything(fake, speaking):
+    """An empty grid more often means that it missed a voice than that nobody spoke."""
+    fake.check(takes=["speech"])
+    _through_the_chain(speaking)
+    assert _told(fake) is None

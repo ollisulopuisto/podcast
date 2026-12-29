@@ -311,6 +311,15 @@ def shift_ms(before: np.ndarray, after: np.ndarray, rate: int) -> int:
     return int(np.argmax(signal.fftconvolve(b, a[::-1]))) - (len(a) - 1)
 
 
+def turns(speaking: np.ndarray | None, block_s: float) -> list[tuple[float, float]]:
+    """The runs of a mask that has one value for each ``block_s`` seconds, in seconds."""
+    if speaking is None:
+        return []
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], np.asarray(speaking, dtype=int), [0]])))
+    return [(round(float(a * block_s), 3), round(float(b * block_s), 3))
+            for a, b in zip(edges[::2], edges[1::2], strict=True)]
+
+
 class Restorer:
     """What ``chain.apply_plugin`` runs; made on the way to a run, so it checks first."""
 
@@ -319,6 +328,8 @@ class Restorer:
         found = check()
         self.path = program()
         self.progress = None  # called with 0..1 while it works; raising stops the work
+        self.turns = None  # [(start, end)] in seconds: when this track's owner speaks
+        self.takes_turns = "speech" in (found.get("takes") or [])
         if found.get("missing"):
             size = found.get("download_bytes")
             log.LOGGER.warning("Earshot fetches its models first, up to %s",
@@ -335,7 +346,7 @@ class Restorer:
         with tempfile.TemporaryDirectory(prefix="earshot-") as folder:  # mode 0700
             source, target = os.path.join(folder, "in.wav"), os.path.join(folder, "out.wav")
             self._write(source, audio[0] / scale, rate)
-            self._run(folder, source, target)
+            self._run(folder, source, target, self._times(folder))
             restored = self._read(target)
         if restored.shape[1] == audio.shape[1]:  # another length is refused by the slot
             shift = shift_ms(audio[0], restored[0], rate)
@@ -361,9 +372,20 @@ class Restorer:
         with AudioFile(path) as handle:
             return handle.read(handle.frames)
 
-    def _run(self, folder: str, source: str, target: str) -> None:
+    def _times(self, folder: str) -> list[str]:
+        """The owner's turns for Earshot, which then restores only them and turns the rest
+        down as far as the background went. No turns at all are not passed on: the grid
+        more often missed a voice than there was none."""
+        if not self.turns or not self.takes_turns:
+            return []
+        path = os.path.join(folder, "speech.json")
+        with open(path, "w", encoding="utf-8") as out:
+            json.dump({"speech": self.turns}, out)
+        return ["--speech", path]
+
+    def _run(self, folder: str, source: str, target: str, times: list[str]) -> None:
         command = ["/bin/sh", "-c", _TETHER, "earshot", self.path, "restore", source,
-                   "--out", target, "--engine", "route", "--progress"]
+                   "--out", target, "--engine", "route", "--progress", *times]
         over, night = threading.Event(), threading.Event()
         why = ""
         with open(os.path.join(folder, "errors.txt"), "w+", encoding="utf-8") as errors:
