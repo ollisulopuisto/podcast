@@ -1,7 +1,7 @@
 """Sanojen kohdistus suorittimella, PyTorchin MPS:llä ja MLX:llä: nopeus ja ajat.
 
-``wordalign`` ajaa mallin Macilla suorittimella. Tämä ajaa saman äänen ja samat
-sanat jokaisella taustalla ja vertaa sanojen aikoja suorittimen aikoihin:
+``wordalign`` ajaa mallin Macilla MPS:llä. Tämä ajaa saman äänen ja samat sanat
+jokaisella taustalla ja vertaa sanojen aikoja suorittimen aikoihin:
 
     uv run --package podcast-magic --with torch==2.8.0 --with torchaudio==2.8.0 \\
         --with 'mlx>=0.30.6' python scripts/ab/align_bench.py jakso.wav jakso.json

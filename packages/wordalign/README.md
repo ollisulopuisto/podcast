@@ -21,7 +21,7 @@ in its own process so torch's libraries do not mix with CTranslate2's.
 Measured on one speaker, one episode and 15 hand-marked word starts. Word ends,
 drift over a long recording, other speakers and the Colab GPU path are not measured.
 
-`make_aligner(device="mps")`, or `WORDALIGN_DEVICE=mps` in the environment, runs the model
-on a Mac's GPU. This is a trial and not the default: neither its speed nor its word times
-have been measured on a Mac. `scripts/ab/align_bench.py` measures both, against the CPU and
-an MLX version of the same model.
+The model runs on CUDA when there is one, else on an Apple silicon Mac's GPU (PyTorch
+MPS), else on the CPU. `WORDALIGN_DEVICE=cpu` in the environment, or
+`make_aligner(device="cpu")`, turns the GPU off. `scripts/ab/align_bench.py` compares
+the speed and the word times of the CPU, MPS and an MLX version of the same model.
