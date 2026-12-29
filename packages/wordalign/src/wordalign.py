@@ -51,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -94,11 +95,38 @@ ALIGN_PACKAGES = ("torch==2.8.0", "torchaudio==2.8.0")
 INSTALL = "pip install " + " ".join(ALIGN_PACKAGES)
 
 
+#: Laite ympäristöstä (``cpu``, ``cuda`` tai ``mps``), kun kutsuja ei anna sitä:
+#: sovellusta voi kokeilla Macin näytönohjaimella muuttamatta sitä.
+DEVICE_VAR = "WORDALIGN_DEVICE"
+
+
 class AlignerUnavailable(RuntimeError):
-    """Kohdistin ei ole käytettävissä: torch tai torchaudio puuttuu."""
+    """Kohdistin ei ole käytettävissä: kirjasto tai pyydetty laite puuttuu."""
 
 
-def make_aligner(install: str = INSTALL):
+def _device(torch, wanted: str | None) -> str:
+    """Pyydetty laite, tai CUDA jos sellainen on, muuten suoritin.
+
+    Macin näytönohjainta (``mps``) ei valita pyytämättä: sen nopeutta ja sanojen
+    aikoja ei ole mitattu (``scripts/ab/align_bench.py`` mittaa ne). Laite, jota
+    ei ole, on virhe eikä hiljainen vaihto suorittimeen.
+    """
+    wanted = wanted or os.environ.get(DEVICE_VAR, "").strip()
+    if not wanted:
+        # GPU:lla jos sellainen on: Colabin CPU:lla neljä tunnin raitaa ei
+        # kohdistunut kolmessa tunnissa (omistaja, 2026-12-16).
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    there = {
+        "cpu": lambda: True,
+        "cuda": torch.cuda.is_available,
+        "mps": torch.backends.mps.is_available,
+    }.get(wanted)
+    if there is None or not there():
+        raise AlignerUnavailable(f"Kohdistimen laitetta ei ole: {wanted}")
+    return wanted
+
+
+def make_aligner(install: str = INSTALL, device: str | None = None):
     """Torchaudion ``MMS_FA``: monikielinen CTC-kohdistin (tukee suomea).
 
     Painot (noin 1,2 Gt) ladataan ensimmäisellä ajolla ja jäävät käyttäjän
@@ -114,9 +142,7 @@ def make_aligner(install: str = INSTALL):
         ) from exc
 
     bundle = torchaudio.pipelines.MMS_FA
-    # GPU:lla jos sellainen on: Colabin CPU:lla neljä tunnin raitaa ei
-    # kohdistunut kolmessa tunnissa (omistaja, 2026-12-16).
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = _device(torch, device)
     model = bundle.get_model(with_star=False).eval().to(device)
     tokenizer = bundle.get_tokenizer()
     aligner = bundle.get_aligner()
@@ -125,7 +151,9 @@ def make_aligner(install: str = INSTALL):
         waveform = torch.from_numpy(np.array(chunk, dtype=np.float32))[None, :].to(device)
         with torch.inference_mode():
             emission, _ = model(waveform)
-        spans = aligner(emission[0], tokenizer(words))
+        # torchaudion ``forced_align`` on vain suorittimelle ja CUDAlle.
+        scores = emission[0].cpu() if device == "mps" else emission[0]
+        spans = aligner(scores, tokenizer(words))
         ratio = waveform.size(1) / emission.size(1) / bundle.sample_rate
         return [(s[0].start * ratio, s[-1].end * ratio) for s in spans]
 

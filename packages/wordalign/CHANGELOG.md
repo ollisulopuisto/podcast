@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Trial: `make_aligner(device="mps")`, or `WORDALIGN_DEVICE=mps` in the environment, runs the model on a Mac's GPU. The default is unchanged (CUDA when there is one, else the CPU), because neither the speed nor the word times have been measured on a Mac. A device that is not there is an error. `scripts/ab/align_bench.py` compares the CPU, PyTorch MPS and MLX.
+
 ### Fixed
 - `make_aligner` runs the model on CUDA when it is available, on the CPU otherwise. On Colab it ran on the CPU and did not finish four one-hour tracks in 3 h.
 
