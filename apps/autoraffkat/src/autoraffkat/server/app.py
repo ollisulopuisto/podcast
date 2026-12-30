@@ -865,6 +865,17 @@ class AppState:
         self._motion_key = key
         return self._motion
 
+    def beat_grid(self):
+        """Tahdinapaisun ruudukko asetuksista, tai None kun napaisua ei tehdä.
+
+        Napaisu on leikkauksen sääntö ja tahti on musiikin ominaisuus, joten
+        kytkin on ``globals``issa ja ruudukko ``beds``issä. Kumpikin on
+        oletuksena pois, ja silloin päätös on täsmälleen entisensä.
+        """
+        if not self.settings.globals.beat_snap:
+            return None
+        return self.settings.beds.beat_grid()
+
     def reaction_lane(self, grid, roles, program_start, decision=None) -> list:
         """``(alku, loppu, puhujan indeksi)`` esikatselupalkkia varten.
 
@@ -1211,6 +1222,8 @@ class AppState:
             # hiljaa rikkoutuneelta.
             if g.cut_on_movement and not was and self.video_missing():
                 self.start_measure_video()
+        if "beat_snap" in raw:
+            g.beat_snap = bool(raw["beat_snap"])
         if "wide_reactions" in raw:
             g.wide_reactions = bool(raw["wide_reactions"])
         if raw.get("vertical_layout") in LAYOUTS:
@@ -1280,6 +1293,13 @@ class AppState:
                 setattr(pk.beds, name, str(beds[name]))
         if "keep_music_level" in beds:
             pk.beds.keep_music_level = bool(beds["keep_music_level"])
+        # Tahti ja ensimmäinen isku ovat pohjan omia lukuja: negatiivinen
+        # ei tarkoita mitään, ja kelvoton arvo jättää ruudukon syntymättä
+        # (``BedSettings.beat_grid``), jolloin vienti kertoo sen.
+        for name in ("bpm", "first_beat"):
+            if name in beds:
+                with contextlib.suppress(TypeError, ValueError):
+                    setattr(pk.beds, name, max(0.0, float(beds[name])))
         stage = raw.get("stage") or {}
         for name in ("path", "vertical_path"):
             if name in stage:
@@ -1584,7 +1604,8 @@ class AppState:
         marks = self.reaction_marks(grid, roles, program_start)
         motion = self.motion_marks(grid, program_start)
         decision = decide(grid, self.settings.globals, marks=marks,
-                          motion=motion, angles=self.settings.angles)
+                          motion=motion, angles=self.settings.angles,
+                          beat=self.beat_grid())
         lane = self.reaction_lane(grid, roles, program_start, decision)
         names = [speaker.name for speaker in grid.speakers]
         seats_view = self.seats_view(grid, roles)
@@ -1617,10 +1638,14 @@ class AppState:
                     "angle": s.angle,
                     "manual": s.manual,
                     "gallery": list(s.gallery),
+                    "rule": s.rule,
                 }
                 for s in decision.segments
             ],
             "counts": counts,
+            # Miksi kukin leikkaus on tässä: montako kuvan kukin sääntö
+            # sijoitti, vahvin ensin (``cutrules.counts``).
+            "rules": decision.rules,
             # Laajan tunnus on aineistoa, ei käyttöliittymän tekstiä: sama
             # merkkijono päätyy vientiin rooliksi. Käyttöliittymä kääntää sen
             # näytölle, ja tarvitsee siihen tiedon siitä mikä tunnus se on.
@@ -3121,6 +3146,13 @@ def create_app(state: AppState, host: str = "127.0.0.1") -> FastAPI:
                 if (state.settings.globals.cut_on_movement
                         and not state.motion_tables):
                     warnings.append(t("export.motion_unmeasured"))
+
+                # Tahdinapaisu päällä mutta tahtia ei tiedetä: sama vika-
+                # luokka kuin liikkeellä — vienti käyttää napaisemattomia
+                # leikkauksia, eikä sitä näe kuvasta.
+                if (state.settings.globals.beat_snap
+                        and state.settings.beds.beat_grid() is None):
+                    warnings.append(t("export.beat_no_grid"))
 
                 # Pystyviennin kehystys: sama kahden tyhjän tapauksen sääntö.
                 # Mittaamaton jakso saa letterboxin, mutta kokonaan hiljainen

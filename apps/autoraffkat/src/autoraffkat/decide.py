@@ -30,7 +30,7 @@ from speechmix.masks import (
     runs as _runs,
 )
 
-from . import gallery
+from . import cutrules, gallery
 from .model import (
     HOP,
     LAYOUT_SINGLE,
@@ -156,6 +156,16 @@ class Decision:
     # (n,) int — kuvan indeksi Grid.shotsissa. Vanhassa, ilman shots-
     # valikoimaa rakennetussa ruudukossa puhujan/ryhmän indeksi tai WIDE.
     chosen: np.ndarray
+
+    @property
+    def rules(self) -> dict[str, int]:
+        """Montako leikkausta kukin sääntö sijoitti, vahvin ensin.
+
+        Syyt ovat kuvissa (``Segment.rule``); tämä on se muoto jota
+        käyttöliittymä ja loki lukevat, jotta «miksi leikkaus on tässä» on
+        yhdellä rivillä vastattavissa.
+        """
+        return cutrules.counts(self.segments)
 
 
 # ------------------------------------------------------------------ päätös
@@ -439,6 +449,10 @@ def _cut_points(
 ) -> list[tuple[float, int]]:
     """Kestorajoitukset: vahvistusaika, ennakko (J-cut), häntä (L-cut), tempo.
 
+    Palauttaa ``(aika, kuvaindeksi, sääntö)``. Sääntö on se termi joka
+    sijoitti leikkauksen: puheenvuoron alku (``dialogue`` tai ``voice``)
+    vai vähimmäiskeston lattia (``min-shot``). Ks. ``cutrules.py``.
+
     Ennakko ja häntä ovat saman leikkauskohdan kaksi reunaa. Ennakko vetää
     leikkausta aikaisemmaksi, seuraavan puhujan ääntä edelle; häntä on lattia,
     joka pitää edellisen puhujan kuvassa vielä hänen puheensa jälkeen. Kumpi
@@ -454,7 +468,7 @@ def _cut_points(
     """
     confirm = _hops(g.confirm)
     current = initial_target
-    cuts: list[tuple[float, int]] = [(0.0, initial_target)]
+    cuts: list[tuple[float, int, str]] = [(0.0, initial_target, cutrules.PROGRAMME)]
     last_cut = -g.min_shot
     hang = g.hang if (g.hang > 0 and active is not None and active.size) else 0.0
     last_speech = _last_speech(active) if hang else None
@@ -471,7 +485,17 @@ def _cut_points(
         else:
             local_min = g.min_shot
 
-        at = max(start * HOP - g.lead, last_cut + local_min, 0.0)
+        voice = start * HOP - g.lead
+        floor = last_cut + local_min
+        at = max(voice, floor, 0.0)
+        # Kumpi termi voitti, on leikkauksen syy: puheenvuoron alku on
+        # aineistoa, vähimmäiskeston lattia on kelloa. Syy kulkee kuvan
+        # mukana vientiin asti, jotta tahdinapaisu tietää mitä se saa
+        # siirtää ja miksi leikkaus on tässä.
+        if voice >= floor and voice >= 0.0:
+            rule = cutrules.DIALOGUE if g.lead > 0 else cutrules.VOICE
+        else:
+            rule = cutrules.MIN_SHOT
         if hang and current >= 0 and not active[current, start]:
             # Kuvassa oleva puhuja on jo vaiennut: hänen kasvonsa jäävät
             # hännän verran, vaikka seuraava olisi jo äänessä. Jos hän on yhä
@@ -479,10 +503,12 @@ def _cut_points(
             # johdu siitä että hän lopetti.
             spoke = int(last_speech[current, start])
             if spoke >= 0:
-                at = max(at, (spoke + 1) * HOP + hang)
+                tail = (spoke + 1) * HOP + hang
+                if tail > at:
+                    at, rule = tail, cutrules.DIALOGUE
         if at >= end * HOP:
             continue  # ennakko, häntä ja minimikesto söivät koko jakson
-        cuts.append((at, target))
+        cuts.append((at, target, rule))
         current = target
         last_cut = at
     return cuts
@@ -657,7 +683,7 @@ def _movement_snap(segments: list[Segment], g: Globals, motion, grid: Grid):
             if hi > lo and not mask[lo:hi].all():
                 continue
         out[i - 1] = replace(prev, end=at)
-        out[i] = replace(cur, start=at)
+        out[i] = replace(cur, start=at, rule=cutrules.CUT_ON_ACTION)
     return out
 
 
@@ -712,17 +738,21 @@ def _force_wide(
             measured = _reaction_point(
                 grid, marks if reaction else None, seg.angle, target_cut,
                 window=min(REACTION_REACH, g.wide_every * 0.35))
+            stop_rule = cutrules.LONG_TAKE
             if measured is not None:
                 cut = measured[0]
+                stop_rule = cutrules.REACTION
             if cut < seg.start + g.min_shot or seg.end - cut < g.min_shot:
                 cut = target_cut
+                stop_rule = cutrules.LONG_TAKE
             if seg.end - cut < g.min_shot:
                 # Loppu on liian lyhyt omaksi kuvakseen; puhuja jatkaa.
                 out.append(seg)
                 continue
             insert_key, insert_label = alt_target(seg.angle, cut, seg.end)
             out.append(Segment(seg.angle, seg.label, seg.start, cut))
-            out.append(Segment(insert_key, insert_label, cut, seg.end))
+            out.append(Segment(insert_key, insert_label, cut, seg.end,
+                               rule=stop_rule))
             continue
         cursor = seg.start
         to_alt = False
@@ -734,6 +764,7 @@ def _force_wide(
                 if candidate != wide_key:
                     step_len = reaction_wide_hold
             target_stop = min(cursor + step_len, seg.end)
+            stop_rule = cutrules.LONG_TAKE
             if not to_alt and target_stop < seg.end and grid is not None:
                 stop = _find_breath_point(
                     grid, seg.angle, target_stop, window=min(1.5, g.wide_every * 0.2)
@@ -746,8 +777,10 @@ def _force_wide(
                     window=min(REACTION_REACH, g.wide_every * 0.35))
                 if measured is not None:
                     stop = measured[0]
+                    stop_rule = cutrules.REACTION
                 if stop < cursor + g.min_shot or seg.end - stop < g.min_shot:
                     stop = target_stop
+                    stop_rule = cutrules.LONG_TAKE
             else:
                 stop = target_stop
 
@@ -757,7 +790,7 @@ def _force_wide(
                 # Katko jatkuisi vuoronvaihtoon asti eikä puhujaan palattaisi:
                 # vaihto katkaisee oton joka tapauksessa. Muuten kuva näyttää
                 # kuulijan, laajan ja saman kuulijan puhumassa.
-                out[-1] = Segment(out[-1].angle, out[-1].label, out[-1].start, seg.end)
+                out[-1] = replace(out[-1], end=seg.end)
                 break
             if to_alt:
                 insert_key, insert_label = alt_target(seg.angle, cursor, stop)
@@ -768,12 +801,18 @@ def _force_wide(
                 if (through_wide and insert_key != wide_key and wide_key
                         and stop - pivot >= g.min_shot
                         and pivot - cursor >= g.min_shot):
-                    out.append(Segment(insert_key, insert_label, cursor, pivot))
-                    out.append(Segment(wide_key, wide_label, pivot, stop))
+                    out.append(Segment(insert_key, insert_label, cursor, pivot,
+                                       rule=stop_rule))
+                    out.append(Segment(wide_key, wide_label, pivot, stop,
+                                       rule=stop_rule))
                 else:
-                    out.append(Segment(insert_key, insert_label, cursor, stop))
+                    out.append(Segment(insert_key, insert_label, cursor, stop,
+                                       rule=stop_rule))
             else:
-                out.append(Segment(seg.angle, seg.label, cursor, stop))
+                piece = replace(seg, start=cursor, end=stop)
+                if cursor > seg.start + 1e-9:
+                    piece = replace(piece, rule=stop_rule)
+                out.append(piece)
             cursor = stop
             to_alt = not to_alt
     return _merge(out)
@@ -819,27 +858,31 @@ def _bookend_wide(
         # minimiin, ja minimiä lyhyemmäksi jäävä seuraava kuva on laajaa.
         head = first.start + g.min_shot
         while len(out) > 1 and out[1].end - head < g.min_shot:
-            out[0] = Segment(wide_key, wide_label, first.start, out[1].end)
+            out[0] = replace(first, end=out[1].end, rule=cutrules.PROGRAMME)
             del out[1]
         if len(out) > 1 and out[1].start < head:
-            out[0] = Segment(wide_key, wide_label, first.start, head)
-            out[1] = Segment(out[1].angle, out[1].label, head, out[1].end)
+            out[0] = replace(first, end=head, rule=cutrules.PROGRAMME)
+            out[1] = replace(out[1], start=head, rule=cutrules.PROGRAMME)
     elif first.angle != wide_key:
         if first.duration >= 2 * g.min_shot:
             head = first.start + g.min_shot
-            out[0] = Segment(first.angle, first.label, head, first.end)
-            out.insert(0, Segment(wide_key, wide_label, first.start, head))
+            out[0] = replace(first, start=head)
+            out.insert(0, Segment(wide_key, wide_label, first.start, head,
+                                  rule=cutrules.PROGRAMME))
         else:
-            out[0] = Segment(wide_key, wide_label, first.start, first.end)
+            out[0] = replace(first, angle=wide_key, label=wide_label,
+                             rule=cutrules.PROGRAMME)
 
     last = out[-1]
     if last.angle != wide_key:
         if last.duration >= 2 * g.min_shot:
             tail = last.end - g.min_shot
-            out[-1] = Segment(last.angle, last.label, last.start, tail)
-            out.append(Segment(wide_key, wide_label, tail, last.end))
+            out[-1] = replace(last, end=tail)
+            out.append(Segment(wide_key, wide_label, tail, last.end,
+                               rule=cutrules.PROGRAMME))
         else:
-            out[-1] = Segment(wide_key, wide_label, last.start, last.end)
+            out[-1] = replace(last, angle=wide_key, label=wide_label,
+                              rule=cutrules.PROGRAMME)
 
     return out
 
@@ -955,9 +998,10 @@ def _respect_edits(
         if right.duration - hold < g.min_shot:
             hold = right.duration
         pieces = [replace(right, angle=alt[0], label=alt[1], end=right.start + hold,
-                          focus="", punch=False)]
+                          focus="", punch=False, rule=cutrules.SOURCE_EDIT)]
         if right.duration - hold > 1e-6:
-            pieces.append(replace(right, start=right.start + hold))
+            pieces.append(replace(right, start=right.start + hold,
+                                  rule=cutrules.SOURCE_EDIT))
         out[i : i + 1] = pieces
     return out
 
@@ -980,7 +1024,8 @@ def apply_angles(segments: list[Segment], angles, labels: dict[str, str]) -> lis
         if key not in labels:
             continue
         out = _split_at(_split_at(out, start), end)
-        out = [replace(s, angle=key, label=labels[key], manual=True)
+        out = [replace(s, angle=key, label=labels[key], manual=True,
+                       rule=cutrules.MANUAL)
                if s.start >= start - 1e-6 and s.end <= end + 1e-6 else s for s in out]
     joined: list[Segment] = []
     for seg in out:
@@ -1009,14 +1054,17 @@ def _angle_labels(grid: Grid) -> dict[str, str]:
     return labels
 
 
-def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decision:
+def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=(), beat=None) -> Decision:
     """Leikkauslista. Tämän on pyörittävä millisekunneissa.
 
     ``marks`` on valinnainen ``(puhujia, n)`` totuustaulukko mitatuista
     reaktiohetkistä. ``motion`` on valinnainen ``(kulmien avaimet,
     (kulmia, n) totuustaulukko)`` mitatuista liikehetkistä, joihin
-    leikkaukset siirretään lyhyen ulottuvan sisällä. Taulukkoja eikä
-    rajapintoja: päätöskerros ei lue tiedostoja, ks. CLAUDE.md.
+    leikkaukset siirretään lyhyen ulottuvan sisällä. ``beat`` on valinnainen
+    ``cutrules.BeatGrid``: musiikkipohjan tahtiruudukko, jolle kellon
+    sijoittamat leikkaukset siirretään puolen iskun ikkunan sisällä.
+    Taulukkoja eikä rajapintoja: päätöskerros ei lue tiedostoja, ks.
+    CLAUDE.md.
     """
     if grid.shots:
         grid = replace(grid, wide_key=grid.context_key)
@@ -1041,7 +1089,7 @@ def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decisi
     total = grid.duration
 
     segments: list[Segment] = []
-    for index, (at, target) in enumerate(cuts):
+    for index, (at, target, rule) in enumerate(cuts):
         end = cuts[index + 1][0] if index + 1 < len(cuts) else total
         if end <= at:
             continue
@@ -1063,7 +1111,8 @@ def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decisi
             if first_sp:
                 key, label = first_sp.close_key, first_sp.name
         segments.append(
-            Segment(key, label, grid.program_start + at, grid.program_start + end)
+            Segment(key, label, grid.program_start + at, grid.program_start + end,
+                    rule=rule)
         )
     segments = _merge(segments)
     segments = _movement_snap(segments, g, motion, grid)
@@ -1075,6 +1124,11 @@ def decide(grid: Grid, g: Globals, marks=None, motion=None, angles=()) -> Decisi
         segments = _merge(_without_wide(segments, grid.wide_key))
     # Viimeisenä eikä ``_merge``n jälkeen: yhdistäminen purkaisi leikkauksen.
     segments = _respect_edits(segments, grid, g, active)
+    # Tahdinapaisu on vinouma eikä sijoittaja (``cutrules``): se siirtää vain
+    # kellon sijoittamat leikkaukset, ja siksi se ajetaan kaikkien
+    # sijoittajien jälkeen mutta ennen käyttäjän omia valintoja.
+    if beat is not None:
+        segments = cutrules.snap(segments, beat, g.min_shot)
     segments = apply_angles(segments, angles, _angle_labels(grid))
 
     # Esikatselua varten: mikä kuva milläkin hetkellä.

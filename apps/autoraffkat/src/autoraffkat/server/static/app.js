@@ -822,6 +822,20 @@ function renderGlobals() {
     },
   }).row);
 
+  /* Tahdinapaisu: kellon sijoittamat leikkaukset (pitkän puheenvuoron
+     katkaisu ja vähimmäiskeston lattia) siirretään lähimmälle musiikkipohjan
+     tahdille. Merkitystä kantavat leikkaukset eivät siirry — ks. cutrules.py. */
+  rows.append(settingRow({
+    key: 'beat_snap',
+    label: T('cutbeat.title'),
+    hint: T('cutbeat.hint'),
+    value: state.globals.beat_snap ? T('panning.on') : T('audio.off'),
+    toggle: {
+      checked: state.globals.beat_snap,
+      onChange: (on) => { state.globals.beat_snap = on; schedule(0); },
+    },
+  }).row);
+
   /* Panorointi. Sama mittaus kuin reaktiokuvilla — istumajärjestys tulee
      kuvasta — mutta oma rivinsä, koska kyse on äänen paikasta eikä siitä
      mitä ruudulla näkyy. Tiedostoihin ei kosketa: tämä on Final Cutin oma
@@ -1769,7 +1783,8 @@ function renderPackage() {
       outro: { mode: 'off', path: '', text: '', duration: 5 },
       credits: { mode: 'off', placement: 'end', path: '', text: '', duration: 8 },
       beds: { mode: 'intro_outro', intro_path: '', outro_path: '',
-              throughout_path: '', keep_music_level: false },
+              throughout_path: '', keep_music_level: false,
+              bpm: 0, first_beat: 0 },
     };
   }
   const pk = state.package;
@@ -1832,9 +1847,9 @@ function renderPackage() {
     }
     return wrap;
   };
-  const numberField = (value, onChange) => {
+  const numberField = (value, onChange, min = '1', step = '0.5') => {
     const el = document.createElement('input');
-    el.type = 'number'; el.min = '1'; el.step = '0.5'; el.value = value;
+    el.type = 'number'; el.min = min; el.step = step; el.value = value;
     el.addEventListener('change', () => { onChange(el.value); schedule(0); });
     return el;
   };
@@ -1903,6 +1918,15 @@ function renderPackage() {
   } else if (pk.beds.mode === 'throughout') {
     bedsBox.append(field(T('package.bedThroughout'),
       pathField(pk.beds.throughout_path, T('package.bedThroughout'), (v) => { pk.beds.throughout_path = v; })));
+    /* Pohjan tahti ja ensimmäinen isku: tahdinapaisu siirtää vain kellon
+       sijoittamat leikkaukset, ja ruudukko tulee tästä. Nolla = tahtia ei
+       tiedetä, eikä napaisua silloin tehdä. */
+    bedsBox.append(field(T('package.bedTempo'),
+      numberField(pk.beds.bpm || 0,
+        (v) => { pk.beds.bpm = Math.max(0, parseFloat(v) || 0); }, '0', '1')));
+    bedsBox.append(field(T('package.bedFirstBeat'),
+      numberField(pk.beds.first_beat || 0,
+        (v) => { pk.beds.first_beat = Math.max(0, parseFloat(v) || 0); }, '0', '0.01')));
   }
   if (pk.beds.mode !== 'off') {
     const toggle = document.createElement('label');
@@ -3442,6 +3466,10 @@ function renderCuts() {
       middle !== null && seg.start <= middle && middle < seg.end ? 'selected' : '',
     ].filter(Boolean).join(' ');
     tr.tabIndex = 0;
+    /* Miksi tämä leikkaus on tässä: kuvan sijoittanut sääntö on rivin
+       vihje, jotta kahden säännön erimielisyys on nähtävissä eikä
+       arvattavissa. */
+    if (seg.rule) tr.title = T(`rule.${seg.rule}`);
     tr.addEventListener('click', () => selectShot(i));
     if (tr.className.includes('selected') && tr.scrollIntoView) {
       setTimeout(() => tr.scrollIntoView({ block: 'nearest' }), 0);

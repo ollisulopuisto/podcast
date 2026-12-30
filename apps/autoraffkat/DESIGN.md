@@ -207,6 +207,43 @@ The context-shot duration is always raised to at least the shortest shot. Otherw
 control would produce flashes that no other rule would allow — and the minimum
 duration is the strictest promise the decision makes.
 
+### The rule governor and beat snapping
+
+Seven rules can place a cut, and until now the order was implicit in the order
+of the calls. It is now written down in one place, `cutrules.RULES`, with an
+explicit rank for each: the programme's own edges, the user's angle choice, a
+source edit, cut-on-action, the dialogue rules (J and L), a bare turn, a
+measured reaction, the long-take break, the minimum-shot floor, and last the
+beat.
+
+Every cut carries the reason it exists (`Segment.rule`). Two rules disagreeing
+about one cut is the normal case, and "why is this cut here" now has an answer
+in the cut list and in the export rather than in a code read.
+
+A rule is either a **placement** or a **bias**. A placement decides where the
+cut goes; a bias only moves a cut that is already placed, inside a small
+window. Beat snapping is the only bias, and it is therefore last.
+
+**Beat snapping** moves a cut onto the nearest beat of the music bed, at most
+half a beat away, and never one that a rule carrying meaning placed: a turn, a
+measured movement, a measured reaction, a source edit, a bookend or the user's
+own choice stays where the material put it. What it does tidy is the cut the
+clock placed — the long-take break and a turn pushed to the minimum-shot floor.
+That distinction is the whole design: moving a motivated cut to a beat changes
+what the cut means, while moving a clock cut to a beat only changes how it
+lands.
+
+The grid comes from the bed, not from the cut: `BedSettings.bpm` and
+`first_beat` describe the tempo of the music that plays throughout the
+programme, and the switch (`Globals.beat_snap`) is off by default. A bed that
+only plays before and after the programme gives no grid, because its beats are
+not under any cut. Snap is on with no tempo known is reported at export
+(`export.beat_no_grid`) rather than passed over: the export would otherwise be
+a quiet no-op.
+
+The minimum shot survives the snap, like it survives every other rule: a beat
+that would leave either side shorter than `min_shot` is not taken.
+
 ## Time
 
 All time read from and written to XML is a `Fraction`. The reason shows up in

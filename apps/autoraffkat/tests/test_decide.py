@@ -1342,10 +1342,10 @@ def test_movement_snap_allowed_when_footage_covers_extension():
 
 def long_monologue(**kw):
     """Yksi puhuja koko ohjelman: pitkän puheenvuoron katkaisut sijoittaa kello."""
-    values = dict(
-        min_shot=1.0, lead=0.0, confirm=0.2, min_overlap=0.4,
-        wide_every=5.3, wide_hold=2.0, long_take_rule=LONGTAKE_RETURN,
-    )
+    values = {
+        "min_shot": 1.0, "lead": 0.0, "confirm": 0.2, "min_overlap": 0.4,
+        "wide_every": 5.3, "wide_hold": 2.0, "long_take_rule": LONGTAKE_RETURN,
+    }
     values.update(kw)
     return Globals(**values)
 

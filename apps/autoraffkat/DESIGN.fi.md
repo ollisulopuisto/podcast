@@ -210,6 +210,43 @@ Ympäristökuvan kesto nostetaan aina vähintään lyhimpään kuvan kestoon. Mu
 tuottaisi välähdyksiä, joita mikään muu sääntö ei päästäisi läpi — ja
 vähimmäiskesto on koko päätöksen tiukin lupaus.
 
+### Sääntöjen hallitsija ja tahdinapaisu
+
+Leikkauksen voi sijoittaa seitsemän sääntöä, ja tähän asti niiden järjestys oli
+kirjoitettu kutsujen järjestykseen. Nyt se on yhdessä paikassa,
+`cutrules.RULES`, ja jokaisella on oma arvonsa: ohjelman omat rajat, käyttäjän
+kulmavalinta, lähteen leikkaus, liike, puheenvuoron säännöt (J ja L), pelkkä
+vuoron alku, mitattu reaktio, pitkän puheenvuoron katkaisu,
+vähimmäiskeston lattia ja viimeisenä tahti.
+
+Jokainen leikkaus kertoo miksi se on olemassa (`Segment.rule`). Kahden säännön
+erimielisyys yhdestä leikkauksesta on tavallinen tapaus, ja «miksi leikkaus on
+tässä» on nyt luettavissa leikkauslistasta ja viennistä eikä koodista.
+
+Sääntö on joko **sijoittaja** tai **vinouma**. Sijoittaja valitsee paikan;
+vinouma siirtää jo sijoitettua leikkausta pienen ikkunan sisällä. Tahdinapaisu
+on ainoa vinouma ja siksi viimeisenä.
+
+**Tahdinapaisu** siirtää leikkauksen musiikkipohjan lähimmälle tahdille,
+enintään puolen iskun päähän, eikä koskaan sellaista jonka sijoitti merkitystä
+kantava sääntö: puheenvuoro, mitattu liike, mitattu reaktio, lähteen leikkaus,
+päätykuva tai käyttäjän oma valinta pysyy siinä mihin aineisto sen asetti.
+Siistittäväksi jää se minkä paikan valitsi kello — pitkän puheenvuoron
+katkaisu ja vähimmäiskestoon työnnetty vuoronvaihto. Ero on koko idea:
+motivoituneen leikkauksen siirtäminen tahdille muuttaa mitä leikkaus
+tarkoittaa, kellon leikkauksen siirtäminen vain sitä miten se osuu.
+
+Ruudukko tulee pohjasta eikä leikkauksesta: `BedSettings.bpm` ja
+`first_beat` kertovat koko ohjelman alla soivan musiikin tahdin, ja kytkin
+(`Globals.beat_snap`) on oletuksena pois. Vain ennen ja jälkeen ohjelmaa soiva
+pohja ei anna ruudukkoa, koska sen iskut eivät ole yhdenkään leikkauksen
+alla. Napaisu päällä ilman tahtia kerrotaan viennissä
+(`export.beat_no_grid`) eikä ohiteta: muuten vienti olisi hiljainen
+tekemättömyys.
+
+Vähimmäiskesto kestää napaisuksen kuten kaiken muunkin: iskua johon
+siirtäminen jättäisi jommankumman puolen `min_shot`ia lyhyemmäksi ei oteta.
+
 ## Aika
 
 Kaikki XML:stä luettu ja XML:ään kirjoitettu aika on `Fraction`. Syy näkyy

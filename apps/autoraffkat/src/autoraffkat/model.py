@@ -210,6 +210,17 @@ class Globals:
     # ``video/motion.py``n docstring.
     cut_on_movement: bool = False
 
+    # Tahdinapaisu: kellon sijoittamat leikkaukset (pitkän puheenvuoron
+    # katkaisu ja vähimmäiskeston lattialle osunut vaihto) siirretään
+    # lähimmälle musiikkipohjan tahdille puolen iskun ikkunan sisällä
+    # (``cutrules.py``). Merkitystä kantavat leikkaukset — puheenvuoro,
+    # liike, reaktio, lähteen leikkaus, käyttäjän valinta — eivät siirry.
+    # Oletus pois: päällä leikkaus voi siirtyä neljännesiskun verran, ja
+    # pois päältä jokainen leikkaus on täsmälleen entisensä. Ruudukko tulee
+    # pohjan omasta tahdista (``package.BedSettings``), koska tahti on
+    # musiikin ominaisuus eikä leikkauksen.
+    beat_snap: bool = False
+
     # Panorointi. Paikka mitataan kuvasta (``staging.py``) ja kirjoitetaan
     # Final Cutin omaksi ``adjust-panner``iksi kulmakohtaisesti — tiedostoja
     # ei kosketa, joten leikkaaja saa muuttaa sen jälkikäteen. Leveys on
@@ -466,6 +477,11 @@ class Segment:
     # järjestyksessä. Tyhjä = yksi kuva. ``angle`` on ensimmäisen paneelin
     # lähikuva, jotta päätöksen jälkeinen koodi lukee aina oikeaa kameraa.
     gallery: tuple[str, ...] = ()
+    # Mikä sääntö sijoitti tämän kuvan alun (``cutrules.py``). Tyhjä =
+    # tuntematon, ja tuntematonta ei siirretä. Syy kulkee kuvan mukana
+    # vientiin ja käyttöliittymään asti, jotta «miksi leikkaus on tässä» on
+    # aina vastattavissa myös silloin kun kaksi sääntöä oli eri mieltä.
+    rule: str = ""
 
     @property
     def duration(self) -> float:
