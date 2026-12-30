@@ -17,6 +17,8 @@ from pathlib import Path
 
 from nhsx.musicbed import curve as bed_curve
 
+from .cutrules import BeatGrid
+
 # Musiikkipohjan äänekkäin hetki jää tämän verran käsitellyn puheen alle
 # (automikserin stems_mix.py:n BED_UNDER_SPEECH_DB).
 BED_UNDER_SPEECH_DB = 1.0
@@ -76,6 +78,29 @@ class BedSettings:
     throughout_path: str = ""
     # Pidä tiedoston oma taso; muuten sovitetaan puheen alle (BED_UNDER_SPEECH_DB).
     keep_music_level: bool = False
+    # Pohjan tahti tahdinapaisua varten (``cutrules.BeatGrid``). Nolla =
+    # tahtia ei tiedetä eikä napaisua tehdä: arvattu tahti siirtäisi
+    # leikkauksia väärään paikkaan eikä kukaan huomaisi sitä viennistä.
+    bpm: float = 0.0
+    # Ensimmäisen iskun aika pohjan alusta, sekunteina (hiljainen aloitus,
+    # pickup). Pohja alkaa ohjelman alusta, joten tämä on samalla ohjelma-
+    # aikaa kun ohjelma alkaa nollasta.
+    first_beat: float = 0.0
+
+    def beat_grid(self) -> BeatGrid | None:
+        """Tahtiruudukko tahdinapaisulle, tai None kun napaisua ei voi tehdä.
+
+        Vain koko jakson alla soiva pohja antaa ruudukon: johdanto- ja
+        loppupohja soivat ohjelman ulkopuolella, joten niiden tahdilla ei
+        ole leikkausta johon osua. Puuttuva tahti ei ole virhe tässä vaan
+        vastaus — kutsuja kertoo sen käyttäjälle (``export.beat_no_grid``).
+        """
+        if self.mode != "throughout" or self.bpm <= 0:
+            return None
+        try:
+            return BeatGrid(bpm=self.bpm, first_beat=max(0.0, self.first_beat))
+        except ValueError:
+            return None
 
     def to_json(self) -> dict:
         return asdict(self)

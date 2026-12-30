@@ -449,6 +449,14 @@ CATALOG: dict[str, dict[str, str]] = {
         "export was made with the original cuts — run the measurement and "
         "export again.",
     },
+    "export.beat_no_grid": {
+        "fi": "Tahdinapaisu on päällä mutta musiikkipohjan tahtia ei tiedetä. "
+        "Vienti tehtiin ilman napaisua — aseta pohjan tempo ja ensimmäinen "
+        "isku.",
+        "en": "Beat snap is on but the music bed's tempo is unknown. The "
+        "export was made without snapping — set the bed's tempo and first "
+        "beat.",
+    },
     "video.no_candidates": {
         "fi": "Reaktiokuvat ovat päällä ja lähikuvat mitattu, mutta yksikään "
         "hetki ei läpäissyt porttia. Vienti tehtiin ilman niitä.",

@@ -1010,3 +1010,32 @@ def test_flat_package_title_uses_its_own_frame_rate(fixture_dir):
     fmt = {f.get("id"): f for f in root.iter("format")}[asset.get("format")]
     fd = Fraction(fmt.get("frameDuration").rstrip("s"))
     assert abs(float(fd) - 1.0 / 29.97) < 1e-6
+
+
+def test_the_bed_tempo_travels_with_the_project():
+    """Tahti ja ensimmäinen isku ovat projektin asetuksia kuten pohjan polkukin."""
+    beds = BedSettings(
+        mode="throughout", throughout_path="/m/pohja.wav", bpm=96.0, first_beat=0.4
+    )
+    again = BedSettings.from_json(beds.to_json())
+    assert again.bpm == 96.0
+    assert again.first_beat == 0.4
+
+
+def test_only_a_throughout_bed_gives_a_beat_grid():
+    """Johdanto- ja loppupohja soivat ohjelman ulkopuolella: niillä ei ole leikkausta."""
+    assert BedSettings(mode="off", bpm=120.0).beat_grid() is None
+    assert BedSettings(mode="intro_outro", bpm=120.0).beat_grid() is None
+    assert BedSettings(mode="throughout", bpm=0.0).beat_grid() is None
+
+
+def test_the_bed_grid_carries_the_tempo_and_the_first_beat():
+    grid = BedSettings(mode="throughout", bpm=120.0, first_beat=0.25).beat_grid()
+    assert grid is not None
+    assert grid.period == 0.5
+    assert grid.first_beat == 0.25
+
+
+def test_an_impossible_tempo_gives_no_grid():
+    """Arvattu tahti siirtäisi leikkauksia eikä kukaan huomaisi sitä viennistä."""
+    assert BedSettings(mode="throughout", bpm=500.0).beat_grid() is None
