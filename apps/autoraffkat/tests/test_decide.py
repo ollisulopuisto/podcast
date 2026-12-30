@@ -5,7 +5,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from autoraffkat import cutrules
 from autoraffkat import decide as decide_mod
+from autoraffkat.cutrules import BeatGrid
 from autoraffkat.decide import Grid, GroupShot, SpeakerLanes, decide
 from autoraffkat.model import (
     HOP,
@@ -1333,3 +1335,71 @@ def test_movement_snap_allowed_when_footage_covers_extension():
     out = _movement_snap(segments, g, (["CA"], marks), grid)
 
     assert (out[0].end, out[1].start) == (10.6, 10.6)
+
+
+# --------------------------------------- hallitsija ja tahdinapaisu
+
+
+def long_monologue(**kw):
+    """Yksi puhuja koko ohjelman: pitkän puheenvuoron katkaisut sijoittaa kello."""
+    values = dict(
+        min_shot=1.0, lead=0.0, confirm=0.2, min_overlap=0.4,
+        wide_every=5.3, wide_hold=2.0, long_take_rule=LONGTAKE_RETURN,
+    )
+    values.update(kw)
+    return Globals(**values)
+
+
+def test_every_cut_says_which_rule_placed_it():
+    """Jokaisella leikkauksella on syy, ja syyt ovat hallitsijan avaimia."""
+    g = Globals(min_shot=1.0, lead=0.3, confirm=0.2, min_overlap=0.4, wide_every=0.0)
+    d = decide(grid_for([(2, 8)], [(10, 16)]), g)
+    assert all(seg.rule for seg in d.segments)
+    assert set(d.rules) <= set(cutrules.RANK)
+
+
+def test_a_j_cut_says_dialogue_and_a_bare_turn_says_voice():
+    """Ennakko on puheenvuoron siirto; ilman sitä leikkaus on vuoron alku."""
+    g = Globals(min_shot=1.0, lead=0.5, confirm=0.2, min_overlap=0.4, wide_every=0.0)
+    assert decide(grid_for([(5, 10)], []), g).segments[1].rule == cutrules.DIALOGUE
+    bare = replace(g, lead=0.0)
+    assert decide(grid_for([(5, 10)], []), bare).segments[1].rule == cutrules.VOICE
+
+
+def test_the_governor_snaps_the_long_take_break_to_the_beat():
+    """Kellon sijoittama katkaisu siirtyy tahdille ja kertoo sen syykseen."""
+    grid = grid_for([(0.5, 39.5)], [], seconds=40.0)
+    g = long_monologue()
+    plain = decide(grid, g)
+    breaks = [s for s in plain.segments if s.rule == cutrules.LONG_TAKE]
+    assert breaks, "pitkän puheenvuoron katkaisua ei syntynyt"
+
+    snapped = decide(grid, g, beat=BeatGrid(bpm=120.0))
+    clock_cuts = [s for s in snapped.segments[1:]
+                  if s.rule in (cutrules.LONG_TAKE, cutrules.BEAT)]
+    assert clock_cuts
+    assert any(s.rule == cutrules.BEAT for s in clock_cuts)
+    # Joko leikkaus siirrettiin iskulle tai se oli jo siinä: kumpikaan ei
+    # jää puolen iskun ikkunan sisälle iskusta.
+    for seg in clock_cuts:
+        assert abs(seg.start * 2.0 - round(seg.start * 2.0)) < 1e-6
+
+
+def test_the_governor_leaves_a_j_cut_alone():
+    """Merkitystä kantava leikkaus ei siirry, vaikka isku olisi lähellä."""
+    g = Globals(min_shot=1.0, lead=0.5, confirm=0.2, min_overlap=0.4, wide_every=0.0)
+    grid = grid_for([(5.2, 12.0)], [], seconds=40.0)
+    plain = decide(grid, g)
+    snapped = decide(grid, g, beat=BeatGrid(bpm=120.0))
+    assert angles(plain.segments) == angles(snapped.segments)
+
+
+def test_a_manual_choice_wins_over_the_beat():
+    """Käyttäjän oma kulmavalinta on vahvin sääntö eikä siirry tahdille."""
+    g = Globals(min_shot=1.0, lead=0.0, confirm=0.2, min_overlap=0.4, wide_every=0.0)
+    d = decide(grid_for([(2, 8)], [(10, 16)]), g,
+               angles=[(4.1, 8.0, "CB")], beat=BeatGrid(bpm=120.0))
+    manual = [s for s in d.segments if s.manual]
+    assert manual
+    assert manual[0].start == pytest.approx(4.1)
+    assert manual[0].rule == cutrules.MANUAL
