@@ -50,8 +50,10 @@ SPEC = "earshot:route"
 # 26.12.27.1 put noises back with them: the owner heard three among ten sounds.
 MIN_VERSION = (26, 12, 27, 2)
 # The one to install, and its version. Above MIN_VERSION the update is offered, not required.
-VERSION = (26, 12, 27, 2)
-COMMIT = "947c8765e7680fb818b74dfdcd70868b416aa4db"
+# 26.12.31.1 restores only the owner's turns and nothing that is digitally silent: ten minutes
+# of a real export took 1298 s in a mix, 2345 before (Earshot's measurement, 2026-12-30).
+VERSION = (26, 12, 31, 1)
+COMMIT = "acaea7f9544342161a16e754747b7bb6e5688670"
 INSTALL = ('uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ '
            f'git+https://github.com/ollisulopuisto/earshot@{COMMIT}"')
 

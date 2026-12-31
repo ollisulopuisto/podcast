@@ -74,6 +74,10 @@ FAKE = """
 """
 
 
+NOW = ".".join(map(str, earshot.VERSION))  # the version the app installs
+NEEDED = ".".join(map(str, earshot.MIN_VERSION))  # the oldest it still works with
+
+
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     """An installed Earshot that halves the level, at noon."""
@@ -84,7 +88,7 @@ def fake(tmp_path, monkeypatch):
         python=sys.executable, here=str(tmp_path)))
     program.chmod(program.stat().st_mode | stat.S_IXUSR)
     found = SimpleNamespace(folder=tmp_path, program=program, plan={"check": {
-        "schema": 1, "version": "26.12.27.2", "usable": True, "problems": [],
+        "schema": 1, "version": NOW, "usable": True, "problems": [],
         "weights": "abc", "missing": [], "download_bytes": 0}})
 
     def plan(**changes):
@@ -410,8 +414,8 @@ def test_the_state_says_what_the_user_can_do(fake, monkeypatch):
     assert earshot.state()["state"] == "ready"
     fake.check(version="26.12.26.1")
     assert earshot.state() == {
-        "state": "old", "version": "26.12.26.1", "needed": "26.12.27.2",
-        "wanted": "26.12.27.2", "command": earshot.INSTALL}
+        "state": "old", "version": "26.12.26.1", "needed": NEEDED,
+        "wanted": NOW, "command": earshot.INSTALL}
     monkeypatch.setattr(earshot, "program", lambda: None)
     assert earshot.state()["state"] == "missing"
     monkeypatch.setattr(earshot, "supported", lambda: False)
@@ -419,20 +423,26 @@ def test_the_state_says_what_the_user_can_do(fake, monkeypatch):
 
 
 def test_a_newer_recommended_version_is_offered_and_the_older_one_still_works(fake, monkeypatch):
-    monkeypatch.setattr(earshot, "VERSION", (26, 12, 30, 1))
+    monkeypatch.setattr(earshot, "VERSION", (99, 1, 1, 1))
     said = earshot.state()
-    assert (said["state"], said["version"], said["wanted"]) == ("outdated", "26.12.27.2", "26.12.30.1")
-    assert earshot.check()["version"] == "26.12.27.2", "a mix is not refused"
+    assert (said["state"], said["version"], said["wanted"]) == ("outdated", NOW, "99.1.1.1")
+    assert earshot.check()["version"] == NOW, "a mix is not refused"
     fake.check(version="26.12.26.1")
     assert earshot.state()["state"] == "old"
-    fake.check(version="27.1.1.1")
+    fake.check(version="99.2.1.1")
     assert earshot.state()["state"] == "ready", "one newer than ours is left alone"
 
 
 def test_the_recommended_commit_is_current_whatever_it_calls_itself(fake, monkeypatch):
-    monkeypatch.setattr(earshot, "VERSION", (26, 12, 30, 1))
-    fake.metadata("26.12.27.2", earshot.COMMIT)
+    monkeypatch.setattr(earshot, "VERSION", (99, 1, 1, 1))
+    fake.metadata(NOW, earshot.COMMIT)
     assert earshot.state()["state"] == "ready"
+
+
+def test_the_oldest_one_that_works_is_offered_the_recommended_one(fake):
+    fake.check(version=NEEDED)
+    assert earshot.state()["state"] == ("ready" if NEEDED == NOW else "outdated")
+    assert earshot.check()["version"] == NEEDED, "a mix is not refused"
 
 
 def test_the_recommended_version_is_never_below_the_needed_one():
@@ -444,7 +454,7 @@ def test_only_one_that_looks_current_is_started_to_see_that_it_works(fake, monke
     calls = fake.folder / "calls.txt"
     fake.check(version="26.12.26.1")
     earshot.state()
-    fake.check(version="26.12.27.2")
+    fake.check(version=NOW)
     assert earshot.state(start=False)["state"] == "ready"
     assert not calls.exists()
     earshot.state()
@@ -465,7 +475,7 @@ def test_a_broken_earshot_can_be_installed_again(fake):
 
 def test_installing_runs_exactly_the_line_the_readme_shows(fake, uv):
     said = uv()
-    assert earshot.install()["version"] == "26.12.27.2"
+    assert earshot.install()["version"] == NOW
     assert said.read_text().splitlines() == [
         "tool", "install", "--python", "3.13",
         f"earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@{earshot.COMMIT}"]
