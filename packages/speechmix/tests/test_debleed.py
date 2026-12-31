@@ -41,6 +41,38 @@ def test_bleed_goes_and_own_speech_stays():
     assert info["kept"] > 0.9999, "kohteen oma puhe muuttui"
 
 
+@pytest.mark.parametrize("dither", [0.0, 2.0**-17])
+def test_a_closed_microphone_stays_silent_and_does_not_spoil_the_rest(dither):
+    """kuulas'n Auto-Silence vie suljetut kohdat nollina. Niissä ei ole vuotoa,
+    joten vähennys toi sinne toisen puhujan käänteisenä, ja puolikas vuotopolku
+    jätti auki oleviin kohtiin puolet vuodosta."""
+    target, source, _, solo_source, solo_target = _room()
+    second = np.arange(len(target)) // RATE
+    closed = solo_source & (second % 4 < 2)
+    target[closed] = 0.0
+    target += dither * np.random.default_rng(5).uniform(-1, 1, len(target))
+    out, info = debleed.remove(target, source, RATE, solo_source, solo_target)
+
+    assert info["reason"] == ""
+    assert info["reduction_db"] > 20.0, "auki olevissa kohdissa"
+    assert info["kept"] > 0.9999
+    # Reunoilla lohko voi olla osin auki.
+    inside = closed & np.roll(closed, RATE // 50) & np.roll(closed, -RATE // 50)
+    assert inside.sum() > 30 * RATE
+    assert np.array_equal(out[inside], target[inside])
+
+
+def test_the_time_a_microphone_was_closed_is_not_material():
+    """Suljetusta mikistä ei opi vuotoa, vaikka toinen puhuisi kuinka pitkään."""
+    target, source, _, solo_source, solo_target = _room(seconds=60.0)
+    closed = solo_source & (np.arange(len(target)) >= 10 * RATE)
+    target[closed] = 0.0
+    out, info = debleed.remove(target, source, RATE, solo_source, solo_target)
+
+    assert info["reason"] == "too_little"
+    assert np.array_equal(out, target)
+
+
 def test_a_subtraction_that_would_eat_speech_is_refused():
     """Väärä lähde ei saa johtaa puheen vähentämiseen.
 

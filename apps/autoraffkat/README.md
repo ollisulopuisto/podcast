@@ -327,7 +327,7 @@ recommended; after an update, tracks are processed again. An install can be canc
 updates by itself:
 
 ```bash
-uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@947c8765e7680fb818b74dfdcd70868b416aa4db"
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@acaea7f9544342161a16e754747b7bb6e5688670"
 ```
 
 It listens to each microphone and settles on what to repair, so there is nothing to

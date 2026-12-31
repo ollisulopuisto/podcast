@@ -113,7 +113,7 @@ accepted, because Earshot's own can name any plug-in file to load. It is a separ
 install, on Apple silicon Macs:
 
 ```bash
-uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@947c8765e7680fb818b74dfdcd70868b416aa4db"
+uv tool install --python 3.13 "earshot[dpdfnet,wpe,unipase] @ git+https://github.com/ollisulopuisto/earshot@acaea7f9544342161a16e754747b7bb6e5688670"
 ```
 
 An app can do it for the user: `earshot.state()` says `missing`, `old` (refused),
