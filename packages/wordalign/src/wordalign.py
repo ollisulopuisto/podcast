@@ -51,10 +51,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess
 import sys
 import unicodedata
+import warnings
 
 import numpy as np
 
@@ -94,11 +96,40 @@ ALIGN_PACKAGES = ("torch==2.8.0", "torchaudio==2.8.0")
 INSTALL = "pip install " + " ".join(ALIGN_PACKAGES)
 
 
+#: Laite ympäristöstä (``cpu``, ``cuda`` tai ``mps``), kun kutsuja ei anna sitä:
+#: ``cpu`` ottaa Macin näytönohjaimen pois käytöstä muuttamatta sovellusta.
+DEVICE_VAR = "WORDALIGN_DEVICE"
+
+
 class AlignerUnavailable(RuntimeError):
-    """Kohdistin ei ole käytettävissä: torch tai torchaudio puuttuu."""
+    """Kohdistin ei ole käytettävissä: kirjasto tai pyydetty laite puuttuu."""
 
 
-def make_aligner(install: str = INSTALL):
+def _device(torch, wanted: str = "") -> str:
+    """Pyydetty laite, tai paras joka on: CUDA, Macin näytönohjain, suoritin.
+
+    Pyydetty laite, jota ei ole, on virhe eikä hiljainen vaihto suorittimeen.
+
+    Mitattu M1 Maxilla (torch 2.8, 2,9 min synteettistä suomea, 276 sanaa, kaksi
+    ajoa muun kuorman alla): suoritin 81 ja 71 s, ``mps`` 50 ja 35 s, ja samat ryhmät
+    toiseen kertaan 23 s. Jokainen sanan aika oli sama kuin suorittimella
+    (``scripts/ab/align_bench.py``). Oikeaa äänitystä ei ole mitattu. Colabin
+    suorittimella neljä tunnin raitaa ei kohdistunut kolmessa tunnissa (omistaja,
+    2026-12-16).
+    """
+    there = {
+        "cuda": torch.cuda.is_available,
+        "mps": torch.backends.mps.is_available,
+        "cpu": lambda: True,
+    }
+    if not wanted:
+        return next(name for name, available in there.items() if available())
+    if wanted not in there or not there[wanted]():
+        raise AlignerUnavailable(f"Kohdistimen laitetta ei ole: {wanted}")
+    return wanted
+
+
+def make_aligner(install: str = INSTALL, device: str | None = None):
     """Torchaudion ``MMS_FA``: monikielinen CTC-kohdistin (tukee suomea).
 
     Painot (noin 1,2 Gt) ladataan ensimmäisellä ajolla ja jäävät käyttäjän
@@ -114,18 +145,37 @@ def make_aligner(install: str = INSTALL):
         ) from exc
 
     bundle = torchaudio.pipelines.MMS_FA
-    # GPU:lla jos sellainen on: Colabin CPU:lla neljä tunnin raitaa ei
-    # kohdistunut kolmessa tunnissa (omistaja, 2026-12-16).
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    asked = device or os.environ.get(DEVICE_VAR, "").strip()
+    device = _device(torch, asked)
     model = bundle.get_model(with_star=False).eval().to(device)
     tokenizer = bundle.get_tokenizer()
     aligner = bundle.get_aligner()
 
-    def align(chunk, words):
+    def emission_of(chunk):
         waveform = torch.from_numpy(np.array(chunk, dtype=np.float32))[None, :].to(device)
         with torch.inference_mode():
             emission, _ = model(waveform)
-        spans = aligner(emission[0], tokenizer(words))
+        # torchaudion ``forced_align`` on vain suorittimelle ja CUDAlle.
+        return waveform, emission, emission[0].cpu() if device == "mps" else emission[0]
+
+    def align(chunk, words):
+        nonlocal device
+        try:
+            waveform, emission, scores = emission_of(chunk)
+        except RuntimeError as exc:
+            if device != "mps" or asked:
+                raise
+            # Esimerkiksi muisti loppui. ``align_words`` nielisi virheen ryhmä
+            # kerrallaan, ja koko litterointi jäisi kohdistamatta.
+            warnings.warn(
+                f"Kohdistus siirtyi suorittimelle, näytönohjain ei pystynyt: {exc}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            device = "cpu"
+            model.to(device)
+            waveform, emission, scores = emission_of(chunk)
+        spans = aligner(scores, tokenizer(words))
         ratio = waveform.size(1) / emission.size(1) / bundle.sample_rate
         return [(s[0].start * ratio, s[-1].end * ratio) for s in spans]
 
